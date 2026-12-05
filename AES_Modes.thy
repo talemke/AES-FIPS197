@@ -1,0 +1,159 @@
+theory AES_Modes
+  imports AES
+begin
+
+unbundle bit_operations_syntax
+
+section \<open>Modes of Operation\<close>
+
+text \<open>\<^latex>\<open>\label{sec:modes}\<close>A mode of operation turns a block cipher into a scheme on
+  sequences of blocks or bytes \<^citep>\<open>\<open>Section 7.5.3\<close> in Eck18\<close>. Three kinds are used here:
+    \<^item> confidentiality modes \<^citep>\<open>"SP800-38A"\<close>, which map plaintext blocks to
+      ciphertext blocks;
+    \<^item> message authentication codes (MACs), which map a message to a tag
+      \<^citep>\<open>"SP800-38B"\<close>;
+    \<^item> authenticated encryption with associated data (AEAD), whose decryption can fail
+      \<^citep>\<open>"SP800-38C"\<close>.
+
+  A mode is a construction that uses the cipher as a black box. Its correctness (decryption
+  inverts encryption) is proved here for every cipher. Its security is proved in
+  \<^latex>\<open>Section~\ref{sec:security}\<close>, which introduces the security notions used in the remarks
+  below (\<^latex>\<open>Section~\ref{sec:notions}\<close>); the bounds are stated relative to the cipher as a
+  pseudo-random function.
+
+  Each kind receives the forward cipher, and decryption also receives the inverse cipher, since
+  some modes need it (as \<^latex>\<open>\texttt{CBC}\<close> does) and others do not (as \<^latex>\<open>\texttt{CTR}\<close> does).
+
+  Of the modes specified below, the technical guideline of the German Federal Office for Information
+  Security recommends \<^latex>\<open>\texttt{CBC}\<close> and \<^latex>\<open>\texttt{CTR}\<close> for encryption without authentication,
+  \<^latex>\<open>\texttt{CCM}\<close> for authenticated encryption, and \<^latex>\<open>\texttt{CMAC}\<close> for message authentication
+  \<^citep>\<open>\<open>Sections 3.1.1 and 5.2\<close> in BSI26\<close>. \<^latex>\<open>\texttt{ECB}\<close> and the plain \<^latex>\<open>\texttt{CBC-MAC}\<close> are
+  specified as well: \<^latex>\<open>\texttt{CMAC}\<close> and \<^latex>\<open>\texttt{CCM}\<close> build on \<^latex>\<open>\texttt{CBC-MAC}\<close>, and the
+  weaknesses of both motivate the security notions of \<^latex>\<open>Section~\ref{sec:notions}\<close>. Other
+  standardized modes, such as \<^latex>\<open>\texttt{OFB}\<close>, \<^latex>\<open>\texttt{CFB}\<close>, \<^latex>\<open>\texttt{XTS}\<close> and \<^latex>\<open>\texttt{GCM}\<close>
+  \<^citep>\<open>Rog11\<close>, are outside the scope of this document.\<close>
+
+
+subsection \<open>Bytes and Blocks\<close>
+
+text \<open>Byte strings are split into 16-byte blocks, most significant byte first as in
+  FIPS 197.\<close>
+
+fun chunks :: "nat \<Rightarrow> 'a list \<Rightarrow> 'a list list" where
+  "chunks n [] = []"
+| "chunks n xs = (if n = 0 then [] else take n xs # chunks n (drop n xs))"
+
+definition blocks_of :: "byte list \<Rightarrow> block list" where
+  "blocks_of xs = map of_bytes (chunks 16 xs)"
+
+definition bytes_of_block :: "block \<Rightarrow> byte list" where
+  "bytes_of_block b = map (byte_at b) [0..<16]"
+
+definition xor_bytes :: "byte list \<Rightarrow> byte list \<Rightarrow> byte list" where
+  "xor_bytes = map2 (XOR)"
+
+text \<open>The integer @{text x} as @{text k} bytes, most significant first.\<close>
+
+definition be_bytes :: "nat \<Rightarrow> nat \<Rightarrow> byte list" where
+  "be_bytes k x = map (\<lambda>i. of_nat (x div 256 ^ (k - Suc i))) [0..<k]"
+
+lemma length_bytes_of_block [simp]: "length (bytes_of_block b) = 16"
+  by (simp add: bytes_of_block_def)
+
+lemma length_xor_bytes [simp]: "length (xor_bytes a b) = min (length a) (length b)"
+  by (simp add: xor_bytes_def)
+
+lemma xor_bytes_cancel [simp]: "length a \<le> length b \<Longrightarrow> xor_bytes (xor_bytes a b) b = a"
+  by (induct a arbitrary: b) (auto simp: xor_bytes_def Suc_le_length_iff xor.assoc)
+
+
+subsection \<open>Confidentiality Modes\<close>
+
+text \<open>Encryption and decryption take an initial value of type @{typ 'iv}, such as an IV or a
+  counter block. Padding is not part of these modes: messages are lists of whole blocks.\<close>
+
+datatype ('iv, 'b) block_mode = Block_Mode
+  (mode_encrypt: "('b \<Rightarrow> 'b) \<Rightarrow> 'iv \<Rightarrow> 'b list \<Rightarrow> 'b list")
+  (mode_decrypt: "('b \<Rightarrow> 'b) \<Rightarrow> ('b \<Rightarrow> 'b) \<Rightarrow> 'iv \<Rightarrow> 'b list \<Rightarrow> 'b list")
+
+text \<open>A mode is correct if decryption inverts encryption whenever the inverse cipher inverts
+  the forward cipher.\<close>
+
+definition mode_correct :: "('iv, 'b) block_mode \<Rightarrow> bool" where
+  "mode_correct M \<longleftrightarrow>
+     (\<forall>E D iv bs. (\<forall>b. D (E b) = b) \<longrightarrow> mode_decrypt M E D iv (mode_encrypt M E iv bs) = bs)"
+
+
+subsection \<open>Message Authentication Codes\<close>
+
+text \<open>A MAC maps a message of type @{typ 'm} to a tag of type @{typ 't} under a key that
+  sender and receiver share. The tag protects the integrity and the authenticity of the
+  message \<^citep>\<open>\<open>Section 8.1.4\<close> in Eck18\<close>. Verification recomputes the tag.\<close>
+
+datatype ('b, 'm, 't) mac_mode = MAC_Mode
+  (mac_tag: "('b \<Rightarrow> 'b) \<Rightarrow> 'm \<Rightarrow> 't")
+
+definition mac_verify :: "('b, 'm, 't) mac_mode \<Rightarrow> ('b \<Rightarrow> 'b) \<Rightarrow> 'm \<Rightarrow> 't \<Rightarrow> bool" where
+  "mac_verify M E m t \<longleftrightarrow> mac_tag M E m = t"
+
+text \<open>Correctness of a MAC: verification accepts every honestly computed tag. It holds for
+  every MAC, since tags are deterministic.\<close>
+
+lemma mac_verify_mac_tag: "mac_verify M E m (mac_tag M E m)"
+  by (simp add: mac_verify_def)
+
+
+subsection \<open>Authenticated Encryption\<close>
+
+text \<open>An AEAD mode \<^citep>\<open>Rog02\<close> encrypts a message under a nonce of type @{typ 'n} and authenticates it
+  together with associated data; messages, associated data and ciphertexts have type
+  @{typ 'm}. Decryption returns @{const None} if the ciphertext is not authentic.\<close>
+
+datatype ('b, 'n, 'm) aead_mode = AEAD_Mode
+  (aead_encrypt: "('b \<Rightarrow> 'b) \<Rightarrow> 'n \<Rightarrow> 'm \<Rightarrow> 'm \<Rightarrow> 'm")
+  (aead_decrypt: "('b \<Rightarrow> 'b) \<Rightarrow> ('b \<Rightarrow> 'b) \<Rightarrow> 'n \<Rightarrow> 'm \<Rightarrow> 'm \<Rightarrow> 'm option")
+
+text \<open>An AEAD mode is correct on the inputs that satisfy @{text V} (nonce, associated data and
+  message), which captures length restrictions.\<close>
+
+definition aead_correct_on :: "('n \<Rightarrow> 'm \<Rightarrow> 'm \<Rightarrow> bool) \<Rightarrow> ('b, 'n, 'm) aead_mode \<Rightarrow> bool" where
+  "aead_correct_on V M \<longleftrightarrow>
+     (\<forall>E D n a m. (\<forall>b. D (E b) = b) \<longrightarrow> V n a m \<longrightarrow>
+        aead_decrypt M E D n a (aead_encrypt M E n a m) = Some m)"
+
+
+subsection \<open>Modes of AES\<close>
+
+text \<open>Each kind of mode applied to AES under a key of 128, 192 or 256 bits.\<close>
+
+definition aes_mode_encrypt :: "('iv, block) block_mode \<Rightarrow> 'k::len word \<Rightarrow> 'iv \<Rightarrow>
+    block list \<Rightarrow> block list" where
+  "aes_mode_encrypt M key = mode_encrypt M (aes_encrypt key)"
+
+definition aes_mode_decrypt :: "('iv, block) block_mode \<Rightarrow> 'k::len word \<Rightarrow> 'iv \<Rightarrow>
+    block list \<Rightarrow> block list" where
+  "aes_mode_decrypt M key = mode_decrypt M (aes_encrypt key) (aes_decrypt key)"
+
+definition aes_mac :: "(block, 'm, 't) mac_mode \<Rightarrow> 'k::len word \<Rightarrow> 'm \<Rightarrow> 't" where
+  "aes_mac M key = mac_tag M (aes_encrypt key)"
+
+definition aes_aead_encrypt :: "(block, 'n, 'm) aead_mode \<Rightarrow> 'k::len word \<Rightarrow> 'n \<Rightarrow> 'm \<Rightarrow>
+    'm \<Rightarrow> 'm" where
+  "aes_aead_encrypt M key = aead_encrypt M (aes_encrypt key)"
+
+definition aes_aead_decrypt :: "(block, 'n, 'm) aead_mode \<Rightarrow> 'k::len word \<Rightarrow> 'n \<Rightarrow> 'm \<Rightarrow>
+    'm \<Rightarrow> 'm option" where
+  "aes_aead_decrypt M key = aead_decrypt M (aes_encrypt key) (aes_decrypt key)"
+
+text \<open>A correct mode is correct for AES, since AES decryption inverts encryption.\<close>
+
+lemma aes_mode_decrypt_encrypt:
+  "mode_correct M \<Longrightarrow> aes_mode_decrypt M key iv (aes_mode_encrypt M key iv bs) = bs"
+  by (simp add: mode_correct_def aes_mode_encrypt_def aes_mode_decrypt_def)
+
+lemma aes_aead_decrypt_encrypt:
+  "aead_correct_on V M \<Longrightarrow> V n a m \<Longrightarrow>
+   aes_aead_decrypt M key n a (aes_aead_encrypt M key n a m) = Some m"
+  by (simp add: aead_correct_on_def aes_aead_encrypt_def aes_aead_decrypt_def)
+
+end
