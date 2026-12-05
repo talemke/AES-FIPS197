@@ -1,0 +1,71 @@
+# Isabelle
+output/
+browser_info/
+heaps/
+log/
+
+# jEdit: backups and autosave files
+*~
+\#*#
+.#*
+
+# LaTeX (document builds outside output/)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# Literature (downloaded papers, not redistributed)
+sources/
+
+# Generated knowledge graphs (graphify)
+graphify-out/
+
+# Python helper scripts
+__pycache__/
+*.py[cod]
+.venv/
+
+# Claude Code
+.claude/settings.local.json
+
+# Editors and IDEs
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+*.sublime-project
+*.sublime-workspace
+.project
+.settings/
+.history/
+*.swp
+*.swo
+*.bak
+*.orig
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+.TemporaryItems
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+.directory
+.Trash-*
+.nfs*
