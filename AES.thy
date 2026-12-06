@@ -570,14 +570,14 @@ qed
 
 subsection \<open>Fixed Points of the S-Box\<close>
 
-text \<open>The S-box has no fixed point and no opposite fixed point. The constant of its affine map was
-  chosen for this purpose \<^citep>\<open>\<open>Chapter 3\<close> in DR02\<close>. This is checked for all 256 bytes by evaluation,
-  so it relies on the code generator \<^citep>\<open>HN10\<close>. It is recorded as documentation of this design
-  criterion; no other proof uses it. The fact says that a quadratic equation in the bits of a byte
-  has no solution, and it is not derived algebraically here. A check by the kernel is possible but
-  costly: evaluating @{const gf_inv} with @{method code_simp} takes 254 multiplications per byte and
-  is not practical, whereas with the inverse laws above the check reduces to two multiplications per
-  nonzero byte, 510 in all.\<close>
+text \<open>\<^latex>\<open>\label{sec:sbox-fixed}\<close>The S-box has no fixed point and no opposite fixed point. The
+  constant of its affine map was chosen for this purpose \<^citep>\<open>\<open>Chapter 3\<close> in DR02\<close>. This is checked for
+  all 256 bytes by evaluation, so it relies on the code generator \<^citep>\<open>HN10\<close>. It is recorded as
+  documentation of this design criterion; no other proof uses it. The fact says that a quadratic
+  equation in the bits of a byte has no solution, and it is not derived algebraically here. A check
+  by the kernel is possible but costly: evaluating @{const gf_inv} with @{method code_simp} takes
+  254 multiplications per byte and is not practical, whereas with the inverse laws above the check
+  reduces to two multiplications per nonzero byte, 510 in all.\<close>
 
 lemma all_bytes:
   assumes "list_all P (map of_nat [0..<256])"

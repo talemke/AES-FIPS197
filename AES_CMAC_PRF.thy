@@ -31,9 +31,13 @@ text \<open>\<^latex>\<open>\label{sec:cmac}\<close>This subsection proves that 
 
   This bound is smaller than that of \<^citet>\<open>IK03\<close>. Two differences contribute. The bound here
   is stated relative to a random function, whereas that of \<^citet>\<open>IK03\<close> is relative to a random
-  permutation and therefore contains the switching term; adding the term of
-  @{text prf_le_prp} for the at most @{text "q \<cdot> len + 1"} queries of the reduction gives
-  @{text "2(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}. Moreover, the averaging argument bounds the
+  permutation and therefore contains the switching term. The tree has
+  @{text "q \<cdot> len + 1"} nodes, but the reduction asks for @{text l} once for each message and
+  therefore makes up to @{text "q \<cdot> (len + 1)"} queries. Adding the term of @{text prf_le_prp}
+  for these queries gives
+  @{text "(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8 + (q \<cdot> (len + 1))\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}, about
+  @{text "2(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (theorem @{text cmac_prf_prp} in
+  \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close>). Moreover, the averaging argument bounds the
   collisions of all pairs of nodes at once, whereas the counting argument of
   \<^citet>\<open>IK03\<close> bounds several kinds of collisions separately.\<close>
 
@@ -1182,7 +1186,7 @@ proof -
     unfolding spmf_rel_eq[symmetric] spmf_rel_map by (rule rel_spmf_mono) auto
 qed
 
-subsubsection \<open>Counting the Shifts That make Two Nodes collide\<close>
+subsubsection \<open>Counting the Shifts that make Two Nodes collide\<close>
 
 lemma cin_cshift_cong:
   "d1 (butlast Q) = d2 (butlast Q) \<Longrightarrow> d1 cz = d2 cz \<Longrightarrow> cin (cshift d1 Y) Q = cin (cshift d2 Y) Q"

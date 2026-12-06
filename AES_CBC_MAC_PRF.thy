@@ -18,9 +18,9 @@ text \<open>\<^latex>\<open>\label{sec:cbc-mac}\<close>This subsection proves th
   the tables for which two cipher inputs collide, in \<^citet>\<open>\<open>Sections 3 and 4\<close> in Nan06\<close>, which also
   treats the mask @{text "E(0)"} of \<^latex>\<open>\texttt{OMAC}\<close> as an additional hidden node
   \<^citep>\<open>\<open>Appendix B\<close> in Nan06\<close>. These proofs handle the adaptivity of the adversary by conditioning on
-  its view, by fixing its coins or by bounding the probability of each view; here the observation is
-  stated as the invariance of the game under shifts of the hidden values, and the collision
-  probability is averaged over the shifts. A presentation in this form is not known to the author.
+  its view, by fixing its coins or by bounding the probability of each view, and they count the
+  collisions. Here the observation is stated as the invariance of the game under shifts of the
+  hidden values, and the collision probability is averaged over the shifts.
 
   The messages that the adversary asks are the paths of a tree whose nodes are their nonempty
   prefixes. The table @{text Y} gives the chaining value after each node, and the cipher input
@@ -931,7 +931,7 @@ proof -
     unfolding spmf_rel_eq[symmetric] spmf_rel_map by (rule rel_spmf_mono) auto
 qed
 
-subsubsection \<open>Counting the Shifts That make Two Nodes collide\<close>
+subsubsection \<open>Counting the Shifts that make Two Nodes collide\<close>
 
 lemma chain_val_shift_cong:
   "d1 P = d2 P \<Longrightarrow> chain_val (node_shift S d1 Y) P = chain_val (node_shift S d2 Y) P"

@@ -8,9 +8,9 @@ text \<open>\<^latex>\<open>\label{sec:prp-bounds}\<close>The standard assumptio
   pseudo-random permutation. The theorems of the preceding subsections bound the advantage
   against a mode by the advantage of a reduction against the cipher as a pseudo-random function,
   plus a collision term. By the switching lemma (theorem @{text prf_le_prp} in
-  \<^latex>\<open>Section~\ref{sec:prf}\<close>), a reduction that terminates and makes at most @{text Q} queries
+  \<^latex>\<open>Section~\ref{sec:prf}\<close>), a reduction that terminates and makes at most @{text r} queries
   has an advantage against the pseudo-random function that exceeds its advantage against the
-  pseudo-random permutation by at most @{text "Q\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}. Each reduction answers
+  pseudo-random permutation by at most @{text "r\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}. Each reduction answers
   the queries of the adversary by programs that query the cipher once for each block, so it makes
   at most @{text "q \<cdot> len"} queries for @{text q} queries of at most @{text len} blocks, one
   query more for each subkey of \<^latex>\<open>\texttt{CMAC}\<close>, and one more query for the final check of the
@@ -22,18 +22,18 @@ text \<open>\<^latex>\<open>\label{sec:prp-bounds}\<close>The standard assumptio
 context block_cipher
 begin
 
-text \<open>If a reduction makes at most @{text Q} queries and terminates, the switching lemma
+text \<open>If a reduction makes at most @{text r} queries and terminates, the switching lemma
   replaces its advantage against the cipher as a pseudo-random function by its advantage
-  as a pseudo-random permutation, at the price of @{text "Q\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
+  as a pseudo-random permutation, at the price of @{text "r\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
 
 lemma prp_step:
-  assumes "interaction_any_bounded_by R (enat Q)" and "lossless_gpv \<I>_full R"
-    and "X \<le> cipher_prf.advantage R + e" and "real Q * real Q \<le> c"
+  assumes "interaction_any_bounded_by R (enat r)" and "lossless_gpv \<I>_full R"
+    and "X \<le> cipher_prf.advantage R + e" and "real r * real r \<le> c"
   shows "X \<le> prp_advantage R + e + c / 2 ^ 128"
 proof -
-  have "cipher_prf.advantage R \<le> prp_advantage R + real Q * real Q / 2 ^ 128"
+  have "cipher_prf.advantage R \<le> prp_advantage R + real r * real r / 2 ^ 128"
     using prf_le_prp[OF assms(1,2)] by simp
-  moreover have "real Q * real Q / 2 ^ 128 \<le> c / 2 ^ 128"
+  moreover have "real r * real r / 2 ^ 128 \<le> c / 2 ^ 128"
     using assms(4) by (simp add: divide_right_mono)
   ultimately show ?thesis
     using assms(3) by linarith
@@ -41,7 +41,11 @@ qed
 
 text \<open>The reduction for \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CBC}\<close> makes at most @{text len}
   queries for each of the @{text q} queries of the adversary (lemmas @{text ctr_reduction_bounded}
-  and @{text cbc_reduction_bounded}).\<close>
+  and @{text cbc_reduction_bounded}). For \<^latex>\<open>\texttt{CTR}\<close>, the switching term
+  @{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} exceeds the collision term
+  @{text "2 \<cdot> len \<cdot> q\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} as soon as @{text "len > 2"}. Relative to the cipher as a
+  pseudo-random permutation, the bounds for \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CBC}\<close> are
+  therefore of the same order.\<close>
 
 theorem ctr_ind_cpa_prp:
   assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>" and "len \<le> 2 ^ 128"
@@ -144,10 +148,10 @@ theorem cmac_prf_prp:
   by (rule prp_step[OF cmac_reduction_bounded[OF assms(2,1)] cmac_reduction_lossless[OF assms(3)]
         cmac_prf[OF assms]]) (simp add: power2_eq_square algebra_simps)
 
-text \<open>The number of queries for an admissible input of \<^latex>\<open>\texttt{CCM}\<close> is exactly
-  @{const ccm_cost}, which is at most @{text len}. The lemmas for encryption and decryption are
-  @{text ccm_encrypt_gpv_bounded} and @{text ccm_decrypt_gpv_bounded}. The reduction for \<^latex>\<open>\texttt{INT-CTXT}\<close> makes one
-  decryption more than there are queries of the adversary.\<close>
+text \<open>The number of queries for an admissible input of \<^latex>\<open>\texttt{CCM}\<close> is exactly @{const ccm_cost},
+  which is at most @{text len}. The lemmas for encryption and decryption are
+  @{text ccm_encrypt_gpv_bounded} and @{text ccm_decrypt_gpv_bounded}. The reduction for
+  \<^latex>\<open>\texttt{INT-CTXT}\<close> makes one decryption more than there are queries of the adversary.\<close>
 
 theorem ccm_ind_cpa_prp:
   assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"

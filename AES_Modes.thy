@@ -19,7 +19,8 @@ text \<open>\<^latex>\<open>\label{sec:modes}\<close>A mode of operation turns a
   inverts encryption) is proved here for every cipher. Its security is proved in
   \<^latex>\<open>Section~\ref{sec:security}\<close>, which introduces the security notions used in the remarks
   below (\<^latex>\<open>Section~\ref{sec:notions}\<close>); the bounds are stated relative to the cipher as a
-  pseudo-random function.
+  pseudo-random function, and \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close> restates them relative to the
+  cipher as a pseudo-random permutation.
 
   Each kind receives the forward cipher, and decryption also receives the inverse cipher, since
   some modes need it (as \<^latex>\<open>\texttt{CBC}\<close> does) and others do not (as \<^latex>\<open>\texttt{CTR}\<close> does).

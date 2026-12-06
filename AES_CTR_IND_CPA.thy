@@ -10,7 +10,10 @@ text \<open>\<^latex>\<open>\label{sec:ctr}\<close>This subsection proves that \
   initial counter block is \<^latex>\<open>\texttt{IND-CPA}\<close> against adversaries that make at most @{text q}
   queries of at most @{text len} blocks each (theorem @{text ctr_ind_cpa}), a result of
   \<^citet>\<open>BDJR97\<close>. The collision term bounds the probability that the counter blocks of two queries
-  overlap. A message must not be longer than the number of counter values.
+  overlap. A message must not be longer than the number of counter values. The initial counter
+  block is uniformly random for every message, as in the randomized \<^latex>\<open>\texttt{CTR}\<close> of
+  \<^citet>\<open>BDJR97\<close>; counter blocks that are formed from a nonce are analysed as part of
+  \<^latex>\<open>\texttt{CCM}\<close> (\<^latex>\<open>Section~\ref{sec:ccm}\<close>).
 
   The proof follows the steps of \<^latex>\<open>Section~\ref{sec:method}\<close> with three games: the
   game @{text cpa_rf_game} of the reduction with a random function, the same game with
@@ -21,14 +24,14 @@ text \<open>\<^latex>\<open>\label{sec:ctr}\<close>This subsection proves that \
 context block_cipher
 begin
 
-text \<open>A run of \<^latex>\<open>\texttt{CTR}\<close> starts at the counter block @{text t} and uses @{text n} counter
+text \<open>A run of \<^latex>\<open>\texttt{CTR}\<close> starts at the counter block @{text c0} and uses @{text n} counter
   blocks. Two runs overlap if they share a counter block.\<close>
 
 definition ctr_overlap :: "block \<Rightarrow> nat \<Rightarrow> block \<times> nat \<Rightarrow> bool" where
-  "ctr_overlap t n r \<longleftrightarrow> (\<exists>i < n. \<exists>j < snd r. t + of_nat i = fst r + of_nat j)"
+  "ctr_overlap c0 n r \<longleftrightarrow> (\<exists>i < n. \<exists>j < snd r. c0 + of_nat i = fst r + of_nat j)"
 
 definition ctr_counters :: "(block \<times> nat) set \<Rightarrow> block set" where
-  "ctr_counters R = (\<Union>(t, n) \<in> R. (\<lambda>i. t + of_nat i) ` {..<n})"
+  "ctr_counters R = (\<Union>(c0, n) \<in> R. (\<lambda>i. c0 + of_nat i) ` {..<n})"
 
 definition ctr_rf_oracle :: "nat \<Rightarrow> bool \<Rightarrow> (block list \<times> block list, (block \<times> block list) option,
     (block \<rightharpoonup> block) \<times> (block \<times> nat) set \<times> bool) callee" where
@@ -53,29 +56,29 @@ definition ctr_ot_oracle :: "nat \<Rightarrow> (block list \<times> block list, 
 text \<open>(R): with the cipher as oracle, @{const ctr_gpv} computes \<^latex>\<open>\texttt{CTR}\<close>.\<close>
 
 lemma exec_prf_ctr_gpv:
-  "exec_gpv (cipher_prf.prf_oracle k) (ctr_gpv t xs) () =
-      return_spmf (ctr_crypt (cipher k) t xs, ())"
-  by (induct xs arbitrary: t) (simp_all add: exec_gpv_bind cipher_prf.prf_oracle_def)
+  "exec_gpv (cipher_prf.prf_oracle k) (ctr_gpv c0 xs) () =
+      return_spmf (ctr_crypt (cipher k) c0 xs, ())"
+  by (induct xs arbitrary: c0) (simp_all add: exec_gpv_bind cipher_prf.prf_oracle_def)
 
 text \<open>On fresh counter blocks the random function gives uniform ciphertext blocks, and its
   table grows by exactly these counter blocks. The counter blocks of one run are distinct since
   the message has at most @{text "2\<^sup>1\<^sup>2\<^sup>8"} blocks.\<close>
 
 lemma exec_rf_ctr_gpv:
-  assumes "length xs \<le> 2 ^ 128" and "\<forall>i < length xs. t + of_nat i \<notin> dom \<sigma>"
-  shows "rel_spmf (\<lambda>(c, \<sigma>') c'. c = c' \<and> dom \<sigma>' = dom \<sigma> \<union> (\<lambda>i. t + of_nat i) ` {..<length xs})
-    (exec_gpv cipher_prf.random_oracle (ctr_gpv t xs) \<sigma>) (uniform_blocks (length xs))"
+  assumes "length xs \<le> 2 ^ 128" and "\<forall>i < length xs. c0 + of_nat i \<notin> dom \<sigma>"
+  shows "rel_spmf (\<lambda>(c, \<sigma>') c'. c = c' \<and> dom \<sigma>' = dom \<sigma> \<union> (\<lambda>i. c0 + of_nat i) ` {..<length xs})
+    (exec_gpv cipher_prf.random_oracle (ctr_gpv c0 xs) \<sigma>) (uniform_blocks (length xs))"
   using assms
-proof (induct xs arbitrary: t \<sigma>)
+proof (induct xs arbitrary: c0 \<sigma>)
   case Nil
   then show ?case by simp
 next
   case (Cons x xs)
-  have t: "t \<notin> dom \<sigma>"
+  have c0: "c0 \<notin> dom \<sigma>"
     using Cons.prems(2)[rule_format, of 0] by simp
-  have ne: "t + 1 + of_nat i \<noteq> t" if "i < length xs" for i
+  have ne: "c0 + 1 + of_nat i \<noteq> c0" if "i < length xs" for i
   proof
-    assume "t + 1 + of_nat i = t"
+    assume "c0 + 1 + of_nat i = c0"
     then have "(of_nat (Suc i) :: block) = 0"
       by (simp add: add.assoc add.commute)
     moreover have "(of_nat (Suc i) :: block) \<noteq> 0"
@@ -84,29 +87,29 @@ next
       by simp
   qed
   have IH: "rel_spmf (\<lambda>(c, \<sigma>') c'. c = c' \<and>
-        dom \<sigma>' = dom (\<sigma>(t \<mapsto> y)) \<union> (\<lambda>i. t + 1 + of_nat i) ` {..<length xs})
-      (exec_gpv cipher_prf.random_oracle (ctr_gpv (t + 1) xs) (\<sigma>(t \<mapsto> y)))
+        dom \<sigma>' = dom (\<sigma>(c0 \<mapsto> y)) \<union> (\<lambda>i. c0 + 1 + of_nat i) ` {..<length xs})
+      (exec_gpv cipher_prf.random_oracle (ctr_gpv (c0 + 1) xs) (\<sigma>(c0 \<mapsto> y)))
           (uniform_blocks (length xs))" for y
   proof (rule Cons.hyps)
     show "length xs \<le> 2 ^ 128"
       using Cons.prems(1) by simp
-    show "\<forall>i < length xs. t + 1 + of_nat i \<notin> dom (\<sigma>(t \<mapsto> y))"
+    show "\<forall>i < length xs. c0 + 1 + of_nat i \<notin> dom (\<sigma>(c0 \<mapsto> y))"
     proof (intro allI impI)
       fix i
       assume i: "i < length xs"
-      have "t + 1 + of_nat i = t + of_nat (Suc i)"
+      have "c0 + 1 + of_nat i = c0 + of_nat (Suc i)"
         by simp
-      then show "t + 1 + of_nat i \<notin> dom (\<sigma>(t \<mapsto> y))"
+      then show "c0 + 1 + of_nat i \<notin> dom (\<sigma>(c0 \<mapsto> y))"
         using Cons.prems(2)[rule_format, of "Suc i"] ne[OF i] i by (simp add: add.assoc)
     qed
   qed
-  have dom: "insert t (dom \<sigma>) \<union> (\<lambda>i. t + 1 + of_nat i) ` {..<length xs}
-      = dom \<sigma> \<union> (\<lambda>i. t + of_nat i) ` {..<Suc (length xs)}"
+  have dom: "insert c0 (dom \<sigma>) \<union> (\<lambda>i. c0 + 1 + of_nat i) ` {..<length xs}
+      = dom \<sigma> \<union> (\<lambda>i. c0 + of_nat i) ` {..<Suc (length xs)}"
     by (auto simp: lessThan_Suc_eq_insert_0 image_image add.assoc add.commute[of 1])
   have pad: "rel_spmf (\<lambda>y y'. y' = x XOR y) (spmf_of_set UNIV) (spmf_of_set (UNIV :: block set))"
     by (subst xor_uniform_block[of x, symmetric]) (simp add: spmf_rel_map rel_spmf_reflI)
-  have ro: "cipher_prf.random_oracle \<sigma> t = spmf_of_set UNIV \<bind> (\<lambda>y. return_spmf (y, \<sigma>(t \<mapsto> y)))"
-    using t by (simp add: cipher_prf.random_oracle_def domIff)
+  have ro: "cipher_prf.random_oracle \<sigma> c0 = spmf_of_set UNIV \<bind> (\<lambda>y. return_spmf (y, \<sigma>(c0 \<mapsto> y)))"
+    using c0 by (simp add: cipher_prf.random_oracle_def domIff)
   show ?case
     by (simp add: exec_gpv_bind ro split_def)
       (rule rel_spmf_bindI[OF pad], rule rel_spmf_bindI[OF IH], clarsimp simp: dom[symmetric])
@@ -115,44 +118,44 @@ qed
 text \<open>A run of @{text n} blocks overlaps a fixed run of @{text n'} blocks for at most
   @{text "n + n'"} initial counter blocks.\<close>
 
-lemma card_ctr_overlap: "card {t. ctr_overlap t n r} \<le> n + snd r"
+lemma card_ctr_overlap: "card {c0. ctr_overlap c0 n r} \<le> n + snd r"
 proof -
-  obtain t' n' where r: "r = (t', n')"
+  obtain c0' n' where r: "r = (c0', n')"
     by (cases r)
-  have "{t. ctr_overlap t n r} \<subseteq> (\<lambda>k. t' + of_nat k - of_nat n) ` {..<n + n'}"
+  have "{c0. ctr_overlap c0 n r} \<subseteq> (\<lambda>k. c0' + of_nat k - of_nat n) ` {..<n + n'}"
   proof
-    fix t
-    assume "t \<in> {t. ctr_overlap t n r}"
-    then obtain i j where ij: "i < n" "j < n'" and eq: "t + of_nat i = t' + of_nat j"
+    fix c0
+    assume "c0 \<in> {c0. ctr_overlap c0 n r}"
+    then obtain i j where ij: "i < n" "j < n'" and eq: "c0 + of_nat i = c0' + of_nat j"
       by (auto simp: ctr_overlap_def r)
-    have "t = t' + of_nat (j + n - i) - of_nat n"
+    have "c0 = c0' + of_nat (j + n - i) - of_nat n"
       using eq ij by (simp add: algebra_simps)
     moreover have "j + n - i < n + n'"
       using ij by simp
-    ultimately show "t \<in> (\<lambda>k. t' + of_nat k - of_nat n) ` {..<n + n'}"
+    ultimately show "c0 \<in> (\<lambda>k. c0' + of_nat k - of_nat n) ` {..<n + n'}"
       by blast
   qed
-  then have "card {t. ctr_overlap t n r} \<le> card ((\<lambda>k. t' + of_nat k - of_nat n) ` {..<n + n'})"
+  then have "card {c0. ctr_overlap c0 n r} \<le> card ((\<lambda>k. c0' + of_nat k - of_nat n) ` {..<n + n'})"
     by (rule card_mono[rotated]) simp
   also have "\<dots> \<le> n + n'"
-    using card_image_le[of "{..<n + n'}" "\<lambda>k. t' + of_nat k - of_nat n"] by simp
+    using card_image_le[of "{..<n + n'}" "\<lambda>k. c0' + of_nat k - of_nat n"] by simp
   finally show ?thesis
     by (simp add: r)
 qed
 
 lemma card_ctr_overlap_set:
   assumes "finite R" and "\<forall>r \<in> R. snd r \<le> len" and "n \<le> len"
-  shows "card {t. \<exists>r \<in> R. ctr_overlap t n r} \<le> 2 * len * card R"
+  shows "card {c0. \<exists>r \<in> R. ctr_overlap c0 n r} \<le> 2 * len * card R"
 proof -
-  have "card {t. \<exists>r \<in> R. ctr_overlap t n r} = card (\<Union>r \<in> R. {t. ctr_overlap t n r})"
+  have "card {c0. \<exists>r \<in> R. ctr_overlap c0 n r} = card (\<Union>r \<in> R. {c0. ctr_overlap c0 n r})"
     by (rule arg_cong[where f = card]) auto
-  also have "\<dots> \<le> (\<Sum>r \<in> R. card {t. ctr_overlap t n r})"
+  also have "\<dots> \<le> (\<Sum>r \<in> R. card {c0. ctr_overlap c0 n r})"
     by (rule card_UN_le[OF assms(1)])
   also have "\<dots> \<le> (\<Sum>r \<in> R. 2 * len)"
   proof (rule sum_mono)
     fix r
     assume "r \<in> R"
-    then show "card {t. ctr_overlap t n r} \<le> 2 * len"
+    then show "card {c0. ctr_overlap c0 n r} \<le> 2 * len"
       using card_ctr_overlap[of n r] assms(2,3) by fastforce
   qed
   finally show ?thesis
@@ -170,10 +173,10 @@ lemma ctr_rf_game_eq:
     (auto simp: cpa_rf_oracle_def ctr_rf_oracle_def map_spmf_conv_bind_spmf split_def
       intro!: rel_spmf_bind_reflI)
 
-lemma lossless_ctr_gpv: "lossless_gpv \<I>_full (ctr_gpv t xs)"
-  by (induct xs arbitrary: t) (auto intro!: lossless_bind_gpvI)
+lemma lossless_ctr_gpv: "lossless_gpv \<I>_full (ctr_gpv c0 xs)"
+  by (induct xs arbitrary: c0) (auto intro!: lossless_bind_gpvI)
 
-lemma lossless_exec_rf_ctr: "lossless_spmf (exec_gpv cipher_prf.random_oracle (ctr_gpv t xs) \<sigma>)"
+lemma lossless_exec_rf_ctr: "lossless_spmf (exec_gpv cipher_prf.random_oracle (ctr_gpv c0 xs) \<sigma>)"
   by (rule lossless_exec_gpv[where \<I> = \<I>_full]) (simp_all add: lossless_ctr_gpv)
 
 lemma lossless_ctr_rf_oracle: "lossless_spmf (ctr_rf_oracle len b s x)"
@@ -223,9 +226,9 @@ proof -
       proof (intro allI impI notI)
         fix i
         assume i: "i < length ?m" and "iv + of_nat i \<in> dom \<sigma>"
-        then obtain t n j where tn: "(t, n) \<in> R" and "j < n" and "iv + of_nat i = t + of_nat j"
+        then obtain c0 n j where tn: "(c0, n) \<in> R" and "j < n" and "iv + of_nat i = c0 + of_nat j"
           by (auto simp: dom ctr_counters_def)
-        then have "ctr_overlap iv (length m0) (t, n)"
+        then have "ctr_overlap iv (length m0) (c0, n)"
           using i len by (auto simp: ctr_overlap_def)
         with False tn show False
           by blast

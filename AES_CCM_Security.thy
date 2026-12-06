@@ -3225,8 +3225,8 @@ theorem aes256_ccm_int_ctxt:
 text \<open>In each statement, the first term on the right is the advantage of the reduction
   against AES-256 as a pseudo-random function. By @{thm [source] aes256.prf_le_prp}, it exceeds
   the advantage against AES-256 as a pseudo-random permutation by at most
-  @{text "Q\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} for a reduction that makes @{text Q} queries.
-  \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close> bounds @{text Q} for every reduction and states these
+  @{text "r\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} for a reduction that makes @{text r} queries.
+  \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close> bounds @{text r} for every reduction and states these
   theorems relative to the permutation.\<close>
 
 end

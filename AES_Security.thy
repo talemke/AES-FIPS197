@@ -16,8 +16,10 @@ text \<open>\<^latex>\<open>\label{sec:security}\<close>This section states and 
   (\<^latex>\<open>Section~\ref{sec:notions}\<close>) and describes the structure that all proofs share
   (\<^latex>\<open>Section~\ref{sec:method}\<close>). It then defines the games, proves the generic results and
   instantiates the setting for AES
-  (\<^latex>\<open>Sections~\ref{sec:conventions} to~\ref{sec:aes-inst}\<close>). Each of the remaining
-  subsections proves one of the main theorems.\<close>
+  (\<^latex>\<open>Sections~\ref{sec:conventions} to~\ref{sec:aes-inst}\<close>). The remaining subsections
+  contain the reductions and the proofs of the main theorems, their instances for AES
+  (\<^latex>\<open>Section~\ref{sec:aes-thms}\<close>) and their versions relative to the cipher as a
+  pseudo-random permutation (\<^latex>\<open>Section~\ref{sec:prp-bounds}\<close>).\<close>
 
 
 subsection \<open>Security Notions\<close>
@@ -92,7 +94,7 @@ text \<open>The \<^latex>\<open>\texttt{IND-CPA}\<close> game is extended by a d
   ciphertexts that the left-or-right oracle returned \<^citep>\<open>\<open>Section 2\<close> in BN00\<close>. The notion models an
   adversary that can make the receiver decrypt ciphertexts of its choice and observe the result,
   or merely whether decryption failed. Neither \<^latex>\<open>\texttt{CBC}\<close> nor \<^latex>\<open>\texttt{CTR}\<close> is
-  \<^latex>\<open>\texttt{IND-CCA}\<close> \<^citep>\<open>\<open>Sections 4.9 and 5.6.1\<close> in Rog11\<close>, since both are malleable:
+  \<^latex>\<open>\texttt{IND-CCA}\<close> \<^citep>\<open>\<open>Sections 4.8, 4.9 and 5.6.1\<close> in Rog11\<close>, since both are malleable:
     \<^item> \<^latex>\<open>\texttt{CTR}\<close>: flipping a bit of a challenge ciphertext flips the same bit of the
       decrypted message (lemma @{text ctr_crypt_xor} in \<^latex>\<open>Section~\ref{sec:mode-ctr}\<close>), so the
       decryption of the modified ciphertext reveals @{text b}.
@@ -102,10 +104,10 @@ text \<open>The \<^latex>\<open>\texttt{IND-CPA}\<close> game is extended by a d
       whether the padding of the decrypted message is valid suffices to decrypt any ciphertext
       \<^citep>\<open>\<open>Section 4.10\<close> in Rog11\<close>.
 
-  For this reason, the \<^citet>\<open>\<open>Section 3.1.1\<close> in BSI26\<close> recommends combining \<^latex>\<open>\texttt{CBC}\<close> and
-  \<^latex>\<open>\texttt{CTR}\<close> with a separate mechanism for data authentication, and advises against decrypting
-  unauthenticated ciphertexts. \<^latex>\<open>\texttt{IND-CCA}\<close> is not formalized in this document. It follows
-  from \<^latex>\<open>\texttt{IND-CPA}\<close> together with \<^latex>\<open>\texttt{INT-CTXT}\<close>, as explained below.\<close>
+  For this reason, the \<^citet>\<open>\<open>Section 3.1.1, Remark 3.1\<close> in BSI26\<close> recommends combining \<^latex>\<open>\texttt{CBC}\<close>
+  and \<^latex>\<open>\texttt{CTR}\<close> with a separate mechanism for data authentication, and advises against
+  decrypting unauthenticated ciphertexts. \<^latex>\<open>\texttt{IND-CCA}\<close> is not formalized in this document. It
+  follows from \<^latex>\<open>\texttt{IND-CPA}\<close> together with \<^latex>\<open>\texttt{INT-CTXT}\<close>, as explained below.\<close>
 
 paragraph \<open>Unforgeability of MACs.\<close>
 
@@ -311,9 +313,18 @@ text \<open>\<^latex>\<open>\label{sec:conventions}\<close>The games are stated 
       such as a message that is too long.
     \<^item> The parameter @{text len} bounds the number of blocks, or of evaluations of the cipher,
       that one query may cause.
-    \<^item> The bounds are stated relative to the cipher as a \<^latex>\<open>\texttt{PRF}\<close>. Their collision
-      terms agree with those of the cited papers up to small constant factors; where they differ,
-      the subsection of the proof compares them.\<close>
+    \<^item> The bounds are stated relative to the cipher as a \<^latex>\<open>\texttt{PRF}\<close>;
+      \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close> restates them relative to the cipher as a
+      \<^latex>\<open>\texttt{PRP}\<close>. Their collision terms have the same form as those of the cited
+      papers; the subsections on \<^latex>\<open>\texttt{CBC-MAC}\<close> and \<^latex>\<open>\texttt{CMAC}\<close> compare
+      the constants.
+    \<^item> Symbols that follow a standard keep its names within the subsections on that mode: for
+      \<^latex>\<open>\texttt{CCM}\<close>, @{text t}, @{text N}, @{text A}, @{text P} and @{text q} are the tag length,
+      the nonce, the associated data, the payload and the length in bytes of the length field of SP
+      800-38C, and for \<^latex>\<open>\texttt{CMAC}\<close>, @{text "K\<^sub>1"} and @{text "K\<^sub>2"} are the subkeys of SP
+      800-38B. Elsewhere, @{text q} is the number of queries of the adversary @{text \<A>}, @{text len}
+      or @{text m} bounds their length, @{text r} is the number of queries of a reduction, and
+      @{text b} is the hidden bit.\<close>
 
 
 subsection \<open>Modes with Oracle Access to the Cipher\<close>
@@ -325,10 +336,10 @@ text \<open>A reduction to the block cipher runs a mode without the key: it asks
 type_synonym 'a bc_gpv = "('a, block, block) gpv"
 
 primrec ctr_gpv :: "block \<Rightarrow> block list \<Rightarrow> block list bc_gpv" where
-  "ctr_gpv t [] = Done []"
-| "ctr_gpv t (x # xs) = do {
-     y \<leftarrow> Pause t Done;
-     ys \<leftarrow> ctr_gpv (t + 1) xs;
+  "ctr_gpv c0 [] = Done []"
+| "ctr_gpv c0 (x # xs) = do {
+     y \<leftarrow> Pause c0 Done;
+     ys \<leftarrow> ctr_gpv (c0 + 1) xs;
      Done ((x XOR y) # ys)
    }"
 
@@ -560,8 +571,8 @@ lemma lossless_inline_all:
 
 text \<open>The programs of the modes make one query for each block, and they terminate.\<close>
 
-lemma ctr_gpv_bounded: "interaction_any_bounded_by (ctr_gpv t xs) (enat (length xs))"
-proof (induction xs arbitrary: t)
+lemma ctr_gpv_bounded: "interaction_any_bounded_by (ctr_gpv c0 xs) (enat (length xs))"
+proof (induction xs arbitrary: c0)
   case Nil
   show ?case by simp
 next
@@ -607,8 +618,8 @@ next
     by (rule any_bounded_Pause_bind) (rule any_bounded_bind_Done[OF Cons.IH]; blast)
 qed
 
-lemma ctr_gpv_lossless: "lossless_gpv \<I>_full (ctr_gpv t xs)"
-  by (induction xs arbitrary: t) (auto intro!: lossless_bind_gpvI)
+lemma ctr_gpv_lossless: "lossless_gpv \<I>_full (ctr_gpv c0 xs)"
+  by (induction xs arbitrary: c0) (auto intro!: lossless_bind_gpvI)
 
 lemma cbc_gpv_lossless: "lossless_gpv \<I>_full (cbc_gpv y xs)"
   by (induction xs arbitrary: y) (auto intro!: lossless_bind_gpvI)
@@ -759,7 +770,9 @@ text \<open>The \<^latex>\<open>\texttt{PRF}\<close> game is that of \<^citet>\<
     cipher_prf.advantage_def}
   The game with a random permutation runs the adversary with a lazily sampled random permutation
   instead:
-  @{thm [display, show_question_marks = false] cipher_rp.game_def}\<close>
+  @{thm [display, show_question_marks = false] cipher_rp.game_def}
+  The game with the random permutation is @{text "cipher_rp.prp_game"}, an abbreviation of
+  @{text "cipher_rp.game True"}.\<close>
 
 definition prp_advantage :: "bool bc_gpv \<Rightarrow> real" where
   "prp_advantage \<A> = \<bar>spmf (cipher_prf.game_0 \<A>) True - spmf (cipher_rp.prp_game \<A>) True\<bar>"
@@ -1090,7 +1103,9 @@ text \<open>\<^latex>\<open>\label{sec:etm}\<close>Encrypt-then-MAC \<^citep>\<o
   it first. The MAC is any MAC on pairs of an IV and a list of blocks.
 
   Of the three generic compositions, only this one is secure for every \<^latex>\<open>\texttt{IND-CPA}\<close> mode and
-  every unforgeable MAC \<^citep>\<open>\<open>Section 4\<close> in BN00\<close>. Encrypt-and-MAC tags the message, and a
+  every strongly unforgeable MAC \<^citep>\<open>\<open>Section 4\<close> in BN00\<close>. For a deterministic MAC that is verified by
+  recomputing the tag, as all MACs of this document are, every message has exactly one valid tag, so
+  unforgeability implies strong unforgeability. Encrypt-and-MAC tags the message, and a
   deterministic tag reveals whether two messages are equal, so it is not even \<^latex>\<open>\texttt{IND-CPA}\<close>.
   MAC-then-encrypt encrypts the tag with the message; its decryption runs on unauthenticated
   ciphertexts, and for some \<^latex>\<open>\texttt{IND-CPA}\<close> modes the result is not \<^latex>\<open>\texttt{IND-CCA}\<close>
@@ -1103,14 +1118,14 @@ text \<open>\<^latex>\<open>\label{sec:etm}\<close>Encrypt-then-MAC \<^citep>\<o
 
 definition etm_encrypt :: "('iv, block) block_mode \<Rightarrow> (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow>
     'key \<times> 'key \<Rightarrow> 'iv \<Rightarrow> block list \<Rightarrow> 'iv \<times> block list \<times> 't" where
-  "etm_encrypt M T = (\<lambda>(k1, k2) iv m.
-     let c = mode_encrypt M (cipher k1) iv m in (iv, c, mac_tag T (cipher k2) (iv, c)))"
+  "etm_encrypt M T = (\<lambda>(ke, km) iv m.
+     let c = mode_encrypt M (cipher ke) iv m in (iv, c, mac_tag T (cipher km) (iv, c)))"
 
 definition etm_decrypt :: "('iv, block) block_mode \<Rightarrow> (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow>
     'key \<times> 'key \<Rightarrow> 'iv \<times> block list \<times> 't \<Rightarrow> block list option" where
-  "etm_decrypt M T = (\<lambda>(k1, k2) (iv, c, tag).
-     if mac_tag T (cipher k2) (iv, c) = tag
-     then Some (mode_decrypt M (cipher k1) (inv_cipher k1) iv c) else None)"
+  "etm_decrypt M T = (\<lambda>(ke, km) (iv, c, tag).
+     if mac_tag T (cipher km) (iv, c) = tag
+     then Some (mode_decrypt M (cipher ke) (inv_cipher ke) iv c) else None)"
 
 lemma etm_decrypt_encrypt:
   "mode_correct M \<Longrightarrow> etm_decrypt M T ks (etm_encrypt M T ks iv m) = Some m"
@@ -1146,9 +1161,9 @@ definition etm_ind_cpa_advantage :: "('iv::finite, block) block_mode \<Rightarro
 definition etm_cpa_reduction :: "(block, 'iv \<times> block list, 't) mac_mode \<Rightarrow>
     ('iv, 't) etm_cpa_adversary \<Rightarrow> 'iv cpa_adversary" where
   "etm_cpa_reduction T \<A> = do {
-     k2 \<leftarrow> lift_spmf key_gen;
+     km \<leftarrow> lift_spmf key_gen;
      (b', _) \<leftarrow> inline (\<lambda>(s :: unit) mm. Pause mm (\<lambda>r.
-       Done (map_option (\<lambda>(iv, c). (iv, c, mac_tag T (cipher k2) (iv, c))) r, s))) \<A> ();
+       Done (map_option (\<lambda>(iv, c). (iv, c, mac_tag T (cipher km) (iv, c))) r, s))) \<A> ();
      Done b'
    }"
 
@@ -1160,21 +1175,21 @@ definition etm_red_oracle :: "('iv::finite, block) block_mode \<Rightarrow>
     (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> nat \<Rightarrow> 'key \<Rightarrow> 'key \<Rightarrow> bool \<Rightarrow>
     unit \<times> unit \<Rightarrow> block list \<times> block list \<Rightarrow>
     (('iv \<times> block list \<times> 't) option \<times> unit \<times> unit) spmf" where
-  "etm_red_oracle M T len k1 k2 b = (\<lambda>(s', s) y. map_spmf (\<lambda>((x, s'), s). (x, s', s))
-     (exec_gpv (lr_oracle M len k1 b) (Pause y (\<lambda>r.
-       Done (map_option (\<lambda>(iv, c). (iv, c, mac_tag T (cipher k2) (iv, c))) r, s'))) s))"
+  "etm_red_oracle M T len ke km b = (\<lambda>(s', s) y. map_spmf (\<lambda>((x, s'), s). (x, s', s))
+     (exec_gpv (lr_oracle M len ke b) (Pause y (\<lambda>r.
+       Done (map_option (\<lambda>(iv, c). (iv, c, mac_tag T (cipher km) (iv, c))) r, s'))) s))"
 
 lemma etm_red_oracle_eq:
-  "map_spmf (\<lambda>x. fst x = b) (exec_gpv (etm_red_oracle M T len k1 k2 b) \<A> ((), ())) =
-   map_spmf (\<lambda>x. fst x = b) (exec_gpv (etm_lr_oracle M T len (k1, k2) b) \<A> ())"
+  "map_spmf (\<lambda>x. fst x = b) (exec_gpv (etm_red_oracle M T len ke km b) \<A> ((), ())) =
+   map_spmf (\<lambda>x. fst x = b) (exec_gpv (etm_lr_oracle M T len (ke, km) b) \<A> ())"
 proof -
   have "rel_spmf (\<lambda>(a, s1) (a', s2). a = a' \<and> True)
-      (exec_gpv (etm_red_oracle M T len k1 k2 b) \<A> ((), ()))
-      (exec_gpv (etm_lr_oracle M T len (k1, k2) b) \<A> ())"
+      (exec_gpv (etm_red_oracle M T len ke km b) \<A> ((), ()))
+      (exec_gpv (etm_lr_oracle M T len (ke, km) b) \<A> ())"
   proof (rule exec_gpv_oracle_bisim'[where X = "\<lambda>_ _. True"])
     fix s1 :: "unit \<times> unit" and s2 :: unit and y :: "block list \<times> block list"
     show "rel_spmf (\<lambda>(a, s1) (a', s2). a = a' \<and> True)
-        (etm_red_oracle M T len k1 k2 b s1 y) (etm_lr_oracle M T len (k1, k2) b s2 y)"
+        (etm_red_oracle M T len ke km b s1 y) (etm_lr_oracle M T len (ke, km) b s2 y)"
       by (cases s1; cases y) (auto simp: etm_red_oracle_def lr_oracle_def etm_lr_oracle_def
           etm_encrypt_def Let_def map_spmf_conv_bind_spmf split_def
           intro!: rel_spmf_bind_reflI)
@@ -1191,14 +1206,14 @@ lemma etm_cpa_game_eq:
      bind_spmf coin_spmf (\<lambda>b.
        map_spmf (\<lambda>x. fst x = b) (exec_gpv (etm_lr_oracle M T len ks b) \<A> ())))"
 proof -
-  have "ind_cpa_game M len (etm_cpa_reduction T \<A>) = bind_spmf key_gen (\<lambda>k1.
-      bind_spmf coin_spmf (\<lambda>b. bind_spmf key_gen (\<lambda>k2. map_spmf (\<lambda>x. fst x = b)
-        (exec_gpv (etm_red_oracle M T len k1 k2 b) \<A> ((), ())))))"
+  have "ind_cpa_game M len (etm_cpa_reduction T \<A>) = bind_spmf key_gen (\<lambda>ke.
+      bind_spmf coin_spmf (\<lambda>b. bind_spmf key_gen (\<lambda>km. map_spmf (\<lambda>x. fst x = b)
+        (exec_gpv (etm_red_oracle M T len ke km b) \<A> ((), ())))))"
     by (simp add: ind_cpa_game_def etm_cpa_reduction_def exec_gpv_bind exec_gpv_inline
         etm_red_oracle_def split_def o_def map_spmf_conv_bind_spmf)
-  also have "\<dots> = bind_spmf key_gen (\<lambda>k1. bind_spmf key_gen (\<lambda>k2. bind_spmf coin_spmf
+  also have "\<dots> = bind_spmf key_gen (\<lambda>ke. bind_spmf key_gen (\<lambda>km. bind_spmf coin_spmf
       (\<lambda>b. map_spmf (\<lambda>x. fst x = b)
-        (exec_gpv (etm_red_oracle M T len k1 k2 b) \<A> ((), ())))))"
+        (exec_gpv (etm_red_oracle M T len ke km b) \<A> ((), ())))))"
     by (simp add: bind_commute_spmf[of coin_spmf])
   finally show ?thesis
     by (simp add: etm_red_oracle_eq pair_spmf_alt_def)
@@ -1215,8 +1230,11 @@ qed
 
 text \<open>\<^latex>\<open>\texttt{INT-CTXT}\<close> of the composition, with one forgery: the adversary wins with a new
   triple of IV, ciphertext and tag that decryption accepts and whose MAC input satisfies
-  @{text V}. A forgery against the composition is a forgery against the MAC. The MAC must be
-  defined on all ciphertexts that the mode produces.\<close>
+  @{text V}. Since the MAC is deterministic and decryption recomputes the tag, an accepted triple
+  that the oracle did not return has an IV and a ciphertext that the MAC has not tagged, so a
+  forgery against the composition is a forgery against the MAC. The MAC must be defined on all
+  ciphertexts that the mode produces. Forgeries outside @{text V} are not counted, so a decryptor
+  that uses the composition must reject them.\<close>
 
 definition etm_enc_oracle :: "('iv::finite, block) block_mode \<Rightarrow>
     (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> nat \<Rightarrow> 'key \<times> 'key \<Rightarrow>
@@ -1239,11 +1257,11 @@ definition etm_int_ctxt_advantage :: "('iv::finite, block) block_mode \<Rightarr
 definition etm_upf_reduction :: "('iv::finite, block) block_mode \<Rightarrow> nat \<Rightarrow> ('iv, 't) etm_forger \<Rightarrow>
     ('iv \<times> block list, 't) forger" where
   "etm_upf_reduction M len \<A> = do {
-     k1 \<leftarrow> lift_spmf key_gen;
+     ke \<leftarrow> lift_spmf key_gen;
      ((iv, c, tag), _) \<leftarrow> inline (\<lambda>(s :: unit) m.
        if length m \<le> len then do {
          iv \<leftarrow> lift_spmf (spmf_of_set UNIV);
-         let c = mode_encrypt M (cipher k1) iv m;
+         let c = mode_encrypt M (cipher ke) iv m;
          r \<leftarrow> Pause (iv, c) Done;
          Done (map_option (\<lambda>tag. (iv, c, tag)) r, s)
        } else Done (None, s)) \<A> ();
@@ -1258,10 +1276,10 @@ definition etm_upf_red_oracle :: "('iv::finite, block) block_mode \<Rightarrow>
     (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
     'key \<Rightarrow> 'key \<Rightarrow> unit \<times> ('iv \<times> block list) set \<Rightarrow> block list \<Rightarrow>
     (('iv \<times> block list \<times> 't) option \<times> unit \<times> ('iv \<times> block list) set) spmf" where
-  "etm_upf_red_oracle M T V len k1 k2 = (\<lambda>(s', L') m. map_spmf (\<lambda>((x, s'), L'). (x, s', L'))
-     (exec_gpv (tag_oracle T V k2) ((\<lambda>(s :: unit) m.
+  "etm_upf_red_oracle M T V len ke km = (\<lambda>(s', L') m. map_spmf (\<lambda>((x, s'), L'). (x, s', L'))
+     (exec_gpv (tag_oracle T V km) ((\<lambda>(s :: unit) m.
        if length m \<le> len then lift_spmf (spmf_of_set UNIV) \<bind> (\<lambda>iv.
-         let c = mode_encrypt M (cipher k1) iv m in
+         let c = mode_encrypt M (cipher ke) iv m in
          Pause (iv, c) Done \<bind> (\<lambda>r. Done (map_option (\<lambda>tag. (iv, c, tag)) r, s)))
        else Done (None, s)) s' m) L'))"
 
@@ -1273,21 +1291,21 @@ text \<open>Fixing both keys, the oracle of the composition and the oracle of th
 lemma etm_upf_sim:
   assumes "\<And>k iv m. length m \<le> len \<Longrightarrow> V (iv, mode_encrypt M (cipher k) iv m)"
   shows "rel_spmf (\<lambda>(a, L) (b, s, L'). a = b \<and> L' = (\<lambda>(iv, c, tag). (iv, c)) ` L \<and>
-      (\<forall>(iv, c, tag) \<in> L. tag = mac_tag T (cipher k2) (iv, c)))
-    (exec_gpv (etm_enc_oracle M T len (k1, k2)) \<A> {})
-    (exec_gpv (etm_upf_red_oracle M T V len k1 k2) \<A> ((), {}))"
+      (\<forall>(iv, c, tag) \<in> L. tag = mac_tag T (cipher km) (iv, c)))
+    (exec_gpv (etm_enc_oracle M T len (ke, km)) \<A> {})
+    (exec_gpv (etm_upf_red_oracle M T V len ke km) \<A> ((), {}))"
 proof -
   let ?X = "\<lambda>L (s2 :: unit \<times> _). snd s2 = (\<lambda>(iv, c, tag). (iv, c)) ` L \<and>
-    (\<forall>(iv, c, tag) \<in> L. tag = mac_tag T (cipher k2) (iv, c))"
+    (\<forall>(iv, c, tag) \<in> L. tag = mac_tag T (cipher km) (iv, c))"
   have "rel_spmf (\<lambda>(a, L) (b, s2). a = b \<and> ?X L s2)
-      (exec_gpv (etm_enc_oracle M T len (k1, k2)) \<A> {})
-      (exec_gpv (etm_upf_red_oracle M T V len k1 k2) \<A> ((), {}))"
+      (exec_gpv (etm_enc_oracle M T len (ke, km)) \<A> {})
+      (exec_gpv (etm_upf_red_oracle M T V len ke km) \<A> ((), {}))"
   proof (rule exec_gpv_oracle_bisim')
     show "?X {} ((), {})" by simp
     fix L s2 m
     assume "?X L s2"
     then show "rel_spmf (\<lambda>(a, L) (b, s2). a = b \<and> ?X L s2)
-        (etm_enc_oracle M T len (k1, k2) L m) (etm_upf_red_oracle M T V len k1 k2 s2 m)"
+        (etm_enc_oracle M T len (ke, km) L m) (etm_upf_red_oracle M T V len ke km s2 m)"
       by (cases s2) (auto simp: etm_enc_oracle_def etm_upf_red_oracle_def tag_oracle_def
           etm_encrypt_def Let_def exec_gpv_bind map_spmf_conv_bind_spmf split_def assms
           intro!: rel_spmf_bind_reflI)
@@ -1302,15 +1320,15 @@ text \<open>The game of the MAC against the reduction samples both keys, runs th
   keys are exchanged to the order of the composition.\<close>
 
 lemma etm_upf_game_eq:
-  "upf_game T V (etm_upf_reduction M len \<A>) = bind_spmf key_gen (\<lambda>k1. bind_spmf key_gen (\<lambda>k2.
+  "upf_game T V (etm_upf_reduction M len \<A>) = bind_spmf key_gen (\<lambda>ke. bind_spmf key_gen (\<lambda>km.
      map_spmf (\<lambda>((iv, c, tag), s, L'). V (iv, c) \<and> (iv, c) \<notin> L' \<and>
-         mac_tag T (cipher k2) (iv, c) = tag)
-       (exec_gpv (etm_upf_red_oracle M T V len k1 k2) \<A> ((), {}))))"
+         mac_tag T (cipher km) (iv, c) = tag)
+       (exec_gpv (etm_upf_red_oracle M T V len ke km) \<A> ((), {}))))"
 proof -
-  have "upf_game T V (etm_upf_reduction M len \<A>) = bind_spmf key_gen (\<lambda>k2.
-      bind_spmf key_gen (\<lambda>k1. map_spmf (\<lambda>((iv, c, tag), s, L'). V (iv, c) \<and>
-          (iv, c) \<notin> L' \<and> mac_tag T (cipher k2) (iv, c) = tag)
-        (exec_gpv (etm_upf_red_oracle M T V len k1 k2) \<A> ((), {}))))"
+  have "upf_game T V (etm_upf_reduction M len \<A>) = bind_spmf key_gen (\<lambda>km.
+      bind_spmf key_gen (\<lambda>ke. map_spmf (\<lambda>((iv, c, tag), s, L'). V (iv, c) \<and>
+          (iv, c) \<notin> L' \<and> mac_tag T (cipher km) (iv, c) = tag)
+        (exec_gpv (etm_upf_red_oracle M T V len ke km) \<A> ((), {}))))"
     by (simp add: upf_game_def etm_upf_reduction_def exec_gpv_bind exec_gpv_inline
         etm_upf_red_oracle_def split_def o_def map_spmf_conv_bind_spmf) (simp only: fst_conv)
   then show ?thesis by (rule trans[OF _ bind_commute_spmf])
@@ -1321,17 +1339,17 @@ theorem etm_int_ctxt:
   shows "etm_int_ctxt_advantage M T V len \<A> \<le> upf_advantage T V (etm_upf_reduction M len \<A>)"
 proof -
   have win: "rel_spmf (\<longrightarrow>)
-      (exec_gpv (etm_enc_oracle M T len (k1, k2)) \<A> {} \<bind>
+      (exec_gpv (etm_enc_oracle M T len (ke, km)) \<A> {} \<bind>
         (\<lambda>((iv, c, tag), L). return_spmf (V (iv, c) \<and> (iv, c, tag) \<notin> L \<and>
-          etm_decrypt M T (k1, k2) (iv, c, tag) \<noteq> None)))
+          etm_decrypt M T (ke, km) (iv, c, tag) \<noteq> None)))
       (map_spmf (\<lambda>((iv, c, tag), s, L'). V (iv, c) \<and> (iv, c) \<notin> L' \<and>
-          mac_tag T (cipher k2) (iv, c) = tag)
-        (exec_gpv (etm_upf_red_oracle M T V len k1 k2) \<A> ((), {})))" for k1 k2
+          mac_tag T (cipher km) (iv, c) = tag)
+        (exec_gpv (etm_upf_red_oracle M T V len ke km) \<A> ((), {})))" for ke km
   proof -
     have "rel_spmf (\<lambda>(a, L) (b, s, L'). a = b \<and> L' = (\<lambda>(iv, c, tag). (iv, c)) ` L \<and>
-          (\<forall>(iv, c, tag) \<in> L. tag = mac_tag T (cipher k2) (iv, c)))
-        (exec_gpv (etm_enc_oracle M T len (k1, k2)) \<A> {})
-        (exec_gpv (etm_upf_red_oracle M T V len k1 k2) \<A> ((), {}))"
+          (\<forall>(iv, c, tag) \<in> L. tag = mac_tag T (cipher km) (iv, c)))
+        (exec_gpv (etm_enc_oracle M T len (ke, km)) \<A> {})
+        (exec_gpv (etm_upf_red_oracle M T V len ke km) \<A> ((), {}))"
       using assms by (rule etm_upf_sim)
     then show ?thesis
       unfolding map_spmf_conv_bind_spmf
@@ -1341,10 +1359,10 @@ proof -
       (pair_spmf key_gen key_gen \<bind> (\<lambda>ks. exec_gpv (etm_enc_oracle M T len ks) \<A> {} \<bind>
         (\<lambda>((iv, c, tag), L). return_spmf (V (iv, c) \<and> (iv, c, tag) \<notin> L \<and>
           etm_decrypt M T ks (iv, c, tag) \<noteq> None))))
-      (key_gen \<bind> (\<lambda>k1. key_gen \<bind> (\<lambda>k2.
+      (key_gen \<bind> (\<lambda>ke. key_gen \<bind> (\<lambda>km.
         map_spmf (\<lambda>((iv, c, tag), s, L'). V (iv, c) \<and> (iv, c) \<notin> L' \<and>
-          mac_tag T (cipher k2) (iv, c) = tag)
-        (exec_gpv (etm_upf_red_oracle M T V len k1 k2) \<A> ((), {})))))"
+          mac_tag T (cipher km) (iv, c) = tag)
+        (exec_gpv (etm_upf_red_oracle M T V len ke km) \<A> ((), {})))))"
     (is "rel_spmf _ ?game ?red")
     unfolding pair_spmf_alt_def bind_spmf_assoc
     by (intro rel_spmf_bind_reflI) (simp only: return_bind_spmf win)

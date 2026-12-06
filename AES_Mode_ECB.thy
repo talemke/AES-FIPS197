@@ -4,11 +4,12 @@ begin
 
 subsection \<open>Electronic Codebook (ECB)\<close>
 
-text \<open>\<^latex>\<open>\label{sec:mode-ecb}\<close>\<^latex>\<open>\texttt{ECB}\<close> \<^citep>\<open>\<open>Section 6.1\<close> in "SP800-38A"\<close> encrypts each block
-  on its own: @{text "C\<^sub>j = E(P\<^sub>j)"}. It has no initial value, and equal plaintext blocks give
-  equal ciphertext blocks \<^citep>\<open>\<open>Section 7.5.3\<close> in Eck18\<close>, so it is not a secure encryption scheme on
-  more than one block. It leaks which blocks are equal, within a message and across messages, and
-  is useful only as a building block \<^citep>\<open>\<open>Chapter 3\<close> in Rog11\<close>. Accordingly, it is not among the
+text \<open>\<^latex>\<open>\label{sec:mode-ecb}\<close>\<^latex>\<open>\texttt{ECB}\<close> \<^citep>\<open>\<open>Section 6.1\<close> in "SP800-38A"\<close> encrypts each block on
+  its own: @{text "C\<^sub>j = E(P\<^sub>j)"}. It has no initial value, and equal plaintext blocks give equal
+  ciphertext blocks \<^citep>\<open>\<open>Section 7.5.3\<close> in Eck18\<close>. It is deterministic and therefore not
+  \<^latex>\<open>\texttt{IND-CPA}\<close>; a single query with two equal blocks distinguishes it
+  (\<^latex>\<open>Section~\ref{sec:ecb}\<close>). It leaks which blocks are equal, within a message and across messages,
+  and is useful only as a building block \<^citep>\<open>\<open>Chapter 3\<close> in Rog11\<close>. Accordingly, it is not among the
   modes that the \<^citet>\<open>\<open>Section 3.1.1\<close> in BSI26\<close> recommends.\<close>
 
 definition ecb :: "(unit, 'b) block_mode" (\<open>\<E>\<C>\<B>\<close>) where

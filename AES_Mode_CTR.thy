@@ -15,8 +15,8 @@ text \<open>\<^latex>\<open>\label{sec:mode-ctr}\<close>\<^latex>\<open>\texttt{
   handled; SP 800-38A also allows a final partial block.\<close>
 
 fun ctr_crypt :: "('a::len word \<Rightarrow> 'a word) \<Rightarrow> 'a word \<Rightarrow> 'a word list \<Rightarrow> 'a word list" where
-  "ctr_crypt E t [] = []"
-| "ctr_crypt E t (x # xs) = (x XOR E t) # ctr_crypt E (t + 1) xs"
+  "ctr_crypt E c0 [] = []"
+| "ctr_crypt E c0 (x # xs) = (x XOR E c0) # ctr_crypt E (c0 + 1) xs"
 
 text \<open>The initial value is the first counter block.\<close>
 
@@ -26,8 +26,8 @@ definition ctr :: "('a::len word, 'a word) block_mode" (\<open>\<C>\<T>\<R>\<clo
 text \<open>Applying the keystream twice cancels it. This holds for any function @{text E}, not only
   for a permutation.\<close>
 
-lemma ctr_crypt_ctr_crypt: "ctr_crypt E t (ctr_crypt E t xs) = xs"
-  by (induct xs arbitrary: t) (simp_all add: xor.assoc)
+lemma ctr_crypt_ctr_crypt: "ctr_crypt E c0 (ctr_crypt E c0 xs) = xs"
+  by (induct xs arbitrary: c0) (simp_all add: xor.assoc)
 
 theorem mode_correct_ctr: "mode_correct \<C>\<T>\<R>"
   by (simp add: mode_correct_def ctr_def ctr_crypt_ctr_crypt)
@@ -47,12 +47,12 @@ text \<open>The ciphertext is the message XOR a keystream that depends only on t
       collision term of @{text ctr_ind_cpa} (\<^latex>\<open>Section~\ref{sec:ctr}\<close>).\<close>
 
 lemma ctr_crypt_xor:
-  "length d = length xs \<Longrightarrow> ctr_crypt E t (map2 (XOR) xs d) = map2 (XOR) (ctr_crypt E t xs) d"
-  by (induct xs arbitrary: t d) (auto simp: length_Suc_conv ac_simps)
+  "length d = length xs \<Longrightarrow> ctr_crypt E c0 (map2 (XOR) xs d) = map2 (XOR) (ctr_crypt E c0 xs) d"
+  by (induct xs arbitrary: c0 d) (auto simp: length_Suc_conv ac_simps)
 
 lemma ctr_crypt_keystream_reuse:
-  "length xs = length ys \<Longrightarrow> map2 (XOR) (ctr_crypt E t xs) (ctr_crypt E t ys) = map2 (XOR) xs ys"
-  by (induct xs arbitrary: t ys) (auto simp: Suc_length_conv ac_simps)
+  "length xs = length ys \<Longrightarrow> map2 (XOR) (ctr_crypt E c0 xs) (ctr_crypt E c0 ys) = map2 (XOR) xs ys"
+  by (induct xs arbitrary: c0 ys) (auto simp: Suc_length_conv ac_simps)
 
 abbreviation aes_ctr_encrypt :: "'k::len word \<Rightarrow> block \<Rightarrow> block list \<Rightarrow> block list" where
   "aes_ctr_encrypt \<equiv> aes_mode_encrypt \<C>\<T>\<R>"
@@ -60,7 +60,7 @@ abbreviation aes_ctr_encrypt :: "'k::len word \<Rightarrow> block \<Rightarrow> 
 abbreviation aes_ctr_decrypt :: "'k::len word \<Rightarrow> block \<Rightarrow> block list \<Rightarrow> block list" where
   "aes_ctr_decrypt \<equiv> aes_mode_decrypt \<C>\<T>\<R>"
 
-corollary aes_ctr_decrypt_encrypt [simp]: "aes_ctr_decrypt key t (aes_ctr_encrypt key t xs) = xs"
+corollary aes_ctr_decrypt_encrypt [simp]: "aes_ctr_decrypt key c0 (aes_ctr_encrypt key c0 xs) = xs"
   by (rule aes_mode_decrypt_encrypt[OF mode_correct_ctr])
 
 end
