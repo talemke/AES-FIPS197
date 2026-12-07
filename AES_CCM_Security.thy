@@ -2816,7 +2816,7 @@ next
       (tree_walks (ccm_dec_ctrs t n C) Y f)
       (tree_walks (ccm_dec_ctrs t n C) (tree_shift Wp d Y) f2)"
   proof (rule rel_spmf_mono_strong[OF tree_walks_shift[OF ctrs]])
-    fix x y
+    fix x y :: "block list \<times> (block list \<rightharpoonup> block) \<times> bool"
     assume x: "x \<in> set_spmf (tree_walks (ccm_dec_ctrs t n C) Y f)" and r:
         "(\<lambda>(vs1, Y1, b1) (vs2, Y2, b2). vs1 = vs2 \<and> Y2 = tree_shift Wp d Y1) x y"
     obtain vs Y1 b1 where xv: "x = (vs, Y1, b1)"
