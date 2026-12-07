@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Build (${{ matrix.isabelle }})
+    name: "${{ matrix.isabelle }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     strategy:
@@ -45,6 +45,46 @@ jobs:
           curl -fsSL "https://www.isa-afp.org/release/${AFP_RELEASE}.tar.gz" \
             | tar -xz -C afp --strip-components=1
           test -f afp/thys/ROOTS
+
+      # The key hashes the AFP directories of CryptHOL and of every AFP session it depends on,
+      # so it changes with the AFP release or any source of these sessions. On a miss the most
+      # recent heaps of the same Isabelle version are restored, and isabelle build rebuilds only
+      # the sessions whose sources changed; the result is saved under the new key.
+      - name: Compute the Key of the CryptHOL Heap
+        id: heap-key
+        shell: bash
+        run: |
+          set -euo pipefail
+          isabelle=/home/isabelle/Isabelle/bin/isabelle
+          sessions=$("$isabelle" sessions -d afp/thys CryptHOL)
+          dirs=$(for root in afp/thys/*/ROOT; do
+              declared=$(sed -n \
+                's/^[[:space:]]*session[[:space:]]\{1,\}"\{0,1\}\([^"[:space:]=]*\).*/\1/p' "$root")
+              if grep -qxF "$sessions" <<< "$declared"; then dirname "$root"; fi
+            done | sort -u)
+          test -n "$dirs"
+          echo "AFP directories of the heap:" $dirs
+          digest=$(find $dirs -type f -print0 | sort -z | xargs -0 sha1sum | sha1sum | cut -c1-16)
+          echo "key=crypthol-heap-${{ matrix.isabelle }}-$digest" >> "$GITHUB_OUTPUT"
+          echo "dir=$("$isabelle" getenv -b ISABELLE_HEAPS)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the CryptHOL Heap from the Cache
+        id: heap-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.heap-key.outputs.dir }}
+          key: ${{ steps.heap-key.outputs.key }}
+          restore-keys: crypthol-heap-${{ matrix.isabelle }}-
+
+      - name: Build the CryptHOL Heap
+        run: /home/isabelle/Isabelle/bin/isabelle build -d afp/thys -b -v CryptHOL
+
+      - name: Save the CryptHOL Heap to the Cache
+        if: steps.heap-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.heap-key.outputs.dir }}
+          key: ${{ steps.heap-key.outputs.key }}
 
       - name: Check Theories and Build the PDFs
         run: >-
