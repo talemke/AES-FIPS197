@@ -1,7 +1,7 @@
 subsection \<open>Bounds Relative to a Pseudo-Random Permutation\<close>
 
 theory AES_PRP_Bounds
-  imports AES_CCM_Security
+  imports AES_IND_CCA
 begin
 
 text \<open>\<^latex>\<open>\label{sec:prp-bounds}\<close>The standard assumption on a block cipher is that it is a
@@ -189,6 +189,63 @@ proof -
           ccm_ctxt_reduction_lossless[OF assms(2)] o]) (simp add: power2_eq_square algebra_simps)
   then show ?thesis
     by (simp add: field_simps)
+qed
+
+text \<open>The \<^latex>\<open>\texttt{IND-CCA}\<close> bound for \<^latex>\<open>\texttt{CCM}\<close> of
+  \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> contains the advantages of two reductions against the cipher as a
+  pseudo-random function: that of the \<^latex>\<open>\texttt{IND-CPA}\<close> reduction, and, multiplied by the number
+  @{text "q\<^sub>v"} of decryption queries, that of the \<^latex>\<open>\texttt{INT-CTXT}\<close> reduction. The
+  switching lemma applies to each of them as in @{text ccm_ind_cpa_prp} and
+  @{text ccm_int_ctxt_prp}.\<close>
+
+theorem ccm_ind_cca_prp:
+  assumes "interaction_bounded_by isl \<A> q" and "interaction_bounded_by (Not \<circ> isl) \<A> qv"
+    and "lossless_gpv \<I>_full \<A>"
+  shows "aead_ind_cca_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) (ccm_forgery_ok t len) \<A>
+    \<le> prp_advantage
+          (aead_cpa_reduction (ccm_encrypt_gpv t) (ccm_admissible t len) (aead_cca_cpa_reduction \<A>))
+      + 2 * (q * len)\<^sup>2 / 2 ^ 128
+      + qv * (prp_advantage
+          (aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) (ccm_admissible t len)
+            (ccm_forgery_ok t len) (aead_cca_ctxt_reduction (ccm_admissible t len) qv \<A>))
+        + 2 * ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ (8 * t))"
+proof -
+  let ?V = "ccm_admissible t len"
+  let ?R1 = "aead_cpa_reduction (ccm_encrypt_gpv t) ?V (aead_cca_cpa_reduction \<A>)"
+  let ?R3 = "aead_cca_ctxt_reduction ?V qv \<A>"
+  let ?R2 = "aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) ?V
+    (ccm_forgery_ok t len) ?R3"
+  note main = ccm_ind_cca[OF assms]
+  have a1: "cipher_prf.advantage ?R1 \<le> prp_advantage ?R1 + (real q * real len)\<^sup>2 / 2 ^ 128"
+    using prf_le_prp[OF ccm_cpa_reduction_bounded
+        [OF interaction_bounded_by_cca_cpa_reduction[OF assms(1)]]
+      ccm_cpa_reduction_lossless[OF lossless_cca_cpa_reduction[OF assms(3)]]]
+    by (simp add: power2_eq_square)
+  show ?thesis
+  proof (cases "qv = 0")
+    case True
+    thus ?thesis using main[of t len] a1 by (simp add: field_simps)
+  next
+    case False
+    hence qpos: "qv > 0" by simp
+    have bnd: "interaction_any_bounded_by ?R3 (enat q)"
+      unfolding aead_cca_ctxt_reduction_def
+      by (rule interaction_bounded_by_many_one_reduction
+          [OF interaction_bounded_by_isl_cca_ctxts_reduction[OF assms(1)]])
+    have ll: "lossless_gpv \<I>_full ?R3"
+      unfolding aead_cca_ctxt_reduction_def
+      by (rule lossless_many_one_reduction[OF lossless_cca_ctxts_reduction[OF assms(3)] qpos])
+    have a2: "cipher_prf.advantage ?R2
+        \<le> prp_advantage ?R2 + ((real q + 1) * real len)\<^sup>2 / 2 ^ 128"
+      using prf_le_prp[OF ccm_ctxt_reduction_bounded[OF bnd] ccm_ctxt_reduction_lossless[OF ll]]
+      by (simp add: power2_eq_square algebra_simps)
+    have "real qv * (cipher_prf.advantage ?R2 + ((real q + 1) * real len)\<^sup>2 / 2 ^ 128
+        + 1 / 2 ^ (8 * t))
+      \<le> real qv * (prp_advantage ?R2 + 2 * ((real q + 1) * real len)\<^sup>2 / 2 ^ 128
+        + 1 / 2 ^ (8 * t))"
+      by (intro mult_left_mono) (use a2 in \<open>auto simp: algebra_simps\<close>)
+    with main[of t len] a1 show ?thesis by linarith
+  qed
 qed
 
 end

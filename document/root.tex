@@ -55,8 +55,8 @@ find-then-guess \texttt{IND-CPA} game is in turn reduced to the left-or-right ga
 results are concrete security bounds. The advantage of an arbitrary adversary against a mode is
 bounded by the advantage of an explicitly constructed adversary against the block cipher as a
 pseudo-random function, plus an explicit collision term in the number and the length of the
-queries; corollaries state the same bounds, apart from the \texttt{IND-CCA} bound, relative to
-the block cipher as a pseudo-random permutation.
+queries; corollaries state the same bounds relative to the block cipher as a pseudo-random
+permutation.
 The proofs hold for every block cipher on 128-bit blocks and are instantiated for AES with all three
 key lengths. The formalization is intended as a foundation for the verification of
 implementations.
@@ -122,15 +122,22 @@ vectors as the games assume and never repeats a nonce.
   \texttt{CTR} and \texttt{CBC-MAC} as executable attacks (Section~\ref{sec:modes}).
 \item Definitions of the security notions \texttt{PRF} and \texttt{PRP} (pseudo-random function
   and permutation), \texttt{IND-CPA} (indistinguishability under chosen-plaintext attack),
-  unforgeability (\texttt{UPF}, unpredictable function) and \texttt{INT-CTXT} (integrity of
-  ciphertexts) as games, and machine-checked concrete security bounds for
-  the modes (Section~\ref{sec:security}); Table~\ref{tab:results} lists the main theorems.
+  unforgeability (\texttt{UPF}, unpredictable function), \texttt{INT-CTXT} (integrity of
+  ciphertexts) and \texttt{IND-CCA} (indistinguishability under chosen-ciphertext attack) as
+  games, and machine-checked concrete security bounds for the modes
+  (Section~\ref{sec:security}); Table~\ref{tab:results} lists the main theorems.
 \item Generic results. The switching lemma of \citet{LSB17} is restated for the cipher under a
   random key and combined with proved bounds on the number of queries of every reduction, which
   gives each theorem also relative to the cipher as a pseudo-random permutation
   (Section~\ref{sec:prp-bounds}). The implication from pseudo-randomness to unforgeability of a
   MAC and the security of the Encrypt-then-MAC composition of an arbitrary confidentiality mode
   with an arbitrary deterministic MAC are proved for the games of this document.
+\item \texttt{IND-CCA} security. A generic theorem derives \texttt{IND-CCA} from \texttt{IND-CPA}
+  and \texttt{INT-CTXT} for AEAD modes, by way of a reduction from several forgery attempts to one,
+  and yields the \texttt{IND-CCA} security of \texttt{CCM} (Section~\ref{sec:ind-cca}). The
+  Encrypt-then-MAC composition is proved \texttt{IND-CCA} secure in the game of the CryptHOL
+  library, whose find-then-guess \texttt{IND-CPA} game is reduced to the left-or-right game of this
+  document (Section~\ref{sec:library-notions}).
 \end{itemize}
 
 All security theorems are proved in a locale \citep{Bal14} for an arbitrary block cipher on
@@ -201,11 +208,16 @@ Theorem & Scheme & Notion & Term $\varepsilon$ & Sect. \\
 \texttt{cmac\_prf} & \texttt{CMAC}, $\le 16 \cdot \ell$ bytes & \texttt{PRF} & $(q \cdot \ell + 1)^2 / 2^{128}$ & \ref{sec:cmac} \\
 \texttt{ccm\_ind\_cpa} & \texttt{CCM}, tags of $t$ bytes & \texttt{IND-CPA} & $(q \cdot \ell)^2 / 2^{128}$ & \ref{sec:ccm} \\
 \texttt{ccm\_int\_ctxt} & \texttt{CCM}, tags of $t$ bytes & \texttt{INT-CTXT} & $((q+1) \cdot \ell)^2/2^{128} + 1/2^{8t}$ & \ref{sec:ccm} \\
+\texttt{ccm\_ind\_cca} & \texttt{CCM}, tags of $t$ bytes & \texttt{IND-CCA} & $(q \cdot \ell)^2/2^{128} + q_d \cdot (((q+1) \cdot \ell)^2/2^{128} + 1/2^{8t})$ & \ref{sec:ind-cca} \\
 \midrule
 \texttt{prf\_le\_prp} & any block cipher & \texttt{PRF} from \texttt{PRP} & $q^2/2^{128}$ & \ref{sec:prf} \\
 \texttt{prf\_imp\_upf} & any MAC & \texttt{UPF} from \texttt{PRF} & $1/|\mathit{tags}|$ & \ref{sec:mac-notions} \\
 \texttt{etm\_ind\_cpa} & Encrypt-then-MAC & \texttt{IND-CPA} & none: reduction to the mode & \ref{sec:etm} \\
 \texttt{etm\_int\_ctxt} & Encrypt-then-MAC & \texttt{INT-CTXT} & none: reduction to the MAC & \ref{sec:etm} \\
+\texttt{aead\_int\_ctxts\_le\_ctxt} & any AEAD mode & \texttt{INT-CTXT}, $q_d$ attempts from one & factor $q_d$ & \ref{sec:ind-cca} \\
+\texttt{aead\_ind\_cca} & any AEAD mode & \texttt{IND-CCA} from \texttt{IND-CPA}, \texttt{INT-CTXT} & factor $q_d$ on \texttt{INT-CTXT} & \ref{sec:ind-cca} \\
+\texttt{etm\_ind\_cca} & Encrypt-then-MAC & \texttt{IND-CCA} (CryptHOL library) & factor $q_d$ on \texttt{INT-CTXT} & \ref{sec:library-notions} \\
+\texttt{ind\_cpa\_ftg\_le\_lr} & mode with random IV & \texttt{IND-CPA}, find-then-guess & none: reduction to left-or-right & \ref{sec:library-notions} \\
 \bottomrule
 \end{tabularx}
 \caption{The main security theorems. Apart from \texttt{ecb\_not\_ind\_cpa}, the upper part
@@ -214,12 +226,16 @@ of one query, as the number of blocks of a message for \texttt{CTR}, \texttt{CBC
 \texttt{CBC-MAC}, as the number of evaluations of the cipher for \texttt{CCM}, and as the number of
 blocks of 16 bytes for \texttt{CMAC}; the theorems call it \texttt{len}, or \texttt{m} for
 \texttt{CBC-MAC}. The term $\varepsilon$ is a collision term, plus a term for guessing a tag where
-the notion is \texttt{UPF} or \texttt{INT-CTXT}. All games are nonce-respecting, and the
+the notion is \texttt{UPF} or \texttt{INT-CTXT}. For \texttt{ccm\_ind\_cca}, the bound contains the
+advantages of an \texttt{IND-CPA} and an \texttt{INT-CTXT} reduction, the latter multiplied by the
+number $q_d$ of decryption queries. All games are nonce-respecting, and the
 \texttt{UPF} and \texttt{INT-CTXT} games admit one forgery attempt. Section~\ref{sec:prp-bounds}
 states each of these theorems in the form~\eqref{eq:prp-bound}, relative to the cipher as a
 pseudo-random permutation, under the name with the suffix \texttt{\_prp}. The lower part lists the
 generic results with their additional terms: the switching term, the probability of guessing a tag,
-and none for the two reductions to the components. The notions are introduced in
+none for the reductions to the components and to the left-or-right game, and a factor $q_d$, the
+number of decryption queries or forgery attempts, for the results on \texttt{IND-CCA} and on several
+forgery attempts. The notions are introduced in
 Section~\ref{sec:notions}.}
 \label{tab:results}
 \end{table}
