@@ -33,37 +33,46 @@
 \maketitle
 
 \begin{abstract}
-This document presents a formalization of the Advanced Encryption Standard (AES) and of six
-block cipher modes of operation in the proof assistant Isabelle/HOL, together with machine-checked
-proofs of their security. The first part gives an executable specification of AES for keys of 128,
-192 and 256 bits that follows FIPS~197, proves that decryption inverts encryption, and validates the
-specification against the test vectors of the standard. The second part specifies the
-confidentiality modes \texttt{ECB}, \texttt{CBC} and \texttt{CTR}, the message authentication codes
-\texttt{CBC-MAC} and \texttt{CMAC}, and the authenticated encryption mode \texttt{CCM}, following
-the NIST recommendations SP~800-38A, 800-38B and 800-38C, and proves each of them functionally
-correct. The third part establishes the security of the modes by game-based proofs in the CryptHOL
-framework: \texttt{ECB} is not \texttt{IND-CPA} secure; \texttt{CTR} and \texttt{CBC} with a
-uniformly random initialization vector are \texttt{IND-CPA} secure; \texttt{CBC-MAC} is a
-pseudo-random function on prefix-free sets of messages, and \texttt{CMAC} on messages of variable
-length; \texttt{CCM} is \texttt{IND-CPA} and \texttt{INT-CTXT} secure against nonce-respecting
-adversaries; and the Encrypt-then-MAC composition of a confidentiality mode with a deterministic
-MAC is as secure as its components. A generic theorem shows that \texttt{IND-CPA} and
-\texttt{INT-CTXT} security together imply \texttt{IND-CCA} security, at the cost of a factor in
-the number of decryption queries; hence \texttt{CCM} is \texttt{IND-CCA} secure. The same holds
-for the Encrypt-then-MAC composition in the \texttt{IND-CCA} game of the CryptHOL library, whose
-find-then-guess \texttt{IND-CPA} game is in turn reduced to the left-or-right game used here. All
-results are concrete security bounds. The advantage of an arbitrary adversary against a mode is
-bounded by the advantage of an explicitly constructed adversary against the block cipher as a
-pseudo-random function, plus an explicit collision term in the number and the length of the
-queries; corollaries state the same bounds relative to the block cipher as a pseudo-random
-permutation.
+This document presents a formalization of the Advanced Encryption Standard (AES) and of six block
+cipher modes of operation, together with proofs of their security properties.
+\newline
+
+The first part gives an executable specification of AES for keys of $128$, $192$ and $256$ bits
+that follows FIPS~197, proves that decryption inverts encryption, and validates the specification
+against the test vectors of the standard.
+\newline
+
+The second part specifies the confidentiality modes \texttt{ECB}, \texttt{CBC} and \texttt{CTR},
+the message authentication codes \texttt{CBC-MAC} and \texttt{CMAC}, and the authenticated
+encryption mode \texttt{CCM}, following the NIST recommendations SP~800-38A, 800-38B and 800-38C,
+and proves each of them functionally correct.
+\newline
+
+The third part establishes the security of the modes by game-based proofs in the CryptHOL framework:
+\texttt{ECB} is not \texttt{IND-CPA} secure; \texttt{CTR} and \texttt{CBC} with a uniformly random
+initialization vector are \texttt{IND-CPA} secure; \texttt{CBC-MAC} is a pseudo-random function on
+prefix-free sets of messages, and \texttt{CMAC} on messages of variable length; \texttt{CCM} is
+\texttt{IND-CPA} and \texttt{INT-CTXT} secure against nonce-respecting adversaries; and the
+Encrypt-then-MAC composition of a confidentiality mode with a deterministic MAC is as secure as
+its components. A generic theorem shows that \texttt{IND-CPA} and \texttt{INT-CTXT} security
+together imply \texttt{IND-CCA} security, at the cost of a factor in the number of decryption
+queries; hence \texttt{CCM} is \texttt{IND-CCA} secure. The same holds for the Encrypt-then-MAC
+composition in the \texttt{IND-CCA} game of the CryptHOL library, whose find-then-guess
+\texttt{IND-CPA} game is in turn reduced to the left-or-right game used here. All results are
+concrete security bounds. The advantage of an arbitrary adversary against a mode is bounded by the
+advantage of an explicitly constructed adversary against the block cipher as a pseudo-random
+function, plus an explicit collision term in the number and the length of the queries;
+corollaries state the same bounds relative to the block cipher as a pseudo-random permutation.
+\newline
+
 The proofs hold for every block cipher on 128-bit blocks and are instantiated for AES with all three
-key lengths. The formalization is intended as a foundation for the verification of
-implementations.
+key lengths. The formalization is intended as a foundation for the verification of implementations.
 \end{abstract}
 \clearpage
 
-\tableofcontents
+% Slightly wider line spacing in the table of contents; at a spread of 1.15, section 5 starts its
+% second page.
+{\linespread{1.15}\selectfont\tableofcontents}
 \clearpage
 
 \parindent 0pt\parskip 0.5ex
@@ -214,10 +223,10 @@ Theorem & Scheme & Notion & Term $\varepsilon$ & Sect. \\
 \texttt{prf\_imp\_upf} & any MAC & \texttt{UPF} from \texttt{PRF} & $1/|\mathit{tags}|$ & \ref{sec:mac-notions} \\
 \texttt{etm\_ind\_cpa} & Encrypt-then-MAC & \texttt{IND-CPA} & none: reduction to the mode & \ref{sec:etm} \\
 \texttt{etm\_int\_ctxt} & Encrypt-then-MAC & \texttt{INT-CTXT} & none: reduction to the MAC & \ref{sec:etm} \\
-\texttt{aead\_int\_ctxts\_le\_ctxt} & any AEAD mode & \texttt{INT-CTXT}, $q_d$ attempts from one & factor $q_d$ & \ref{sec:ind-cca} \\
-\texttt{aead\_ind\_cca} & any AEAD mode & \texttt{IND-CCA} from \texttt{IND-CPA}, \texttt{INT-CTXT} & factor $q_d$ on \texttt{INT-CTXT} & \ref{sec:ind-cca} \\
-\texttt{etm\_ind\_cca} & Encrypt-then-MAC & \texttt{IND-CCA} (CryptHOL library) & factor $q_d$ on \texttt{INT-CTXT} & \ref{sec:library-notions} \\
-\texttt{ind\_cpa\_ftg\_le\_lr} & mode with random IV & \texttt{IND-CPA}, find-then-guess & none: reduction to left-or-right & \ref{sec:library-notions} \\
+\texttt{aead\_int\_ctxts\_le\_ctxt} & any AEAD mode & \texttt{INT-CTXT} & factor $q_d$ for $q_d$ attempts & \ref{sec:ind-cca} \\
+\texttt{aead\_ind\_cca} & any AEAD mode & \texttt{IND-CCA} & factor $q_d$ on \texttt{INT-CTXT} & \ref{sec:ind-cca} \\
+\texttt{etm\_ind\_cca} & Encrypt-then-MAC & \texttt{IND-CCA} & factor $q_d$ on \texttt{INT-CTXT} & \ref{sec:library-notions} \\
+\texttt{ind\_cpa\_ftg\_le\_lr} & mode with random IV & \texttt{IND-CPA} & none: reduction to left-or-right & \ref{sec:library-notions} \\
 \bottomrule
 \end{tabularx}
 \caption{The main security theorems. Apart from \texttt{ecb\_not\_ind\_cpa}, the upper part
@@ -235,7 +244,8 @@ pseudo-random permutation, under the name with the suffix \texttt{\_prp}. The lo
 generic results with their additional terms: the switching term, the probability of guessing a tag,
 none for the reductions to the components and to the left-or-right game, and a factor $q_d$, the
 number of decryption queries or forgery attempts, for the results on \texttt{IND-CCA} and on several
-forgery attempts. The notions are introduced in
+forgery attempts; \texttt{etm\_ind\_cca} and \texttt{ind\_cpa\_ftg\_le\_lr} are stated for the
+games of the CryptHOL library. The notions are introduced in
 Section~\ref{sec:notions}.}
 \label{tab:results}
 \end{table}
