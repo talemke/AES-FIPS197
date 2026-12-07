@@ -13,6 +13,8 @@ session AES = CryptHOL +
     AES_CMAC_PRF
     AES_CPA_Reduction
     AES_CTR_IND_CPA
+    AES_IND_CCA
+    AES_Library_Notions
     AES_MAC_Reduction
     AES_Mode_CBC
     AES_Mode_CBC_MAC

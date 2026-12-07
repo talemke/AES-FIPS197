@@ -106,8 +106,9 @@ text \<open>The \<^latex>\<open>\texttt{IND-CPA}\<close> game is extended by a d
 
   For this reason, the \<^citet>\<open>\<open>Section 3.1.1, Remark 3.1\<close> in BSI26\<close> recommends combining \<^latex>\<open>\texttt{CBC}\<close>
   and \<^latex>\<open>\texttt{CTR}\<close> with a separate mechanism for data authentication, and advises against
-  decrypting unauthenticated ciphertexts. \<^latex>\<open>\texttt{IND-CCA}\<close> is not formalized in this document. It
-  follows from \<^latex>\<open>\texttt{IND-CPA}\<close> together with \<^latex>\<open>\texttt{INT-CTXT}\<close>, as explained below.\<close>
+  decrypting unauthenticated ciphertexts. \<^latex>\<open>\texttt{IND-CCA}\<close> follows from
+  \<^latex>\<open>\texttt{IND-CPA}\<close> together with \<^latex>\<open>\texttt{INT-CTXT}\<close>, as explained below and proved in
+  \<^latex>\<open>Section~\ref{sec:ind-cca}\<close>.\<close>
 
 paragraph \<open>Unforgeability of MACs.\<close>
 
@@ -166,7 +167,11 @@ text \<open>\<^citet>\<open>BN00\<close> define two notions of integrity for an 
   both without being \<^latex>\<open>\texttt{IND-CCA}\<close> \<^citep>\<open>\<open>Section 4.2\<close> in BN00\<close>. For this reason, \<^latex>\<open>\texttt{CCM}\<close>
   and Encrypt-then-MAC are proved \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close> here. The games of
   this document admit one forgery attempt. An adversary with @{text q} attempts succeeds with at
-  most @{text q} times the probability, since the successful attempt can be guessed in advance.\<close>
+  most @{text q} times the probability, since the successful attempt can be guessed in advance.
+  \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> proves both statements for AEAD modes. There the advantages
+  are distances from one half and the \<^latex>\<open>\texttt{INT-CTXT}\<close> game admits one attempt, so the
+  bound reads @{text "Adv(IND-CCA) \<le> Adv(IND-CPA) + q\<^sub>d \<cdot> Adv(INT-CTXT)"}, where
+  @{text "q\<^sub>d"} is the number of decryption queries.\<close>
 
 paragraph \<open>Relations between the notions.\<close>
 
@@ -179,7 +184,10 @@ text \<open>The results of this section relate the notions as follows.
     \<^item> If a mode is \<^latex>\<open>\texttt{IND-CPA}\<close> and a MAC is unforgeable, then their Encrypt-then-MAC
       composition is \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close>
       (@{text etm_ind_cpa}, @{text etm_int_ctxt}), and hence \<^latex>\<open>\texttt{IND-CCA}\<close> by the theorem
-      of \<^citet>\<open>BN00\<close> cited above.\<close>
+      of \<^citet>\<open>BN00\<close> cited above (@{text etm_ind_cca}).
+    \<^item> If an AEAD mode is \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close>, then it is
+      \<^latex>\<open>\texttt{IND-CCA}\<close> (@{text aead_ind_cca}); in particular, \<^latex>\<open>\texttt{CCM}\<close> is
+      \<^latex>\<open>\texttt{IND-CCA}\<close> (@{text ccm_ind_cca}).\<close>
 
 
 subsection \<open>Proof Method\<close>
@@ -1112,8 +1120,10 @@ text \<open>\<^latex>\<open>\label{sec:etm}\<close>Encrypt-then-MAC \<^citep>\<o
   \<^citep>\<open>\<open>Section 4.2\<close> in BN00\<close>. With Encrypt-then-MAC, a modified ciphertext is rejected before it is
   decrypted, so a decryption oracle tells the adversary nothing new. The theorems below give
   \<^latex>\<open>\texttt{IND-CPA}\<close> from the mode and \<^latex>\<open>\texttt{INT-CTXT}\<close> from the MAC. \<^latex>\<open>\texttt{IND-CCA}\<close> then
-  follows \<^citep>\<open>\<open>Theorem 3.1\<close> in BN00\<close>. \<^citet>\<open>Kra01\<close> obtains the corresponding result for secure channels.
-  This order of encryption and authentication is also the one recommended for practice
+  follows \<^citep>\<open>\<open>Theorem 3.1\<close> in BN00\<close>; \<^latex>\<open>Section~\ref{sec:library-notions}\<close> proves this
+  in the \<^latex>\<open>\texttt{IND-CCA}\<close> game of \<^citet>\<open>LSB17\<close> (@{text etm_ind_cca}).
+  \<^citet>\<open>Kra01\<close> obtains the corresponding result for secure channels. This order
+  of encryption and authentication is also the one recommended for practice
   \<^citep>\<open>\<open>Section 7.5.3\<close> in Eck18\<close>.\<close>
 
 definition etm_encrypt :: "('iv, block) block_mode \<Rightarrow> (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow>

@@ -47,11 +47,16 @@ uniformly random initialization vector are \texttt{IND-CPA} secure; \texttt{CBC-
 pseudo-random function on prefix-free sets of messages, and \texttt{CMAC} on messages of variable
 length; \texttt{CCM} is \texttt{IND-CPA} and \texttt{INT-CTXT} secure against nonce-respecting
 adversaries; and the Encrypt-then-MAC composition of a confidentiality mode with a deterministic
-MAC is as secure as its components. All results are concrete security bounds. The advantage of an
-arbitrary adversary against a mode is bounded by the advantage of an explicitly constructed
-adversary against the block cipher as a pseudo-random function, plus an explicit collision term in
-the number and the length of the queries; corollaries state the same bounds relative to the block
-cipher as a pseudo-random permutation.
+MAC is as secure as its components. A generic theorem shows that \texttt{IND-CPA} and
+\texttt{INT-CTXT} security together imply \texttt{IND-CCA} security, at the cost of a factor in
+the number of decryption queries; hence \texttt{CCM} is \texttt{IND-CCA} secure. The same holds
+for the Encrypt-then-MAC composition in the \texttt{IND-CCA} game of the CryptHOL library, whose
+find-then-guess \texttt{IND-CPA} game is in turn reduced to the left-or-right game used here. All
+results are concrete security bounds. The advantage of an arbitrary adversary against a mode is
+bounded by the advantage of an explicitly constructed adversary against the block cipher as a
+pseudo-random function, plus an explicit collision term in the number and the length of the
+queries; corollaries state the same bounds, apart from the \texttt{IND-CCA} bound, relative to
+the block cipher as a pseudo-random permutation.
 The proofs hold for every block cipher on 128-bit blocks and are instantiated for AES with all three
 key lengths. The formalization is intended as a foundation for the verification of
 implementations.
@@ -249,11 +254,11 @@ The security results are subject to the following limitations.
   modelled. \texttt{CMAC} and \texttt{CCM} operate on byte strings of arbitrary length.
   \texttt{CMAC} is analysed with tags of a full block; truncated tags, which SP~800-38B permits,
   are not covered.
-\item The unforgeability and \texttt{INT-CTXT} games admit a single forgery attempt, and
-  \texttt{IND-CCA} security is not formalized. Section~\ref{sec:notions} explains how both follow
-  from the results proved here. Only forgeries within the bounds of the queries count: a forged
-  message must satisfy the same predicate as the queried messages, and a forged ciphertext of
-  \texttt{CCM} the same length bound.
+\item The unforgeability and \texttt{INT-CTXT} games admit a single forgery attempt.
+  Section~\ref{sec:ind-cca} reduces several attempts to one and derives \texttt{IND-CCA} from
+  \texttt{IND-CPA} and \texttt{INT-CTXT}. Only forgeries within the bounds of the queries count:
+  a forged message must satisfy the same predicate as the queried messages, and a forged
+  ciphertext of \texttt{CCM} the same length bound.
 \item The \texttt{INT-CTXT} theorem for Encrypt-then-MAC counts forgeries whose initialization
   vector and ciphertext satisfy the predicate of the MAC; a decryptor that uses the composition
   must reject all other inputs.
@@ -328,6 +333,8 @@ the Isabelle theories, so every definition and every proof step shown has been c
 \input{AES_CBC_MAC_PRF.tex}
 \input{AES_CMAC_PRF.tex}
 \input{AES_CCM_Security.tex}
+\input{AES_IND_CCA.tex}
+\input{AES_Library_Notions.tex}
 \input{AES_PRP_Bounds.tex}
 \clearpage
 
