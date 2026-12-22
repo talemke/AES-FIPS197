@@ -194,11 +194,13 @@ document.
   combined with proved bounds on the number of queries of every reduction. This gives the
   security bounds for the modes also relative to the cipher as a pseudo-random permutation
   (Section~\ref{sec:prp-bounds}).
-\item Three generic results for the games of this document. The first result shows that
-  pseudo-randomness implies the unforgeability of a MAC. The second result reduces several forgery
-  attempts against a MAC to one (Section~\ref{sec:mac-attempts}). The third result shows that the
-  Encrypt-then-MAC composition of a confidentiality mode with a deterministic MAC is as secure as
-  its components. The mode and the MAC use the same block cipher, and their keys are independent.
+\item Generic results for the games of this document. Pseudo-randomness implies the
+  unforgeability of a MAC, with one forgery attempt and directly with several attempts. A second
+  result reduces several attempts against a MAC to one (Section~\ref{sec:mac-attempts}). The games
+  with several attempts give the same advantage if the oracle answers each attempt with a verdict.
+  The Encrypt-then-MAC composition of a confidentiality mode with a deterministic MAC is as secure
+  as its components. The mode and the MAC use the same block cipher, and their keys are
+  independent.
 \item A theorem derives \texttt{IND-CCA} from \texttt{IND-CPA} and \texttt{INT-CTXT} for AEAD modes.
   It uses a reduction from several forgery attempts to one. Therefore the number of decryption
   queries multiplies the \texttt{INT-CTXT} advantage in the bound. The theorem also gives the
@@ -269,8 +271,8 @@ modes in the form
   \Adv{\mathsf{x}}{\Pi}(\mathcal{A}) \;\le\;
   \Adv{prp}{E}(\mathcal{B}_{\mathcal{A}}) + \varepsilon(q, \ell) + r^2/2^{128} .
 \end{equation}
-For \texttt{CBC}, \texttt{CBC-MAC}, \texttt{CMAC} and \texttt{CCM}, the additional term equals the
-collision term. For \texttt{CTR}, it is larger by a factor of about $\ell/2$.
+For \texttt{CBC}, \texttt{CBC-MAC}, \texttt{CMAC} and \texttt{CCM}, the additional term is twice the
+collision term. For \texttt{CTR}, it is larger by a factor of $\ell$.
 
 The second term $\varepsilon(q, \ell)$ is independent of the adversary and of the cipher. It bounds
 the probability that two inputs of a random function collide. For the integrity notions, it also
@@ -278,8 +280,10 @@ adds the probability of guessing a tag.
 
 The birthday bound governs the collision probability. Among
 $n$ uniformly random blocks of 128 bits, two coincide with probability at most $n(n-1)/2^{129}$. The
-theorems state such terms in the simpler form $n^2/2^{128}$, which is larger by a factor of about
-two. The constants of the collision terms are thus not the best possible.
+theorems for \texttt{CBC}, \texttt{CBC-MAC}, \texttt{CMAC} and \texttt{CCM} state such terms in
+the simpler form $n^2/2^{129}$. For \texttt{CTR}, the term is a union bound over the pairs of
+queries whose runs of counter blocks can overlap. Its constant is about two times the constant
+of \citet{BDJR97}.
 
 The first term limits the reductions to far fewer than $2^{64}$ queries, as stated above.
 Therefore no bound of the form~\eqref{eq:bound} is useful after about $2^{64}$ blocks under one
@@ -287,12 +291,12 @@ key. For \texttt{CBC}, an attack matches this number of blocks \citep[Section~4.
 
 A key therefore has to be replaced well before this point. The \citet[Remark~3.2]{BSI26} recommends
 that at most $2^{59}$ blocks are encrypted under one key. For this limit, a collision term of
-$(q \cdot \ell)^2/2^{128}$ equals $2^{-10}$.
+$(q \cdot \ell)^2/2^{129}$ equals $2^{-11}$.
 
 As a second example, consider $q = 2^{32}$ messages of $\ell = 2^{16}$ blocks. Each message has
 one mebibyte. The collision term of \texttt{CBC} is
-$(q \cdot \ell)^2 / 2^{128} = 2^{-32}$. The collision term of \texttt{CTR} is
-$2 \cdot \ell \cdot q^2 / 2^{128} = 2^{-47}$.
+$(q \cdot \ell)^2 / 2^{129} = 2^{-33}$. The collision term of \texttt{CTR} is
+$\ell \cdot q^2 / 2^{128} = 2^{-48}$.
 
 The term $\varepsilon$ does not depend on the length of the key. The length of the key enters only
 through the advantage of the reduction. Adversaries in CryptHOL have no bound on their running
@@ -318,11 +322,13 @@ of the table, $|\mathit{tags}|$ is the number of possible tags of a MAC.
 
 \texttt{CTR} and \texttt{CBC} have a uniformly random
 initialization vector (IV) for each message. The games for \texttt{CCM} are nonce-respecting. The
-\texttt{UPF} and \texttt{INT-CTXT} games admit one forgery attempt, with three exceptions. The
-games of \texttt{cbc\_mac\_upfs}, \texttt{cmac\_upfs} and \texttt{ccm\_int\_ctxts} admit $q_v$
-attempts and give no answer to an attempt. The theorem
+\texttt{UPF} and \texttt{INT-CTXT} games admit one forgery attempt, with five exceptions. The
+games of \texttt{cbc\_mac\_upfs}, \texttt{cmac\_upfs}, their direct forms with the suffix
+\texttt{\_direct} and \texttt{ccm\_int\_ctxts} admit $q_v$ attempts and give no answer to an
+attempt. The theorem
 \texttt{ccm\_int\_ctxts\_verdict} states the same bound for the game that answers each attempt
-with a verdict.
+with a verdict. The theorems \texttt{cbc\_mac\_upfs\_verdict} and \texttt{cmac\_upfs\_verdict} do so
+for the MACs, and their forms with the suffix \texttt{\_direct} have the direct bounds.
 
 The bounds of \texttt{cbc\_mac\_upfs}, \texttt{cmac\_upfs}, \texttt{ccm\_int\_ctxts} and
 \texttt{ccm\_ind\_cca} do not have the form~\eqref{eq:bound} exactly. The bounds of
@@ -330,17 +336,28 @@ The bounds of \texttt{cbc\_mac\_upfs}, \texttt{cmac\_upfs}, \texttt{ccm\_int\_ct
 of \texttt{cbc\_mac\_upf}, \texttt{cmac\_upf} and \texttt{ccm\_int\_ctxt}, in this order. Thus $q_v$
 multiplies the tag term, the collision term and the advantage of the reduction. The bound of
 \texttt{ccm\_ind\_cca} is the sum of the bounds of \texttt{ccm\_ind\_cpa} and
-\texttt{ccm\_int\_ctxts}, each with its own reduction.
+\texttt{ccm\_int\_ctxts}, each with its own reduction. The bounds of
+\texttt{cbc\_mac\_upfs\_direct} and \texttt{cmac\_upfs\_direct} have the
+form~\eqref{eq:bound}, with $q + q_v$ queries in the collision term. In these bounds, $q_v$
+multiplies only the tag term.
+
+The factor $q_v$ makes these bounds weak for many attempts. For example, let $q \cdot \ell = 2^{48}$
+for \texttt{CMAC}. Then the collision term of \texttt{cmac\_upf} is about $2^{-33}$. The bound of
+\texttt{cmac\_upfs} exceeds 1 for $q_v \ge 2^{33}$. The bound of \texttt{cmac\_upfs\_direct}
+grows much more slowly. For $q_v \le q$, its collision term is at most about $2^{-31}$, and its
+tag term is $q_v/2^{128}$.
 
 The theorem \texttt{ctr\_cmac\_ind\_cca} is for the Encrypt-then-MAC composition of \texttt{CTR}
 and \texttt{CMAC} (Section~\ref{sec:etm-ctr-cmac}). \texttt{CMAC} takes the bytes of the
 initialization vector and of the ciphertext. The theorem holds in the \texttt{IND-CCA} game of the
 library, for messages of exactly $n$ blocks. Its bound is the sum of the bound of
-\texttt{ctr\_ind\_cpa} and $q_v$ times the bound of \texttt{cmac\_upf} for $\ell = n + 1$.
+\texttt{ctr\_ind\_cpa} and $q_v$ times the bound of \texttt{cmac\_upf} for $\ell = n + 1$. The
+theorem \texttt{ctr\_cmac\_ind\_cca\_direct} has the bound of \texttt{cmac\_upfs\_direct} for
+$\ell = n + 1$ in place of this product.
 
 The bound of \citet[Theorem~1]{Jon02} for several forgery attempts has this factor only on the tag
 term. For example, let $q = 2^{32}$, $\ell = 2^{16}$ and $q_v = 2^{20}$. Then the collision term of
-\texttt{ccm\_int\_ctxts} is about $2^{-12}$. The corresponding term of \citet{Jon02} is about
+\texttt{ccm\_int\_ctxts} is about $2^{-13}$. The corresponding term of \citet{Jon02} is about
 $2^{-33}$.
 
 Apart from \texttt{ecb\_not\_ind\_cpa}, Section~\ref{sec:prp-bounds} states each of these theorems
@@ -352,9 +369,12 @@ The lower part of the table lists the generic results with their additional term
 the switching term and the probability of a guessed tag. The reductions to the components and to
 the left-or-right game have no additional term. The theorems \texttt{etm\_ind\_cpa},
 \texttt{ind\_cpa\_ftg\_eq\_lr\_WT} and \texttt{ind\_cpa\_ftg\_eq\_lr} are equalities of two
-advantages. The theorem
-\texttt{aead\_int\_ctxts\_verdict} is also an equality. The other results on \texttt{IND-CCA} and
-on several forgery attempts have the factor $q_v$.
+advantages. The theorems \texttt{aead\_int\_ctxts\_verdict}, \texttt{upfs\_verdict} and
+\texttt{etm\_int\_ctxts} are also equalities.
+
+The theorem \texttt{prf\_imp\_upfs} has the factor
+$q_v$ only on the tag term, and \texttt{etm\_ind\_cca\_ctxts} has no factor $q_v$. The other
+results on \texttt{IND-CCA} and on several forgery attempts have the factor $q_v$.
 
 The theorems for \texttt{CBC-MAC} hold for every prefix-free set of nonempty messages of at most
 $\ell$ blocks. A set of messages is prefix-free if no message of the set is a proper prefix of
@@ -386,46 +406,61 @@ Result & Scheme & Notion & Term $\varepsilon$ & Sect. \\
 \texttt{ecb\_not\_ind\_cpa} & \texttt{ECB} & \texttt{IND-CPA}
   & not secure: one query gives advantage $1/2$ & \ref{sec:ecb} \\
 \texttt{ctr\_ind\_cpa} & \texttt{CTR}, random IV, $\ell \le 2^{128}$ & \texttt{IND-CPA}
-  & $2 \cdot \ell \cdot q^2 / 2^{128}$ & \ref{sec:ctr} \\
-\texttt{cbc\_ind\_cpa} & \texttt{CBC}, random IV & \texttt{IND-CPA} & $(q \cdot \ell)^2 / 2^{128}$
+  & $\ell \cdot q^2 / 2^{128}$ & \ref{sec:ctr} \\
+\texttt{cbc\_ind\_cpa} & \texttt{CBC}, random IV & \texttt{IND-CPA} & $(q \cdot \ell)^2 / 2^{129}$
   & \ref{sec:cbc} \\
 \texttt{cbc\_mac\_prf} & \texttt{CBC-MAC}, prefix-free, $\le \ell$ blocks & \texttt{PRF}
-  & $(q \cdot \ell)^2 / 2^{128}$ & \ref{sec:cbc-mac} \\
+  & $(q \cdot \ell)^2 / 2^{129}$ & \ref{sec:cbc-mac} \\
 \texttt{cbc\_mac\_upf} & \texttt{CBC-MAC}, prefix-free, $\le \ell$ blocks & \texttt{UPF}
-  & $((q+1) \cdot \ell)^2/2^{128} + 1/2^{128}$ & \ref{sec:cbc-mac} \\
+  & $((q+1) \cdot \ell)^2/2^{129} + 1/2^{128}$ & \ref{sec:cbc-mac} \\
 \texttt{cmac\_prf} & \texttt{CMAC}, $\le 16 \cdot \ell$ bytes & \texttt{PRF}
-  & $(q \cdot \ell + 1)^2 / 2^{128}$ & \ref{sec:cmac} \\
+  & $(q \cdot \ell + 1)^2 / 2^{129}$ & \ref{sec:cmac} \\
 \texttt{cmac\_upf} & \texttt{CMAC}, $\le 16 \cdot \ell$ bytes & \texttt{UPF}
-  & $((q+1) \cdot \ell + 1)^2/2^{128} + 1/2^{128}$ & \ref{sec:cmac} \\
+  & $((q+1) \cdot \ell + 1)^2/2^{129} + 1/2^{128}$ & \ref{sec:cmac} \\
 \texttt{cbc\_mac\_upfs} & \texttt{CBC-MAC}, prefix-free, $\le \ell$ blocks & \texttt{UPF}
-  & $q_v \cdot (((q+1) \cdot \ell)^2/2^{128} + 1/2^{128})$ & \ref{sec:mac-attempts} \\
+  & $q_v \cdot (((q+1) \cdot \ell)^2/2^{129} + 1/2^{128})$ & \ref{sec:mac-attempts} \\
 \texttt{cmac\_upfs} & \texttt{CMAC}, $\le 16 \cdot \ell$ bytes & \texttt{UPF}
-  & $q_v \cdot (((q+1) \cdot \ell + 1)^2/2^{128} + 1/2^{128})$ & \ref{sec:mac-attempts} \\
+  & $q_v \cdot (((q+1) \cdot \ell + 1)^2/2^{129} + 1/2^{128})$ & \ref{sec:mac-attempts} \\
+\texttt{cbc\_mac\_upfs\_direct} & \texttt{CBC-MAC}, prefix-free, $\le \ell$ blocks & \texttt{UPF}
+  & $((q+q_v) \cdot \ell)^2/2^{129} + q_v/2^{128}$ & \ref{sec:mac-attempts} \\
+\texttt{cmac\_upfs\_direct} & \texttt{CMAC}, $\le 16 \cdot \ell$ bytes & \texttt{UPF}
+  & $((q+q_v) \cdot \ell + 1)^2/2^{129} + q_v/2^{128}$ & \ref{sec:mac-attempts} \\
 \texttt{ccm\_ind\_cpa} & \texttt{CCM}, tags of $t$ bytes & \texttt{IND-CPA}
-  & $(q \cdot \ell)^2 / 2^{128}$ & \ref{sec:ccm} \\
+  & $(q \cdot \ell)^2 / 2^{129}$ & \ref{sec:ccm} \\
 \texttt{ccm\_int\_ctxt} & \texttt{CCM}, tags of $t$ bytes & \texttt{INT-CTXT}
-  & $((q+1) \cdot \ell)^2/2^{128} + 1/2^{8t}$ & \ref{sec:ccm} \\
+  & $((q+1) \cdot \ell)^2/2^{129} + 1/2^{8t}$ & \ref{sec:ccm} \\
 \texttt{ccm\_int\_ctxts} & \texttt{CCM}, tags of $t$ bytes & \texttt{INT-CTXT}
-  & $q_v \cdot (((q+1) \cdot \ell)^2/2^{128} + 1/2^{8t})$ & \ref{sec:ind-cca} \\
+  & $q_v \cdot (((q+1) \cdot \ell)^2/2^{129} + 1/2^{8t})$ & \ref{sec:ind-cca} \\
 \texttt{ccm\_ind\_cca} & \texttt{CCM}, tags of $t$ bytes & \texttt{IND-CCA}
-  & $(q \cdot \ell)^2/2^{128} + {}$\newline
-    $q_v \cdot (((q+1) \cdot \ell)^2/2^{128} + 1/2^{8t})$
+  & $(q \cdot \ell)^2/2^{129} + {}$\newline
+    $q_v \cdot (((q+1) \cdot \ell)^2/2^{129} + 1/2^{8t})$
   & \ref{sec:ind-cca} \\
 \texttt{ctr\_cmac\_ind\_cca} & \texttt{CTR} then \texttt{CMAC}, $n$ blocks & \texttt{IND-CCA}
-  & $2 \cdot n \cdot q^2/2^{128} + {}$\newline
-    $q_v \cdot (((q+1) \cdot (n+1) + 1)^2/2^{128} + 1/2^{128})$
+  & $n \cdot q^2/2^{128} + {}$\newline
+    $q_v \cdot (((q+1) \cdot (n+1) + 1)^2/2^{129} + 1/2^{128})$
+  & \ref{sec:etm-ctr-cmac} \\
+\texttt{ctr\_cmac\_ind\_cca\_direct} & \texttt{CTR} then \texttt{CMAC}, $n$ blocks
+  & \texttt{IND-CCA}
+  & $n \cdot q^2/2^{128} + {}$\newline
+    $((q+q_v) \cdot (n+1) + 1)^2/2^{129} + q_v/2^{128}$
   & \ref{sec:etm-ctr-cmac} \\
 \midrule
 \texttt{prf\_le\_prp} & any block cipher & \texttt{PRF} from \texttt{PRP}
   & $r^2/2^{128}$ for $r$ queries to the cipher & \ref{sec:prf} \\
 \texttt{prf\_imp\_upf} & any MAC & \texttt{UPF} from \texttt{PRF} & $1/|\mathit{tags}|$
   & \ref{sec:mac-notions} \\
+\texttt{prf\_imp\_upfs} & any MAC & \texttt{UPF} from \texttt{PRF}, $q_v$ attempts
+  & $q_v/|\mathit{tags}|$ & \ref{sec:mac-attempts} \\
 \texttt{upfs\_le\_upf} & any MAC & \texttt{UPF}
   & factor $q_v$ for $q_v$ attempts & \ref{sec:mac-attempts} \\
+\texttt{upfs\_verdict} & any MAC & \texttt{UPF}
+  & none: verdicts do not change the advantage & \ref{sec:mac-attempts} \\
 \texttt{etm\_ind\_cpa} & Encrypt-then-MAC & \texttt{IND-CPA}
   & none: equal to the advantage of a reduction against the mode & \ref{sec:etm} \\
 \texttt{etm\_int\_ctxt} & Encrypt-then-MAC & \texttt{INT-CTXT} & none: reduction to the MAC
   & \ref{sec:etm} \\
+\texttt{etm\_int\_ctxts} & Encrypt-then-MAC & \texttt{INT-CTXT}, $q_v$ attempts
+  & none: equal to the advantage of a reduction against the MAC & \ref{sec:etm-ctr-cmac} \\
 \texttt{aead\_int\_ctxts\_le\_ctxt} & any AEAD mode & \texttt{INT-CTXT}
   & factor $q_v$ for $q_v$ attempts & \ref{sec:ind-cca} \\
 \texttt{aead\_int\_ctxts\_verdict} & any AEAD mode & \texttt{INT-CTXT}
@@ -436,6 +471,8 @@ Result & Scheme & Notion & Term $\varepsilon$ & Sect. \\
   & \ref{sec:library-notions} \\
 \texttt{etm\_ind\_cca\_upf} & Encrypt-then-MAC & \texttt{IND-CCA}
   & factor $q_v$ on the \texttt{UPF} advantage of the MAC & \ref{sec:library-notions} \\
+\texttt{etm\_ind\_cca\_ctxts} & Encrypt-then-MAC & \texttt{IND-CCA}
+  & none: \texttt{INT-CTXT} with $q_v$ attempts & \ref{sec:library-notions} \\
 \texttt{ind\_cpa\_ftg\_eq\_lr(\_WT)} & mode with random IV & \texttt{IND-CPA}
   & none: equal to the left-or-right advantage & \ref{sec:library-notions} \\
 \bottomrule
@@ -459,6 +496,9 @@ The security results are subject to the following limitations:
   queries have different lengths.
 \item The theorems hold for every lossless key generator of the cipher. The instances for AES
   use the uniform distribution on keys.
+\item The definitions of AES are polymorphic in the length of the key. Only the lengths of 128,
+  192 and 256 bits give AES. For other lengths, the definitions give a different function
+  (Section~\ref{sec:aes}).
 \item \texttt{CBC} and \texttt{CTR} are analyzed with a uniformly random IV for every message.
   For \texttt{CTR}, the IV is the first counter block. Counter blocks that are formed from a
   nonce and a counter are analyzed only as part of \texttt{CCM}.
@@ -469,15 +509,18 @@ The security results are subject to the following limitations:
 \item \texttt{CMAC} is analyzed with tags of a full block. Truncated tags, which SP~800-38B
   permits, are not covered.
 \item The basic \texttt{UPF} and \texttt{INT-CTXT} games admit a single forgery attempt. For
-  \texttt{INT-CTXT} and for the MACs, Sections~\ref{sec:ind-cca} and~\ref{sec:mac-attempts} reduce
-  several attempts to one. This reduction multiplies the whole bound by the number of attempts,
-  and the \texttt{IND-CCA} bounds contain this product. Direct proofs for several attempts
-  \citep[as in][]{Jon02} are not formalized.
-\item The games with several attempts give no answer to a forgery attempt. For
-  \texttt{INT-CTXT}, a second form of the game answers each attempt with a verdict. For an
-  adversary that terminates, it gives the same advantage (theorem
-  \texttt{aead\_int\_ctxts\_verdict}). For the MACs, a game with verdicts is not formalized. A game
-  that returns the plaintext of a valid forgery is not formalized.
+  \texttt{INT-CTXT}, Section~\ref{sec:ind-cca} reduces several attempts to one. This reduction
+  multiplies the whole bound by the number of attempts, and the bound of \texttt{ccm\_ind\_cca}
+  contains this product. A direct proof for \texttt{CCM} \citep[as in][]{Jon02} is not formalized.
+  For the MACs and for Encrypt-then-MAC with \texttt{CTR} and \texttt{CMAC},
+  Sections~\ref{sec:mac-attempts} and~\ref{sec:etm-ctr-cmac} give both the reduction and direct
+  bounds.
+\item The games with several attempts give no answer to a forgery attempt. A second form of each
+  game answers each attempt with a verdict. For an adversary that terminates, it gives the same
+  advantage (theorems \texttt{aead\_int\_ctxts\_verdict} and \texttt{upfs\_verdict}). A game that
+  returns the plaintext of a valid forgery is not formalized. Up to the first valid forgery, such
+  a game gives no more information than the game with verdicts. After it, the adversary has
+  already won.
 \item The \texttt{IND-CPA} game for \texttt{CCM} is a left-or-right game. \citet[Theorem~2]{Jon02}
   proves a stronger property: the ciphertexts are indistinguishable from random strings. This
   property is not formalized.
@@ -518,8 +561,9 @@ The theorems proved here are the classical results on these modes. For one forge
 bounds have the same form as the published ones, in the advantage convention of
 Section~\ref{sec:concrete}. The bound for \texttt{CCM} with several forgery attempts is weaker than
 the bound of \citet{Jon02}, because $q_v$ multiplies the whole bound. The \texttt{IND-CCA} bound
-for \texttt{CCM} inherits this factor. For the MACs with several forgery attempts, $q_v$ also
-multiplies the whole bound. Sections~\ref{sec:mac-notions} and~\ref{sec:cmac} compare
+for \texttt{CCM} inherits this factor. For the MACs and for Encrypt-then-MAC with \texttt{CTR} and
+\texttt{CMAC}, the theorems with the suffix \texttt{\_direct} have this factor only on the tag term.
+Sections~\ref{sec:mac-notions} and~\ref{sec:cmac} compare
 the constants for \texttt{CBC-MAC} and \texttt{CMAC}.
 
 The results are due to the following authors:
@@ -657,7 +701,7 @@ Let $\ell \le 2^{128}$. Theorem
 most $q \cdot \ell$ queries to the cipher. Assume that the advantage of $\mathcal{B}_{\mathcal{A}}$
 against AES-128 as a pseudo-random permutation is at most $\delta$. Then the \texttt{IND-CPA}
 advantage of $\mathcal{A}$ is at most
-$\delta + 2 \cdot \ell \cdot q^2/2^{128} + (q \cdot \ell)^2/2^{128}$.
+$\delta + \ell \cdot q^2/2^{128} + (q \cdot \ell)^2/2^{128}$.
 
 The assumption is about the one reduction $\mathcal{B}_{\mathcal{A}}$. It cannot be about all
 adversaries with $q \cdot \ell$ queries, because adversaries in CryptHOL have no bound on their
@@ -671,8 +715,7 @@ The following extensions are left to future work:
   place of a random initialization vector;
 \item privacy as indistinguishability from random strings for \texttt{CTR}, \texttt{CBC} and
   \texttt{CCM};
-\item direct bounds for several forgery attempts: for \texttt{CCM} as in \citet{Jon02}, and for
-  the MACs;
+\item a direct bound for several forgery attempts for \texttt{CCM}, as in \citet{Jon02};
 \item bounds in terms of the total number of blocks of all queries, and the bound of
   \citet{BPR05} for \texttt{CBC-MAC};
 \item truncated tags for \texttt{CMAC};

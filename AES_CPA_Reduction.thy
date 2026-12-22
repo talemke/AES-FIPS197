@@ -15,6 +15,20 @@ text \<open>The reduction @{const cpa_reduction} runs the adversary with the ora
   random function is the oracle, the reduction plays a game whose oracle runs the mode on the
   lazily sampled table.\<close>
 
+text \<open>The bounds on the flag for \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CBC}\<close> add the counts
+  @{text k} of the queries. The sum of the first @{text q} counts is @{text "q \<cdot> (q - 1) / 2"}.\<close>
+
+lemma sum_real_lessThan: "(\<Sum>k<q. real k) = real q * (real q - 1) / 2"
+proof (induction q)
+  case 0
+  then show ?case
+    by simp
+next
+  case (Suc q)
+  then show ?case
+    by (simp add: algebra_simps)
+qed
+
 context block_cipher
 begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
@@ -156,6 +170,224 @@ proof -
     using p by (simp add: ennreal_of_nat_eq_real_of_nat ennreal_mult)
   finally show ?thesis
     using p by simp
+qed
+
+text \<open>The library has no version of the union bound for a bound that changes with the count.
+  The next lemma is the union bound for one query. Let the flag be set with probability at most
+  @{text R} after every outcome of the oracle that does not set it. Then the flag is set after
+  the query with probability at most the sum of @{text R} and the probability to set it in
+  this query.\<close>
+
+lemma spmf_bind_le_bad_add:
+  fixes p :: "'a spmf" and f :: "'a \<Rightarrow> bool spmf" and b :: "'a \<Rightarrow> bool" and R :: real
+  assumes sup: "\<And>z. z \<in> set_spmf p \<Longrightarrow> spmf (f z) True \<le> (if b z then 1 else R)"
+    and R: "0 \<le> R"
+  shows "spmf (bind_spmf p f) True \<le> spmf (map_spmf b p) True + R"
+proof -
+  have "ennreal (spmf (bind_spmf p f) True) = \<integral>\<^sup>+ z. ennreal (spmf (f z) True) \<partial>measure_spmf p"
+    by (rule ennreal_spmf_bind)
+  also have "\<dots> \<le> \<integral>\<^sup>+ z. (indicator {z. b z} z + ennreal R) \<partial>measure_spmf p"
+  proof (rule nn_integral_mono_AE)
+    show "AE z in measure_spmf p. ennreal (spmf (f z) True) \<le> indicator {z. b z} z + ennreal R"
+      unfolding AE_measure_spmf_iff
+    proof (intro ballI)
+      fix z
+      assume z: "z \<in> set_spmf p"
+      show "ennreal (spmf (f z) True) \<le> indicator {z. b z} z + ennreal R"
+      proof (cases "b z")
+        case True
+        then have "spmf (f z) True \<le> 1"
+          using sup[OF z] by simp
+        then have "ennreal (spmf (f z) True) \<le> ennreal 1"
+          by simp
+        also have "ennreal 1 \<le> 1 + ennreal R"
+          by simp
+        finally show ?thesis
+          using True by simp
+      next
+        case False
+        then have "spmf (f z) True \<le> R"
+          using sup[OF z] by simp
+        then have "ennreal (spmf (f z) True) \<le> ennreal R"
+          using R by simp
+        then show ?thesis
+          using False by simp
+      qed
+    qed
+  qed
+  also have "\<dots> = emeasure (measure_spmf p) {z. b z}
+      + ennreal R * emeasure (measure_spmf p) (space (measure_spmf p))"
+    by (simp add: nn_integral_add)
+  also have "\<dots> \<le> ennreal (spmf (map_spmf b p) True) + ennreal R * 1"
+    by (intro add_mono order_refl mult_left_mono measure_spmf.emeasure_space_le_1)
+      (simp_all add: ennreal_spmf_map vimage_def)
+  finally have h: "ennreal (spmf (bind_spmf p f) True)
+      \<le> ennreal (spmf (map_spmf b p) True) + ennreal R"
+    by simp
+  have pos: "0 \<le> spmf (map_spmf b p) True + R"
+    using R by simp
+  have "ennreal (spmf (map_spmf b p) True) + ennreal R = ennreal (spmf (map_spmf b p) True + R)"
+    using R by simp
+  then show ?thesis
+    using h pos by (simp del: ennreal_plus)
+qed
+
+text \<open>The lemma @{text flag_count_bound_dep_aux} bounds the flag for a given number @{text n} of
+  remaining queries. The bound for one query depends on the count of the state. This count
+  grows by at most one for each query. The bound @{text p} for one query is monotone in the
+  count.
+
+  The proof is an induction on @{text n}. The bound for the first query is
+  @{text "p (cnt s)"}. The queries that remain have the count @{text "cnt s + 1"} at most.\<close>
+
+lemma flag_count_bound_dep_aux:
+  fixes lim :: nat and cnt :: "'s \<Rightarrow> nat" and p :: "nat \<Rightarrow> real"
+  assumes inv: "callee_invariant oracle I"
+    and count: "\<And>s x y s'. (y, s') \<in> set_spmf (oracle s x) \<Longrightarrow> I s \<Longrightarrow> cnt s' \<le> Suc (cnt s)"
+    and step: "\<And>s x. I s \<Longrightarrow> \<not> bad s \<Longrightarrow> cnt s < lim \<Longrightarrow>
+      spmf (map_spmf (bad \<circ> snd) (oracle s x)) True \<le> p (cnt s)"
+    and p: "\<And>k. 0 \<le> p k" and mono: "mono p"
+    and bound: "interaction_any_bounded_by gpv (enat n)" and I: "I s" and nb: "\<not> bad s"
+    and cn: "cnt s + n \<le> lim"
+  shows "spmf (map_spmf (bad \<circ> snd) (exec_gpv oracle gpv s)) True \<le> (\<Sum>i<n. p (cnt s + i))"
+  using bound I nb cn
+proof (induction n arbitrary: gpv s)
+  case (0 gpv s)
+  have pure: "\<exists>x. g = Pure x" if g: "g \<in> set_spmf (the_gpv gpv)" for g
+  proof (cases g)
+    case (Pure x)
+    then show ?thesis
+      by simp
+  next
+    case (IO out c)
+    then have "IO out c \<in> set_spmf (the_gpv gpv)"
+      using g by simp
+    from interaction_bounded_by_contD[OF 0(1) this] show ?thesis
+      by simp
+  qed
+  have "True \<notin> set_spmf (map_spmf (bad \<circ> snd) (exec_gpv oracle gpv s))"
+  proof
+    assume "True \<in> set_spmf (map_spmf (bad \<circ> snd) (exec_gpv oracle gpv s))"
+    then obtain x s' where xs: "(x, s') \<in> set_spmf (exec_gpv oracle gpv s)" and bs: "bad s'"
+      by auto
+    have unfold: "exec_gpv oracle gpv s = bind_spmf (the_gpv gpv) (case_generat
+        (\<lambda>x. return_spmf (x, s))
+        (\<lambda>out c. bind_spmf (oracle s out) (\<lambda>(x, y). exec_gpv oracle (c x) y)))"
+      by (rule exec_gpv_simps)
+    from xs obtain g where g: "g \<in> set_spmf (the_gpv gpv)"
+      and gx: "(x, s') \<in> set_spmf (case_generat (\<lambda>x. return_spmf (x, s))
+        (\<lambda>out c. bind_spmf (oracle s out) (\<lambda>(x, y). exec_gpv oracle (c x) y)) g)"
+      unfolding unfold set_bind_spmf by auto
+    from pure[OF g] obtain y where "g = Pure y"
+      by blast
+    with gx have "s' = s"
+      by simp
+    then show False
+      using 0(3) bs by blast
+  qed
+  then have "spmf (map_spmf (bad \<circ> snd) (exec_gpv oracle gpv s)) True = 0"
+    by (simp add: spmf_eq_0_set_spmf)
+  then show ?case
+    by (simp add: o_def)
+next
+  case (Suc m gpv s)
+  have unfold: "exec_gpv oracle gpv s = bind_spmf (the_gpv gpv) (case_generat
+      (\<lambda>x. return_spmf (x, s))
+      (\<lambda>out c. bind_spmf (oracle s out) (\<lambda>(x, y). exec_gpv oracle (c x) y)))"
+    by (rule exec_gpv_simps)
+  have R0: "0 \<le> (\<Sum>i<Suc m. p (cnt s + i))"
+    by (simp add: sum_nonneg p)
+  have cont: "interaction_bounded_by' (\<lambda>_. True) (c x) m"
+    if IO: "IO out c \<in> set_spmf (the_gpv gpv)" for out c x
+  proof -
+    have "interaction_bounded_by (\<lambda>_. True) (c x) (enat (Suc m) - 1)"
+      using interaction_bounded_by_contD[OF Suc(2) IO TrueI] by blast
+    then show ?thesis
+      by (simp add: one_enat_def)
+  qed
+  have io: "spmf (bind_spmf (oracle s out)
+        (\<lambda>z. map_spmf (bad \<circ> snd) (exec_gpv oracle (c (fst z)) (snd z)))) True
+      \<le> (\<Sum>i<Suc m. p (cnt s + i))"
+    if IO: "IO out c \<in> set_spmf (the_gpv gpv)" for out c
+  proof -
+    let ?R = "\<Sum>i<m. p (cnt s + Suc i)"
+    have R: "0 \<le> ?R"
+      by (simp add: sum_nonneg p)
+    have sup: "spmf (map_spmf (bad \<circ> snd) (exec_gpv oracle (c (fst z)) (snd z))) True
+        \<le> (if bad (snd z) then 1 else ?R)" if z: "z \<in> set_spmf (oracle s out)" for z
+    proof (cases "bad (snd z)")
+      case True
+      then show ?thesis
+        by (simp add: pmf_le_1)
+    next
+      case False
+      obtain x s' where zz: "z = (x, s')"
+        by (cases z)
+      have zs: "(x, s') \<in> set_spmf (oracle s out)"
+        using z zz by simp
+      have Is': "I s'"
+        by (rule callee_invariant_on.callee_invariant[OF inv zs Suc(3)]) simp
+      have c1: "cnt s' \<le> Suc (cnt s)"
+        by (rule count[OF zs Suc(3)])
+      have "spmf (map_spmf (bad \<circ> snd) (exec_gpv oracle (c x) s')) True
+          \<le> (\<Sum>i<m. p (cnt s' + i))"
+        by (rule Suc(1)[OF cont[OF IO] Is']) (use False zz Suc(5) c1 in simp_all)
+      also have "\<dots> \<le> ?R"
+        by (rule sum_mono) (use c1 in \<open>auto intro: monoD[OF mono]\<close>)
+      finally show ?thesis
+        using False zz by simp
+    qed
+    have "spmf (bind_spmf (oracle s out)
+        (\<lambda>z. map_spmf (bad \<circ> snd) (exec_gpv oracle (c (fst z)) (snd z)))) True
+      \<le> spmf (map_spmf (\<lambda>z. bad (snd z)) (oracle s out)) True + ?R"
+      by (rule spmf_bind_le_bad_add[OF sup R])
+    also have "\<dots> \<le> p (cnt s) + ?R"
+      using step[OF Suc(3) Suc(4), of out] Suc(5) by (simp add: o_def)
+    also have "\<dots> = (\<Sum>i<Suc m. p (cnt s + i))"
+      by (subst sum.lessThan_Suc_shift) simp
+    finally show ?thesis .
+  qed
+  have e1: "spmf (map_spmf (bad \<circ> snd) (exec_gpv oracle gpv s)) True =
+      spmf (bind_spmf (the_gpv gpv) (\<lambda>g. map_spmf (bad \<circ> snd) (case_generat
+        (\<lambda>x. return_spmf (x, s))
+        (\<lambda>out c. bind_spmf (oracle s out) (\<lambda>(x, y). exec_gpv oracle (c x) y)) g))) True"
+    by (subst unfold) (simp add: map_bind_spmf o_def)
+  have e2: "spmf (map_spmf (bad \<circ> snd) (case g of Pure x \<Rightarrow> return_spmf (x, s)
+        | IO out c \<Rightarrow> bind_spmf (oracle s out) (\<lambda>(x, y). exec_gpv oracle (c x) y))) True
+      \<le> (\<Sum>i<Suc m. p (cnt s + i))" if g: "g \<in> set_spmf (the_gpv gpv)" for g
+  proof (cases g)
+    case (Pure x)
+    then show ?thesis
+      using Suc(4) R0 by simp
+  next
+    case (IO out c)
+    then have "IO out c \<in> set_spmf (the_gpv gpv)"
+      using g by simp
+    from io[OF this] show ?thesis
+      using IO by (simp add: map_bind_spmf o_def split_def)
+  qed
+  show ?case
+    unfolding e1 by (rule spmf_bind_leI[OF e2 R0])
+qed
+
+text \<open>Lemma @{text flag_count_bound_dep} is the variant of @{text flag_count_bound} with a bound
+  @{text "p (cnt s)"} for one query. The bound is monotone in the count, and the count is at
+  most @{text "cnt s\<^sub>0 + k"} before query number @{text k}. Therefore the probability of the
+  flag is at most the sum of @{text "p (cnt s\<^sub>0 + k)"} for @{text "k < q"}. For a constant
+  bound @{text p}, the sum is @{text "p \<cdot> q"} and the result is that of @{text flag_count_bound}.\<close>
+
+lemma flag_count_bound_dep:
+  fixes q :: nat and cnt :: "'s \<Rightarrow> nat" and p :: "nat \<Rightarrow> real"
+  assumes inv: "callee_invariant oracle I" and I0: "I s0" and nb0: "\<not> bad s0"
+    and bound: "interaction_any_bounded_by \<A> q"
+    and count: "\<And>s x y s'. (y, s') \<in> set_spmf (oracle s x) \<Longrightarrow> I s \<Longrightarrow> cnt s' \<le> Suc (cnt s)"
+    and step: "\<And>s x. I s \<Longrightarrow> \<not> bad s \<Longrightarrow> cnt s < q + cnt s0 \<Longrightarrow>
+      spmf (map_spmf (bad \<circ> snd) (oracle s x)) True \<le> p (cnt s)"
+    and p: "\<And>k. 0 \<le> p k" and mono: "mono p"
+  shows "spmf (map_spmf (bad \<circ> snd) (exec_gpv oracle \<A> s0)) True \<le> (\<Sum>k<q. p (cnt s0 + k))"
+proof (rule flag_count_bound_dep_aux[OF inv count step p mono bound I0 nb0])
+  show "cnt s0 + q \<le> q + cnt s0"
+    by (rule order_eq_refl) (rule add.commute)
 qed
 
 lemma cpa_rf_flag_bound:

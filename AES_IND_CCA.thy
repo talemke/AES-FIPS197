@@ -81,8 +81,12 @@ text \<open>The adversary has the encryption oracle of the \<^latex>\<open>\text
   The missing answers are no restriction. In a second form of the game, the second oracle answers
   each attempt with a verdict. Theorem @{text aead_int_ctxts_verdict} below shows that the two
   forms give the same advantage for an adversary that terminates. The proof of
-  @{text aead_ind_cca} does not use this theorem. A game whose second oracle returns the plaintext
-  of a valid forgery is not formalized.\<close>
+  @{text aead_ind_cca} does not use this theorem.
+
+  A game whose second oracle returns the plaintext of a valid forgery is not formalized. For an
+  attempt that is not valid, such an oracle gives no more information than the verdict
+  @{text False}. A valid attempt sets the flag, and the flag stays set. Thus, for an adversary that
+  terminates, the answers after the first valid forgery cannot change the advantage.\<close>
 
 definition aead_verify_oracle :: "(block, 'n, 'm) aead_mode \<Rightarrow> ('n \<Rightarrow> 'm \<Rightarrow> 'm \<Rightarrow> bool) \<Rightarrow>
     ('n \<Rightarrow> 'm \<Rightarrow> 'm \<Rightarrow> bool) \<Rightarrow> 'key \<Rightarrow> ('n \<times> 'm \<times> 'm + 'n \<times> 'm \<times> 'm, 'm option + unit,
@@ -135,7 +139,23 @@ end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
 subsubsection \<open>Reductions\<close>
 
-text \<open>The first reduction plays the \<^latex>\<open>\texttt{IND-CPA}\<close> game. It forwards the left-or-right
+text \<open>The function @{text aead_sel} is a parameter of the instance. It selects the message of a
+  left-or-right query by the hidden bit. It returns @{text None} for a query that the game
+  refuses.\<close>
+
+definition aead_sel :: "('n \<Rightarrow> 'x list \<Rightarrow> 'x list \<Rightarrow> bool) \<Rightarrow> bool \<Rightarrow>
+    'n \<times> 'x list \<times> 'x list \<times> 'x list \<Rightarrow> ('n \<times> 'x list \<times> 'x list) option" where
+  "aead_sel V b = (\<lambda>(n, a, m0, m1).
+     if length m0 = length m1 \<and> V n a m0 \<and> V n a m1 then Some (n, a, if b then m0 else m1)
+     else None)"
+
+text \<open>The three reductions below are the generic reductions of
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. The first reduction is @{const cca_cpa_reduction} for the
+  predicate that holds for every query. The second and the third reduction are
+  @{const cca_ctxts_reduction} and @{const cca_ctxt_reduction} with the parameter
+  @{text aead_sel}.
+
+  The first reduction plays the \<^latex>\<open>\texttt{IND-CPA}\<close> game. It forwards the left-or-right
   queries and answers every decryption query with @{text None}. The second reduction chooses the
   hidden bit itself. It answers the left-or-right queries with its encryption oracle and submits
   every decryption query as a forgery.
@@ -144,45 +164,19 @@ text \<open>The first reduction plays the \<^latex>\<open>\texttt{IND-CPA}\<clos
   \<^citet>\<open>LSB17\<close> from several forgery attempts to one. The library calls a forgery attempt a
   guess. The generic reduction chooses an index below @{text "q\<^sub>v"} uniformly at random. It runs
   the adversary up to the forgery attempt with this index. Then it stops the adversary and
-  returns this attempt as its forgery.
-
-  The two callees below answer one query of the adversary in the first and in the second
-  reduction.\<close>
-
-definition aead_cca_cpa_callee :: "unit \<Rightarrow> 'n \<times> 'm \<times> 'm \<times> 'm + 'n \<times> 'm \<times> 'm \<Rightarrow>
-    (('m option + 'm option) \<times> unit, 'n \<times> 'm \<times> 'm \<times> 'm, 'm option) gpv" where
-  "aead_cca_cpa_callee = (\<lambda>(_ :: unit) q. case q of
-     Inl x \<Rightarrow> Pause x (\<lambda>c. Done (Inl c, ()))
-   | Inr _ \<Rightarrow> Done (Inr None, ()))"
-
-definition aead_cca_ctxts_callee :: "('n \<Rightarrow> 'x list \<Rightarrow> 'x list \<Rightarrow> bool) \<Rightarrow> bool \<Rightarrow> unit \<Rightarrow>
-    'n \<times> 'x list \<times> 'x list \<times> 'x list + 'n \<times> 'x list \<times> 'x list \<Rightarrow>
-    (('x list option + 'x list option) \<times> unit,
-      'n \<times> 'x list \<times> 'x list + 'n \<times> 'x list \<times> 'x list, 'x list option + unit) gpv" where
-  "aead_cca_ctxts_callee V b = (\<lambda>(_ :: unit) q. case q of
-     Inl (n, a, m0, m1) \<Rightarrow>
-       if length m0 = length m1 \<and> V n a m0 \<and> V n a m1 then
-         Pause (Inl (n, a, if b then m0 else m1))
-           (\<lambda>r. Done (Inl (case r of Inl c \<Rightarrow> c | Inr _ \<Rightarrow> None), ()))
-       else Done (Inl None, ())
-   | Inr f \<Rightarrow> Pause (Inr f) (\<lambda>_. Done (Inr None, ())))"
+  returns this attempt as its forgery.\<close>
 
 definition aead_cca_cpa_reduction ::
     "('n, 'm) aead_cca_adversary \<Rightarrow> ('n, 'm) aead_cpa_adversary" where
-  "aead_cca_cpa_reduction \<A> = map_gpv fst id (inline aead_cca_cpa_callee \<A> ())"
+  "aead_cca_cpa_reduction = cca_cpa_reduction (\<lambda>_. True)"
 
 definition aead_cca_ctxts_reduction :: "('n \<Rightarrow> 'x list \<Rightarrow> 'x list \<Rightarrow> bool) \<Rightarrow>
     ('n, 'x list) aead_cca_adversary \<Rightarrow> ('n, 'x list) aead_multi_forger" where
-  "aead_cca_ctxts_reduction V \<A> = do {
-     b \<leftarrow> lift_spmf coin_spmf;
-     _ \<leftarrow> inline (aead_cca_ctxts_callee V b) \<A> ();
-     Done ()
-   }"
+  "aead_cca_ctxts_reduction V = cca_ctxts_reduction (aead_sel V)"
 
 definition aead_cca_ctxt_reduction :: "('n \<Rightarrow> 'x list \<Rightarrow> 'x list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
     ('n, 'x list) aead_cca_adversary \<Rightarrow> ('n, 'x list) aead_forger" where
-  "aead_cca_ctxt_reduction V q \<A> =
-     guessing_many_one.reduction q (\<lambda>_ :: unit. aead_cca_ctxts_reduction V \<A>) ()"
+  "aead_cca_ctxt_reduction V = cca_ctxt_reduction (aead_sel V)"
 
 subsubsection \<open>Composition Theorem\<close>
 
@@ -191,38 +185,7 @@ text \<open>The proof has two steps. Step 1 bounds the \<^latex>\<open>\texttt{I
   \<^latex>\<open>\texttt{IND-CPA}\<close> advantage of the first reduction. The second value is the
   \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage of the second reduction with several attempts. Step 2 reduces
   several attempts to one with the factor @{text "q\<^sub>v"} (lemma @{text aead_int_ctxts_le_ctxt}).
-  The theorem @{text aead_ind_cca} combines the two steps.
-
-  The function @{text aead_sel} is a parameter of the instance. It selects the message of a
-  left-or-right query by the hidden bit. It returns @{text None} for a query that the game
-  refuses. The four lemmas after it state that the reductions above are the reductions of
-  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>.\<close>
-
-definition aead_sel :: "('n \<Rightarrow> 'x list \<Rightarrow> 'x list \<Rightarrow> bool) \<Rightarrow> bool \<Rightarrow>
-    'n \<times> 'x list \<times> 'x list \<times> 'x list \<Rightarrow> ('n \<times> 'x list \<times> 'x list) option" where
-  "aead_sel V b = (\<lambda>(n, a, m0, m1).
-     if length m0 = length m1 \<and> V n a m0 \<and> V n a m1 then Some (n, a, if b then m0 else m1)
-     else None)"
-
-lemma aead_cca_cpa_callee_eq: "aead_cca_cpa_callee = cca_cpa_callee (\<lambda>_. True)"
-  by (auto simp add: fun_eq_iff aead_cca_cpa_callee_def cca_cpa_callee_def split: sum.split)
-
-lemma aead_cca_cpa_reduction_eq: "aead_cca_cpa_reduction = cca_cpa_reduction (\<lambda>_. True)"
-  by (intro ext)
-    (simp add: aead_cca_cpa_reduction_def cca_cpa_reduction_def aead_cca_cpa_callee_eq)
-
-lemma aead_cca_ctxts_reduction_eq: "aead_cca_ctxts_reduction V = cca_ctxts_reduction (aead_sel V)"
-proof -
-  have "aead_cca_ctxts_callee V b = cca_ctxts_callee (aead_sel V) b" for b
-    by (auto simp add: fun_eq_iff aead_cca_ctxts_callee_def cca_ctxts_callee_def aead_sel_def
-        split: sum.split)
-  thus ?thesis
-    by (intro ext) (simp add: aead_cca_ctxts_reduction_def cca_ctxts_reduction_def)
-qed
-
-lemma aead_cca_ctxt_reduction_eq: "aead_cca_ctxt_reduction V = cca_ctxt_reduction (aead_sel V)"
-  by (intro ext) (simp add: aead_cca_ctxt_reduction_def cca_ctxt_reduction_def
-      aead_cca_ctxts_reduction_eq)
+  The theorem @{text aead_ind_cca} combines the two steps.\<close>
 
 context block_cipher
 begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
@@ -255,8 +218,13 @@ proof
       (auto simp add: aead_lr_oracle_def aead_sel_def aead_enc_oracle_def Let_def)
 qed
 
-text \<open>The next three lemmas state that the advantages of this document are the advantages in the
-  games of the locale. The lemma after them is Step 2.\<close>
+text \<open>The games of this subsection are not defined through the locale. They define the security
+  notions, and a reader can check them without the locale. The lemmas below show that they equal
+  the games of the instance.
+
+  The next three lemmas give this equality for the \<^latex>\<open>\texttt{IND-CCA}\<close> game, for
+  \<^latex>\<open>\texttt{INT-CTXT}\<close> with several attempts and for \<^latex>\<open>\texttt{INT-CTXT}\<close> with one attempt.
+  The lemma after them is Step 2.\<close>
 
 lemma aead_ind_cca_advantage_eq:
   "aead_ind_cca_advantage M V W \<A> = \<bar>spmf (aead.cca_game M V W \<A>) True - 1 / 2\<bar>"
@@ -296,38 +264,29 @@ lemma aead_int_ctxts_le_ctxt:
   by (rule aead_ctxt.ctxts_le_ctxt[OF assms])
 
 text \<open>The two forms of the game with several attempts give the same advantage. The reduction
-  below runs an adversary of the second form in the first form. It forwards every query and
-  answers every forgery attempt with the verdict @{text False}. Until the first valid forgery,
-  this is the verdict of the oracle. After the first valid forgery, the adversary has won in
-  both games.\<close>
-
-definition aead_verdict_callee :: "unit \<Rightarrow> 'n \<times> 'm \<times> 'm + 'n \<times> 'm \<times> 'm \<Rightarrow>
-    (('m option + bool) \<times> unit, 'n \<times> 'm \<times> 'm + 'n \<times> 'm \<times> 'm, 'm option + unit) gpv" where
-  "aead_verdict_callee = (\<lambda>(_ :: unit) q. case q of
-     Inl x \<Rightarrow> Pause (Inl x) (\<lambda>r. Done (Inl (case r of Inl c \<Rightarrow> c | Inr _ \<Rightarrow> None), ()))
-   | Inr f \<Rightarrow> Pause (Inr f) (\<lambda>_. Done (Inr False, ())))"
+  below runs an adversary of the second form in the first form. It is the generic reduction
+  @{const verdict_reduction} of \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. It forwards every
+  query and answers every forgery attempt with the verdict @{text False}. Until the first valid
+  forgery, the verdict @{text False} is the verdict of the oracle. After the first valid forgery,
+  the adversary has won in both games.\<close>
 
 definition aead_verdict_reduction ::
     "('n, 'm) aead_verdict_forger \<Rightarrow> ('n, 'm) aead_multi_forger" where
-  "aead_verdict_reduction \<A> = do { _ \<leftarrow> inline aead_verdict_callee \<A> (); Done () }"
+  "aead_verdict_reduction = verdict_reduction"
 
-text \<open>The reduction is the generic reduction @{text verdict_reduction} of
-  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. The advantage in the game with verdicts is the advantage
-  in the game @{text verdict_game} of the locale.\<close>
-
-lemma aead_verdict_reduction_eq: "aead_verdict_reduction \<A> = verdict_reduction \<A>"
-  unfolding aead_verdict_reduction_def verdict_reduction_def aead_verdict_callee_def
-    verdict_callee_def ..
+text \<open>The next two lemmas bound the queries of this reduction and show that it terminates. The
+  lemma after them states that the advantage in the game with verdicts is the advantage in the
+  game @{text verdict_game} of the locale.\<close>
 
 lemma interaction_bounded_by_verdict_reduction:
   assumes "interaction_bounded_by (Q \<circ> isl) \<A> q"
   shows "interaction_bounded_by (Q \<circ> isl) (aead_verdict_reduction \<A>) q"
-  unfolding aead_verdict_reduction_eq by (rule bounded_verdict_reduction[OF assms])
+  unfolding aead_verdict_reduction_def by (rule bounded_verdict_reduction[OF assms])
 
 lemma lossless_verdict_reduction:
   assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
   shows "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) (aead_verdict_reduction \<A>)"
-  unfolding aead_verdict_reduction_eq by (rule lossless_verdict[OF assms])
+  unfolding aead_verdict_reduction_def by (rule lossless_verdict[OF assms])
 
 lemma aead_int_ctxts_verdict_advantage_eq:
   "aead_int_ctxts_verdict_advantage M V W \<A> = spmf (aead_ctxt.verdict_game M V W \<A>) True"
@@ -345,7 +304,7 @@ theorem aead_int_ctxts_verdict:
   shows "aead_int_ctxts_verdict_advantage M V W \<A>
     = aead_int_ctxts_advantage M V W (aead_verdict_reduction \<A>)"
   unfolding aead_int_ctxts_verdict_advantage_eq aead_int_ctxts_advantage_eq
-    aead_verdict_reduction_eq aead_ctxt.verdict_game_eq[OF assms] ..
+    aead_verdict_reduction_def aead_ctxt.verdict_game_eq[OF assms] ..
 
 text \<open>Let the adversary make at most @{text "q\<^sub>v"} decryption queries. Then its
   \<^latex>\<open>\texttt{IND-CCA}\<close> advantage is at most the sum of two values. The first value is the
@@ -365,8 +324,8 @@ theorem aead_ind_cca:
     \<le> aead_ind_cpa_advantage M V (aead_cca_cpa_reduction \<A>)
       + qv * aead_int_ctxt_advantage M V W (aead_cca_ctxt_reduction V qv \<A>)"
   using aead.cca_le_cpa_ctxt[OF assms, of M V W]
-  unfolding aead_ind_cca_advantage_eq aead_int_ctxt_advantage_eq aead_cca_cpa_reduction_eq
-    aead_cca_ctxt_reduction_eq aead_ind_cpa_advantage_def aead_ind_cpa_game_def aead.cpa_game_def
+  unfolding aead_ind_cca_advantage_eq aead_int_ctxt_advantage_eq aead_cca_cpa_reduction_def
+    aead_cca_ctxt_reduction_def aead_ind_cpa_advantage_def aead_ind_cpa_game_def aead.cpa_game_def
   by simp
 
 text \<open>The next four lemmas bound the queries of the first and the third reduction and show that
@@ -375,22 +334,22 @@ text \<open>The next four lemmas bound the queries of the first and the third re
 lemma interaction_bounded_by_cca_cpa_reduction:
   assumes "interaction_bounded_by isl \<A> q"
   shows "interaction_any_bounded_by (aead_cca_cpa_reduction \<A>) q"
-  unfolding aead_cca_cpa_reduction_eq by (rule bounded_cca_cpa_reduction[OF assms])
+  unfolding aead_cca_cpa_reduction_def by (rule bounded_cca_cpa_reduction[OF assms])
 
 lemma lossless_cca_cpa_reduction:
   assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
   shows "lossless_gpv \<I>_full (aead_cca_cpa_reduction \<A>)"
-  unfolding aead_cca_cpa_reduction_eq by (rule lossless_cca_cpa[OF assms])
+  unfolding aead_cca_cpa_reduction_def by (rule lossless_cca_cpa[OF assms])
 
 lemma interaction_bounded_by_cca_ctxt_reduction:
   assumes "interaction_bounded_by isl \<A> q"
   shows "interaction_any_bounded_by (aead_cca_ctxt_reduction V qv \<A>) q"
-  unfolding aead_cca_ctxt_reduction_eq by (rule bounded_cca_ctxt_reduction[OF assms])
+  unfolding aead_cca_ctxt_reduction_def by (rule bounded_cca_ctxt_reduction[OF assms])
 
 lemma lossless_cca_ctxt_reduction:
   assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>" and "0 < qv"
   shows "lossless_gpv \<I>_full (aead_cca_ctxt_reduction V qv \<A>)"
-  unfolding aead_cca_ctxt_reduction_eq by (rule lossless_cca_ctxt[OF assms])
+  unfolding aead_cca_ctxt_reduction_def by (rule lossless_cca_ctxt[OF assms])
 
 subsubsection \<open>Instance for CCM\<close>
 
@@ -411,7 +370,7 @@ text \<open>For \<^latex>\<open>\texttt{CCM}\<close>, the theorems of \<^latex>\
   The factor @{text "q\<^sub>v"} multiplies the complete bound of @{text ccm_int_ctxt}. Thus it also
   multiplies the collision term and the advantage of the reduction. The bound of
   \<^citet>\<open>\<open>Theorem 1\<close> in Jon02\<close> for several forgery attempts has this factor only on the tag
-  term. This document does not give such a direct proof for several attempts.
+  term. This document does not give such a direct proof for \<^latex>\<open>\texttt{CCM}\<close>.
 
   The games refuse a decryption query that does not satisfy @{const ccm_forgery_ok}. The
   decryption oracle answers such a query with @{text None}, and the query is no forgery. For
@@ -426,7 +385,7 @@ theorem ccm_int_ctxts:
     \<le> qv * (cipher_prf.advantage
           (aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) (ccm_admissible t len)
             (ccm_forgery_ok t len) (guessing_many_one.reduction qv (\<lambda>_ :: unit. \<A>) ()))
-        + ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ (8 * t))"
+        + ((q + 1) * len)\<^sup>2 / 2 ^ 129 + 1 / 2 ^ (8 * t))"
 proof -
   let ?R = "guessing_many_one.reduction qv (\<lambda>_ :: unit. \<A>) ()"
   have step2: "aead_int_ctxts_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) (ccm_forgery_ok t len) \<A>
@@ -449,7 +408,7 @@ theorem ccm_int_ctxts_verdict:
           (aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) (ccm_admissible t len)
             (ccm_forgery_ok t len)
             (guessing_many_one.reduction qv (\<lambda>_ :: unit. aead_verdict_reduction \<A>) ()))
-        + ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ (8 * t))"
+        + ((q + 1) * len)\<^sup>2 / 2 ^ 129 + 1 / 2 ^ (8 * t))"
   unfolding aead_int_ctxts_verdict[OF assms(3)]
   by (rule ccm_int_ctxts
       [OF interaction_bounded_by_verdict_reduction[where Q = id, simplified, OF assms(1)]
@@ -462,11 +421,11 @@ theorem ccm_ind_cca:
   shows "aead_ind_cca_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) (ccm_forgery_ok t len) \<A>
     \<le> cipher_prf.advantage
           (aead_cpa_reduction (ccm_encrypt_gpv t) (ccm_admissible t len) (aead_cca_cpa_reduction \<A>))
-      + (q * len)\<^sup>2 / 2 ^ 128
+      + (q * len)\<^sup>2 / 2 ^ 129
       + qv * (cipher_prf.advantage
           (aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) (ccm_admissible t len)
             (ccm_forgery_ok t len) (aead_cca_ctxt_reduction (ccm_admissible t len) qv \<A>))
-        + ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ (8 * t))"
+        + ((q + 1) * len)\<^sup>2 / 2 ^ 129 + 1 / 2 ^ (8 * t))"
 proof -
   let ?V = "ccm_admissible t len"
   let ?R3 = "aead_cca_ctxt_reduction ?V qv \<A>"
@@ -477,12 +436,12 @@ proof -
   have cpa: "aead_ind_cpa_advantage (\<C>\<C>\<M> t) ?V (aead_cca_cpa_reduction \<A>)
     \<le> cipher_prf.advantage
           (aead_cpa_reduction (ccm_encrypt_gpv t) ?V (aead_cca_cpa_reduction \<A>))
-      + (real q * real len)\<^sup>2 / 2 ^ 128"
+      + (real q * real len)\<^sup>2 / 2 ^ 129"
     by (rule ccm_ind_cpa[OF interaction_bounded_by_cca_cpa_reduction[OF assms(1)]
       lossless_cca_cpa_reduction[OF assms(3)]])
   have "qv * aead_int_ctxt_advantage (\<C>\<C>\<M> t) ?V (ccm_forgery_ok t len) ?R3
     \<le> qv * (cipher_prf.advantage (aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t)
-      ?V (ccm_forgery_ok t len) ?R3) + ((real q + 1) * real len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ (8 * t))"
+      ?V (ccm_forgery_ok t len) ?R3) + ((real q + 1) * real len)\<^sup>2 / 2 ^ 129 + 1 / 2 ^ (8 * t))"
     by (rule mult_qv_le)
       (use ccm_int_ctxt[OF interaction_bounded_by_cca_ctxt_reduction[OF assms(1)]
           lossless_cca_ctxt_reduction[OF assms(3)]] in simp)

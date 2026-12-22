@@ -472,9 +472,9 @@ corollary ctr_ind_cpa_ftg:
     and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
   shows "ind_cpa.advantage key_gen (rand_iv_encrypt \<C>\<T>\<R>) (\<lambda>m. length m = n) (\<A>1, \<A>2)
     \<le> cipher_prf.advantage (cpa_reduction ctr_gpv len (ftg_lr_reduction n (\<A>1, \<A>2)))
-      + 2 * len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128"
+      + len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128"
   by (rule ftg_advantage_le[where B = "\<lambda>R. cipher_prf.advantage (cpa_reduction ctr_gpv len R)
-        + 2 * len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128", OF assms(1,2,3,5,6,7,8)])
+        + len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128", OF assms(1,2,3,5,6,7,8)])
     (rule order_trans[OF ctr_ind_cpa[OF _ _ assms(4)]], assumption, assumption, simp)
 
 corollary cbc_ind_cpa_ftg:
@@ -486,9 +486,9 @@ corollary cbc_ind_cpa_ftg:
     and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
   shows "ind_cpa.advantage key_gen (rand_iv_encrypt \<C>\<B>\<C>) (\<lambda>m. length m = n) (\<A>1, \<A>2)
     \<le> cipher_prf.advantage (cpa_reduction cbc_gpv len (ftg_lr_reduction n (\<A>1, \<A>2)))
-      + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128"
+      + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 129"
   by (rule ftg_advantage_le[where B = "\<lambda>R. cipher_prf.advantage (cpa_reduction cbc_gpv len R)
-        + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128", OF assms(1,2,3,4,5,6,7)])
+        + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 129", OF assms(1,2,3,4,5,6,7)])
     (rule order_trans[OF cbc_ind_cpa], assumption, assumption, simp add: algebra_simps)
 
 text \<open>The next two corollaries give the same bounds under the interface @{text "ftg_\<I> len"}. The
@@ -505,9 +505,9 @@ corollary ctr_ind_cpa_ftg_WT:
     and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
   shows "ind_cpa.advantage key_gen (rand_iv_encrypt \<C>\<T>\<R>) (\<lambda>m. length m = n) (\<A>1, \<A>2)
     \<le> cipher_prf.advantage (cpa_reduction ctr_gpv len (ftg_lr_reduction n (\<A>1, \<A>2)))
-      + 2 * len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128"
+      + len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128"
   by (rule ftg_advantage_le_\<I>[where B = "\<lambda>R. cipher_prf.advantage (cpa_reduction ctr_gpv len R)
-        + 2 * len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128", OF length_ctr_encrypt assms(1) _ assms(3,5-8)])
+        + len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128", OF length_ctr_encrypt assms(1) _ assms(3,5-8)])
     (rule assms(2), assumption, rule order_trans[OF ctr_ind_cpa[OF _ _ assms(4)]], assumption,
       assumption, simp)
 
@@ -519,9 +519,9 @@ corollary cbc_ind_cpa_ftg_WT:
     and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
   shows "ind_cpa.advantage key_gen (rand_iv_encrypt \<C>\<B>\<C>) (\<lambda>m. length m = n) (\<A>1, \<A>2)
     \<le> cipher_prf.advantage (cpa_reduction cbc_gpv len (ftg_lr_reduction n (\<A>1, \<A>2)))
-      + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128"
+      + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 129"
   by (rule ftg_advantage_le_\<I>[where B = "\<lambda>R. cipher_prf.advantage (cpa_reduction cbc_gpv len R)
-        + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128", OF length_cbc_encrypt assms(1) _ assms(3-7)])
+        + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 129", OF length_cbc_encrypt assms(1) _ assms(3-7)])
     (rule assms(2), assumption, rule order_trans[OF cbc_ind_cpa], assumption, assumption,
       simp add: algebra_simps)
 
@@ -544,62 +544,11 @@ definition etm_checked_decrypt :: "('iv, block) block_mode \<Rightarrow>
   "etm_checked_decrypt M T V ks = (\<lambda>(iv, c, tag).
      if V (iv, c) then etm_decrypt M T ks (iv, c, tag) else None)"
 
-text \<open>The first reduction plays the \<^latex>\<open>\texttt{IND-CPA}\<close> game of the composition and answers every
-  decryption query with @{text None}. The second reduction chooses the hidden bit, encrypts with its
-  oracle and submits every decryption query as a forgery. The third reduction is the second
-  reduction followed by the generic reduction from several forgery attempts to one. It is an
-  adversary of the \<^latex>\<open>\texttt{INT-CTXT}\<close> game. The two callees below answer one query of the
-  adversary in the first and in the second reduction.\<close>
-
-definition etm_cca_cpa_callee :: "nat \<Rightarrow> unit \<Rightarrow> block list \<times> block list + 'iv \<times> block list \<times> 't \<Rightarrow>
-    ((('iv \<times> block list \<times> 't) option + block list option) \<times> unit,
-      block list \<times> block list, ('iv \<times> block list \<times> 't) option) gpv" where
-  "etm_cca_cpa_callee n = (\<lambda>(_ :: unit) q. case q of
-     Inl (m1, m0) \<Rightarrow>
-       if length m1 = n \<and> length m0 = n then Pause (m1, m0) (\<lambda>c. Done (Inl c, ()))
-       else Done (Inl None, ())
-   | Inr _ \<Rightarrow> Done (Inr None, ()))"
-
-definition etm_cca_ctxts_callee :: "nat \<Rightarrow> bool \<Rightarrow> unit \<Rightarrow>
-    block list \<times> block list + 'iv \<times> block list \<times> 't \<Rightarrow>
-    ((('iv \<times> block list \<times> 't) option + block list option) \<times> unit,
-      block list + 'iv \<times> block list \<times> 't, ('iv \<times> block list \<times> 't) option + unit) gpv" where
-  "etm_cca_ctxts_callee n b = (\<lambda>(_ :: unit) q. case q of
-     Inl (m1, m0) \<Rightarrow>
-       if length m1 = n \<and> length m0 = n then
-         Pause (Inl (if b then m1 else m0))
-           (\<lambda>r. Done (Inl (case r of Inl c \<Rightarrow> c | Inr _ \<Rightarrow> None), ()))
-       else Done (Inl None, ())
-   | Inr f \<Rightarrow> Pause (Inr f) (\<lambda>_. Done (Inr None, ())))"
-
-definition etm_cca_cpa_reduction :: "nat \<Rightarrow>
-    (bool, block list \<times> block list + 'iv \<times> block list \<times> 't,
-      ('iv \<times> block list \<times> 't) option + block list option) gpv \<Rightarrow>
-    ('iv, 't) etm_cpa_adversary" where
-  "etm_cca_cpa_reduction n \<A> = map_gpv fst id (inline (etm_cca_cpa_callee n) \<A> ())"
-
-definition etm_cca_ctxts_reduction :: "nat \<Rightarrow>
-    (bool, block list \<times> block list + 'iv \<times> block list \<times> 't,
-      ('iv \<times> block list \<times> 't) option + block list option) gpv \<Rightarrow>
-    (unit, block list + 'iv \<times> block list \<times> 't, ('iv \<times> block list \<times> 't) option + unit) gpv" where
-  "etm_cca_ctxts_reduction n \<A> = do {
-     b \<leftarrow> lift_spmf coin_spmf;
-     _ \<leftarrow> inline (etm_cca_ctxts_callee n b) \<A> ();
-     Done ()
-   }"
-
-definition etm_cca_ctxt_reduction :: "nat \<Rightarrow> nat \<Rightarrow>
-    (bool, block list \<times> block list + 'iv \<times> block list \<times> 't,
-      ('iv \<times> block list \<times> 't) option + block list option) gpv \<Rightarrow> ('iv, 't) etm_forger" where
-  "etm_cca_ctxt_reduction n q \<A> =
-     guessing_many_one.reduction q (\<lambda>_ :: unit. etm_cca_ctxts_reduction n \<A>) ()"
-
-text \<open>The proof instantiates the locale @{text cca_composition} of
-  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. The next three definitions are parameters of the
-  instance. The predicate @{text etm_fwd} holds for the pairs of messages that the first reduction
-  forwards. The function @{text etm_sel} selects one message of such a pair by the hidden bit.
-  The function @{text etm_open} decrypts each input that is not an answer of the encryption
-  oracle.\<close>
+text \<open>The reductions below are generic reductions of
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. They have two parameters. The predicate
+  @{text etm_fwd} holds for the pairs of messages that the first reduction forwards. The function
+  @{text etm_sel} selects one message of such a pair by the hidden bit. It returns @{text None}
+  for a pair that the first reduction does not forward.\<close>
 
 definition etm_fwd :: "nat \<Rightarrow> block list \<times> block list \<Rightarrow> bool" where
   "etm_fwd n = (\<lambda>(m1, m0). length m1 = n \<and> length m0 = n)"
@@ -608,29 +557,42 @@ definition etm_sel :: "nat \<Rightarrow> bool \<Rightarrow> block list \<times> 
   "etm_sel n b = (\<lambda>(m1, m0).
      if length m1 = n \<and> length m0 = n then Some (if b then m1 else m0) else None)"
 
+text \<open>The first reduction is @{const cca_cpa_reduction} with the predicate @{text "etm_fwd n"}. It
+  plays the \<^latex>\<open>\texttt{IND-CPA}\<close> game of the composition. It forwards every pair of messages
+  of @{text n} blocks each. It answers every other left-or-right query and every decryption query
+  with @{text None}.
+
+  The second reduction is @{const cca_ctxts_reduction} with the function @{text "etm_sel n"}. It
+  chooses the hidden bit, encrypts with its oracle and submits every decryption query as a
+  forgery. The third reduction is @{const cca_ctxt_reduction} with the same function. It is the
+  second reduction followed by the generic reduction from several forgery attempts to one. It is
+  an adversary of the \<^latex>\<open>\texttt{INT-CTXT}\<close> game.\<close>
+
+definition etm_cca_cpa_reduction :: "nat \<Rightarrow>
+    (bool, block list \<times> block list + 'iv \<times> block list \<times> 't,
+      ('iv \<times> block list \<times> 't) option + block list option) gpv \<Rightarrow>
+    ('iv, 't) etm_cpa_adversary" where
+  "etm_cca_cpa_reduction n = cca_cpa_reduction (etm_fwd n)"
+
+definition etm_cca_ctxts_reduction :: "nat \<Rightarrow>
+    (bool, block list \<times> block list + 'iv \<times> block list \<times> 't,
+      ('iv \<times> block list \<times> 't) option + block list option) gpv \<Rightarrow>
+    (unit, block list + 'iv \<times> block list \<times> 't, ('iv \<times> block list \<times> 't) option + unit) gpv" where
+  "etm_cca_ctxts_reduction n = cca_ctxts_reduction (etm_sel n)"
+
+definition etm_cca_ctxt_reduction :: "nat \<Rightarrow> nat \<Rightarrow>
+    (bool, block list \<times> block list + 'iv \<times> block list \<times> 't,
+      ('iv \<times> block list \<times> 't) option + block list option) gpv \<Rightarrow> ('iv, 't) etm_forger" where
+  "etm_cca_ctxt_reduction n = cca_ctxt_reduction (etm_sel n)"
+
+text \<open>The proof instantiates the locale @{text cca_composition} of
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close> with these parameters. The function @{text etm_open}
+  decrypts each input that is not an answer of the encryption oracle.\<close>
+
 definition etm_open :: "('iv, block) block_mode \<Rightarrow> (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow>
     ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> 'key \<times> 'key \<Rightarrow> ('iv \<times> block list \<times> 't) set \<Rightarrow>
     'iv \<times> block list \<times> 't \<Rightarrow> block list option" where
   "etm_open M T V ks L c = (if c \<in> L then None else etm_checked_decrypt M T V ks c)"
-
-text \<open>The next four lemmas state that the reductions of this subsection are the reductions of
-  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close> with these parameters.\<close>
-
-lemma etm_cca_cpa_callee_eq: "etm_cca_cpa_callee n = cca_cpa_callee (etm_fwd n)"
-  by (auto simp add: fun_eq_iff etm_cca_cpa_callee_def cca_cpa_callee_def etm_fwd_def
-      split: sum.split)
-
-lemma etm_cca_cpa_reduction_eq: "etm_cca_cpa_reduction n = cca_cpa_reduction (etm_fwd n)"
-  by (intro ext)
-    (simp add: etm_cca_cpa_reduction_def cca_cpa_reduction_def etm_cca_cpa_callee_eq)
-
-lemma etm_cca_ctxts_callee_eq: "etm_cca_ctxts_callee n b = cca_ctxts_callee (etm_sel n) b"
-  by (auto simp add: fun_eq_iff etm_cca_ctxts_callee_def cca_ctxts_callee_def etm_sel_def
-      split: sum.split)
-
-lemma etm_cca_ctxt_reduction_eq: "etm_cca_ctxt_reduction n = cca_ctxt_reduction (etm_sel n)"
-  by (intro ext) (simp add: etm_cca_ctxt_reduction_def cca_ctxt_reduction_def
-      etm_cca_ctxts_reduction_def cca_ctxts_reduction_def etm_cca_ctxts_callee_eq)
 
 text \<open>In the instance, the state of the \<^latex>\<open>\texttt{IND-CCA}\<close> oracle is the set of the
   answers of the encryption oracle. The \<^latex>\<open>\texttt{IND-CPA}\<close> oracle has no state.\<close>
@@ -698,8 +660,31 @@ theorem etm_ind_cca:
     \<le> etm_ind_cpa_advantage M T n (etm_cca_cpa_reduction n \<A>)
       + qv * etm_int_ctxt_advantage M T V n (etm_cca_ctxt_reduction n qv \<A>)"
   using etm.cca_le_cpa_ctxt[OF assms, of M T n V]
-  unfolding etm_ind_cca_advantage_eq etm_int_ctxt_advantage_eq etm_cca_cpa_reduction_eq
-    etm_cca_ctxt_reduction_eq etm_ind_cpa_advantage_def etm.cpa_game_def .
+  unfolding etm_ind_cca_advantage_eq etm_int_ctxt_advantage_eq etm_cca_cpa_reduction_def
+    etm_cca_ctxt_reduction_def etm_ind_cpa_advantage_def etm.cpa_game_def .
+
+text \<open>The theorem above multiplies the \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage by @{text "q\<^sub>v"}.
+  The next theorem keeps the game with several attempts instead. The advantage
+  @{text etm_int_ctxts_advantage} is the advantage in the game @{text ctxts_game} of the instance.
+  In this game, the adversary asks for encryptions and makes forgery attempts. The game gives no
+  answer to an attempt. \<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close> bounds this advantage directly
+  by the advantage against the MAC with several attempts.\<close>
+
+definition etm_int_ctxts_advantage :: "('iv::finite, block) block_mode \<Rightarrow>
+    (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
+    (unit, block list + 'iv \<times> block list \<times> 't, ('iv \<times> block list \<times> 't) option + unit) gpv \<Rightarrow>
+    real" where
+  "etm_int_ctxts_advantage M T V n \<A> = spmf (etm.ctxts_game M T n V \<A>) True"
+
+theorem etm_ind_cca_ctxts:
+  assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
+  shows "ind_cca.advantage (pair_spmf key_gen key_gen) (etm_rand_encrypt M T)
+      (etm_checked_decrypt M T V) (\<lambda>m. length m = n) \<A>
+    \<le> etm_ind_cpa_advantage M T n (etm_cca_cpa_reduction n \<A>)
+      + etm_int_ctxts_advantage M T V n (etm_cca_ctxts_reduction n \<A>)"
+  using etm.cca_le_cpa_ctxts[OF assms, of M T n V]
+  unfolding etm_ind_cca_advantage_eq etm_int_ctxts_advantage_def etm_cca_cpa_reduction_def
+    etm_cca_ctxts_reduction_def etm_ind_cpa_advantage_def etm.cpa_game_def .
 
 text \<open>Theorems @{text etm_ind_cpa} and @{text etm_int_ctxt} of \<^latex>\<open>Section~\ref{sec:etm}\<close> bound
   these two values by advantages against the components. The result is a bound in terms of the
@@ -746,22 +731,22 @@ text \<open>The two adversaries in the bound of @{text etm_ind_cca_upf} are comp
 lemma interaction_bounded_by_etm_cca_cpa_reduction:
   assumes "interaction_bounded_by isl \<A> q"
   shows "interaction_any_bounded_by (etm_cca_cpa_reduction n \<A>) q"
-  unfolding etm_cca_cpa_reduction_eq by (rule bounded_cca_cpa_reduction[OF assms])
+  unfolding etm_cca_cpa_reduction_def by (rule bounded_cca_cpa_reduction[OF assms])
 
 lemma lossless_etm_cca_cpa_reduction:
   assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
   shows "lossless_gpv \<I>_full (etm_cca_cpa_reduction n \<A>)"
-  unfolding etm_cca_cpa_reduction_eq by (rule lossless_cca_cpa[OF assms])
+  unfolding etm_cca_cpa_reduction_def by (rule lossless_cca_cpa[OF assms])
 
 lemma interaction_bounded_by_etm_cca_ctxt_reduction:
   assumes "interaction_bounded_by isl \<A> q"
   shows "interaction_any_bounded_by (etm_cca_ctxt_reduction n qv \<A>) q"
-  unfolding etm_cca_ctxt_reduction_eq by (rule bounded_cca_ctxt_reduction[OF assms])
+  unfolding etm_cca_ctxt_reduction_def by (rule bounded_cca_ctxt_reduction[OF assms])
 
 lemma lossless_etm_cca_ctxt_reduction:
   assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>" and "0 < qv"
   shows "lossless_gpv \<I>_full (etm_cca_ctxt_reduction n qv \<A>)"
-  unfolding etm_cca_ctxt_reduction_eq by (rule lossless_cca_ctxt[OF assms])
+  unfolding etm_cca_ctxt_reduction_def by (rule lossless_cca_ctxt[OF assms])
 
 end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 

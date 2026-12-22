@@ -8,10 +8,10 @@ text \<open>\<^latex>\<open>\label{sec:ccm}\<close>This subsection proves that \
   Let @{text q} be the number of queries, and let @{text len} bound the number of cipher
   evaluations of one query. Let @{text t} be the length of the tag in bytes. Then the
   \<^latex>\<open>\texttt{IND-CPA}\<close> advantage of an adversary exceeds the \<^latex>\<open>\texttt{PRF}\<close> advantage of
-  its reduction by at most \<^latex>\<open>\mbox{\<close>@{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close>. The
+  its reduction by at most \<^latex>\<open>\mbox{\<close>@{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9"}\<^latex>\<open>}\<close>. The
   \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage of a forger exceeds the \<^latex>\<open>\texttt{PRF}\<close> advantage of
   its reduction by at most
-  \<^latex>\<open>\mbox{\<close>@{text "((q + 1) \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8 + 1/2\<^sup>8\<^sup>t"}\<^latex>\<open>}\<close>. The forgery is one more
+  \<^latex>\<open>\mbox{\<close>@{text "((q + 1) \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9 + 1/2\<^sup>8\<^sup>t"}\<^latex>\<open>}\<close>. The forgery is one more
   query, and it counts only if its decryption needs at most @{text len} evaluations
   (@{text ccm_forgery_ok} in \<^latex>\<open>Section~\ref{sec:adversaries}\<close>).
 
@@ -1364,7 +1364,7 @@ lemma ccm_coll_bound:
   assumes bound: "interaction_any_bounded_by \<A> q"
   shows "spmf (map_spmf (\<lambda>x. tree_coll (fst (snd (snd x))))
       (exec_gpv (ccm_tree_oracle t (ccm_admissible t len) b) \<A> ({}, Map.empty, False))) True \<le>
-      (real q * real len) ^ 2 / 2 ^ 128"
+      (real q * real len) ^ 2 / 2 ^ 129"
 proof -
   let ?G = "exec_gpv (ccm_tree_oracle t (ccm_admissible t len) b) \<A> ({}, Map.empty, False)"
   let ?W = "ccm_W t len"
@@ -1411,20 +1411,20 @@ proof -
     then show ?thesis
       using I c by (simp add: xs ccm_tree_inv_def)
   qed
-  have "spmf (map_spmf (\<lambda>x. tree_coll (fst (snd (snd x)))) ?G) True \<le> real (q * len) ^ 2 / 2 ^ 128"
+  have "spmf (map_spmf (\<lambda>x. tree_coll (fst (snd (snd x)))) ?G) True \<le> real (q * len) ^ 2 / 2 ^ 129"
     by (rule coll_bound_shift[OF shift reach]) (use ccm_W_len ccm_W_prefix_free in blast)+
   then show ?thesis
     by simp
 qed
 
 text \<open>The flag of the tree world implies a collision. Therefore it is set with probability at
-  most @{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
+  most @{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9"}.\<close>
 
 lemma ccm_flag_bound:
   assumes bound: "interaction_any_bounded_by \<A> q"
   shows "spmf (map_spmf (\<lambda>x. snd (snd (snd x)))
       (exec_gpv (ccm_tree_oracle t (ccm_admissible t len) b) \<A> ({}, Map.empty, False))) True \<le>
-      (real q * real len) ^ 2 / 2 ^ 128"
+      (real q * real len) ^ 2 / 2 ^ 129"
 proof -
   let ?G = "exec_gpv (ccm_tree_oracle t (ccm_admissible t len) b) \<A> ({}, Map.empty, False)"
   have flag: "snd (snd (snd x)) \<longrightarrow> tree_coll (fst (snd (snd x)))" if x: "x \<in> set_spmf ?G" for x
@@ -1444,7 +1444,7 @@ proof -
   by (rule measure_spmf_mono_support) (use flag in auto)
   also have "\<dots> = spmf (map_spmf (\<lambda>x. tree_coll (fst (snd (snd x)))) ?G) True"
     by (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
-  also have "\<dots> \<le> (real q * real len) ^ 2 / 2 ^ 128"
+  also have "\<dots> \<le> (real q * real len) ^ 2 / 2 ^ 129"
     by (rule ccm_coll_bound[OF bound])
   finally show ?thesis .
 qed
@@ -1681,13 +1681,13 @@ text \<open>\<^latex>\<open>\label{sec:ccm-cpa}\<close>The proof of the theorem 
   Until a collision, that game agrees with the tree world
   (@{thm [source] ccm_ro_tree_coupling}). In the tree world, the guess is independent of the bit
   (@{thm [source] ccm_tree_indep}). A collision has probability at most
-  @{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (@{thm [source] ccm_flag_bound}).\<close>
+  @{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9"} (@{thm [source] ccm_flag_bound}).\<close>
 
 theorem ccm_ind_cpa:
   assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
   shows "aead_ind_cpa_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) \<A>
     \<le> cipher_prf.advantage (aead_cpa_reduction (ccm_encrypt_gpv t) (ccm_admissible t len) \<A>)
-      + (q * len)\<^sup>2 / 2 ^ 128"
+      + (q * len)\<^sup>2 / 2 ^ 129"
 proof -
   let ?V = "ccm_admissible t len"
   define P_RO where "P_RO = bind_spmf coin_spmf (\<lambda>b.
@@ -1729,19 +1729,19 @@ proof -
     using coin_game_half[OF ll] by simp
   have "measure (measure_spmf P_TR) {x. snd x} = spmf (map_spmf snd P_TR) True"
     by (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
-  also have "\<dots> \<le> (real q * real len) ^ 2 / 2 ^ 128"
+  also have "\<dots> \<le> (real q * real len) ^ 2 / 2 ^ 129"
     unfolding P_TR_def map_bind_spmf o_def
   proof (rule spmf_bind_leI)
     fix b
     show "spmf (map_spmf snd (map_spmf (\<lambda>x. (fst x = b, snd (snd (snd x))))
         (exec_gpv (ccm_tree_oracle t ?V b) \<A> ({}, Map.empty, False)))) True \<le>
-        (real q * real len) ^ 2 / 2 ^ 128"
+        (real q * real len) ^ 2 / 2 ^ 129"
       using ccm_flag_bound[OF assms(1), of t len b] by (simp add: spmf.map_comp o_def)
   qed simp
-  finally have bad: "measure (measure_spmf P_RO) {x. snd x} \<le> (real q * real len) ^ 2 / 2 ^ 128"
+  finally have bad: "measure (measure_spmf P_RO) {x. snd x} \<le> (real q * real len) ^ 2 / 2 ^ 129"
     using fundamental_lemma_bad[OF rel] by simp
   have gap: "\<bar>spmf (aead_rf_game (ccm_encrypt_gpv t) ?V \<A>) True - 1 / 2\<bar> \<le>
-      (real q * real len) ^ 2 / 2 ^ 128"
+      (real q * real len) ^ 2 / 2 ^ 129"
     using fundamental_lemma[OF rel] bad by (simp add: rf tr)
   have "cipher_prf.advantage (aead_cpa_reduction (ccm_encrypt_gpv t) ?V \<A>) =
       \<bar>spmf (aead_ind_cpa_game (\<C>\<C>\<M> t) ?V \<A>) True - spmf (aead_rf_game (ccm_encrypt_gpv t) ?V \<A>)
@@ -2944,7 +2944,7 @@ qed
 text \<open>The game @{text ccm_ctxt_tree_full} is the game in the tree world that also returns its table
   at the end. This table has at most @{text "(q + 1) \<cdot> len"} nodes (lemma
   @{text ccm_ctxt_full_reach}). Therefore the shift argument of \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close> bounds
-  the probability of the flag by @{text "((q + 1) \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (lemma
+  the probability of the flag by @{text "((q + 1) \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9"} (lemma
   @{text ccm_ctxt_flag_bound}).\<close>
 
 definition ccm_ctxt_tree_full :: "nat \<Rightarrow> (byte list \<Rightarrow> byte list \<Rightarrow> byte list \<Rightarrow> bool) \<Rightarrow>
@@ -3116,7 +3116,7 @@ lemma ccm_ctxt_flag_bound:
   assumes bound: "interaction_any_bounded_by \<A> q"
   shows "spmf
       (map_spmf snd (ccm_ctxt_tree_game t (ccm_admissible t len) (ccm_valid_forgery t len) \<A>))
-      True \<le> real ((q + 1) * len) ^ 2 / 2 ^ 128"
+      True \<le> real ((q + 1) * len) ^ 2 / 2 ^ 129"
 proof -
   let ?G = "ccm_ctxt_tree_full t (ccm_admissible t len) (ccm_valid_forgery t len) \<A>"
   let ?W = "ccm_W t len"
@@ -3146,7 +3146,7 @@ proof -
   by (rule measure_spmf_mono_support) (use flag in auto)
   also have "\<dots> = spmf (map_spmf (\<lambda>x. tree_coll (fst (snd x))) ?G) True"
     by (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
-  also have "\<dots> \<le> real ((q + 1) * len) ^ 2 / 2 ^ 128"
+  also have "\<dots> \<le> real ((q + 1) * len) ^ 2 / 2 ^ 129"
     by (rule coll_bound_shift[OF shift reach]) (use ccm_W_len ccm_W_prefix_free in blast)+
   finally show ?thesis .
 qed
@@ -3164,7 +3164,7 @@ text \<open>\<^latex>\<open>\label{sec:ccm-ctxt}\<close>With the cipher, the red
   (@{thm [source] ccm_ctxt_coupling}). In the
   tree world, a forgery passes the tag check with probability at most @{text "1/2\<^sup>8\<^sup>t"}
   (@{thm [source] ccm_ctxt_forge_bound}). A collision among the at most @{text "(q + 1) \<cdot> len"}
-  nodes has probability at most \<^latex>\<open>\mbox{\<close>@{text "((q + 1) \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close>
+  nodes has probability at most \<^latex>\<open>\mbox{\<close>@{text "((q + 1) \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9"}\<^latex>\<open>}\<close>
   (@{thm [source] ccm_ctxt_flag_bound}).\<close>
 
 theorem ccm_int_ctxt:
@@ -3172,7 +3172,7 @@ theorem ccm_int_ctxt:
   shows "aead_int_ctxt_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) (ccm_forgery_ok t len) \<A>
     \<le> cipher_prf.advantage (aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t)
         (ccm_admissible t len) (ccm_forgery_ok t len) \<A>)
-      + ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ (8 * t)"
+      + ((q + 1) * len)\<^sup>2 / 2 ^ 129 + 1 / 2 ^ (8 * t)"
 proof -
   let ?V = "ccm_admissible t len"
   let ?W = "ccm_forgery_ok t len"
@@ -3192,17 +3192,17 @@ proof -
   have trf: "measure (measure_spmf ?TR) {x. fst x} \<le> 1 / 2 ^ (8 * t)"
     using ccm_ctxt_forge_bound[of t len \<A>] by
         (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
-  have trs0: "measure (measure_spmf ?TR) {x. snd x} \<le> real ((q + 1) * len) ^ 2 / 2 ^ 128"
+  have trs0: "measure (measure_spmf ?TR) {x. snd x} \<le> real ((q + 1) * len) ^ 2 / 2 ^ 129"
     using ccm_ctxt_flag_bound[OF assms(1), of t len] by
         (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
   have e: "real ((q + 1) * len) = (real q + 1) * real len"
     by (simp only: of_nat_mult of_nat_add of_nat_1)
-  have trs: "measure (measure_spmf ?TR) {x. snd x} \<le> ((real q + 1) * real len) ^ 2 / 2 ^ 128"
+  have trs: "measure (measure_spmf ?TR) {x. snd x} \<le> ((real q + 1) * real len) ^ 2 / 2 ^ 129"
     using trs0 unfolding e .
-  have bad: "measure (measure_spmf ?RO) {x. snd x} \<le> ((real q + 1) * real len) ^ 2 / 2 ^ 128"
+  have bad: "measure (measure_spmf ?RO) {x. snd x} \<le> ((real q + 1) * real len) ^ 2 / 2 ^ 129"
     using fundamental_lemma_bad[OF rel] trs by simp
   have gap: "measure (measure_spmf ?RO) {x. fst x} \<le>
-      1 / 2 ^ (8 * t) + ((real q + 1) * real len) ^ 2 / 2 ^ 128"
+      1 / 2 ^ (8 * t) + ((real q + 1) * real len) ^ 2 / 2 ^ 129"
     using fundamental_lemma[OF rel] bad trf by linarith
   have adv: "cipher_prf.advantage ?R =
       \<bar>aead_int_ctxt_advantage (\<C>\<C>\<M> t) ?V ?W \<A> - spmf (cipher_prf.game_1 ?R) True\<bar>"

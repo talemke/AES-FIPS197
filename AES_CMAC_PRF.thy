@@ -29,19 +29,19 @@ text \<open>\<^latex>\<open>\label{sec:cmac}\<close>This subsection proves that 
   nonzero constant of @{text "GF(2\<^sup>1\<^sup>2\<^sup>8)"}, and it is injective (@{text cmac_coeff} in the
   part on the coefficient maps below). Therefore the collision fixes the shifted value of
   @{text l}. The node @{text cz} adds one node to the tree, which gives the term
-  @{text "(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.
+  @{text "(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9"}.
 
   The reduction asks the cipher for @{text l} at the first admissible message and keeps the
   answer. Therefore the reduction makes at most @{text "q \<cdot> len + 1"} queries. This number is also
   the bound on the nodes of the tree. Relative to a pseudo-random permutation, the term of
   @{text prf_le_prp} for these queries adds to the collision term. The sum is
-  @{text "2(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (theorem @{text cmac_prf_prp} in
+  @{text "3(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9"} (theorem @{text cmac_prf_prp} in
   \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close>).
 
   \<^citet>\<open>\<open>Lemma 5.2\<close> in IK03\<close> prove the term @{text "(5 \<cdot> len\<^sup>2 + 1) \<cdot> q\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} relative to
   a random permutation, for messages of at most @{text len} blocks with
   @{text "len \<le> 2\<^sup>3\<^sup>2"}. For large @{text len}, the term of @{text cmac_prf_prp} is smaller by a
-  factor of about 2.5. The two proofs count the collisions in different ways.\<close>
+  factor of about 3.3. The two proofs count the collisions in different ways.\<close>
 
 theory AES_CMAC_PRF
   imports AES_CBC_MAC_PRF
@@ -1321,7 +1321,7 @@ lemma ctree_coll_bound:
   shows "spmf
       (map_spmf (\<lambda>s. ccoll (fst (snd s))) (exec_gpv (ctree_oracle V) \<A> (Map.empty, 0, False)))
       True
-    \<le> (real q * real len + 1) ^ 2 / 2 ^ 128"
+    \<le> (real q * real len + 1) ^ 2 / 2 ^ 129"
 proof -
   let ?G = "exec_gpv (ctree_oracle V) \<A> (Map.empty, 0, False)"
   let ?D = "shifts (Suc len) :: (cnode \<Rightarrow> block) set"
@@ -1332,7 +1332,7 @@ proof -
     using that by (cases s) (auto simp: ctree_oracle_def split: if_splits)
   have D: "d(P := e) \<in> ?D" if "d \<in> ?D" "length P \<le> len" for d P e
     using that by (simp add: shifts_upd)
-  have "spmf (map_spmf (\<lambda>s. ccoll (fst (snd s))) ?G) True \<le> real (q * len + 1) ^ 2 / 2 ^ 128"
+  have "spmf (map_spmf (\<lambda>s. ccoll (fst (snd s))) ?G) True \<le> real (q * len + 1) ^ 2 / 2 ^ 129"
   proof (rule shift_average_bound[OF finite_shifts shifts_nonempty ctree_oracle_shift])
     fix x
     assume x: "x \<in> set_spmf ?G"
@@ -1353,13 +1353,13 @@ proof -
     finally have c: "card (dom (fst s)) \<le> q * len + 1" .
     have inv': "cclosed (fst s)" "finite (dom (fst s))" "\<forall>Q \<in> dom (fst s). cnode_ok len Q"
       using I by (simp_all add: ctree_inv_def)
-    have "card {d \<in> ?D. ccoll (cshift d (fst s))} * 2 ^ 128 \<le> card (dom (fst s)) ^ 2 * card ?D"
+    have "card {d \<in> ?D. ccoll (cshift d (fst s))} * 2 ^ 129 \<le> card (dom (fst s)) ^ 2 * card ?D"
       by (rule node_coll_card[OF finite_shifts inv'(2)])
         (rule cshift_pair_card[OF finite_shifts D inv'(1,3)])
     also have "\<dots> \<le> (q * len + 1) ^ 2 * card ?D"
       using c by (simp add: power_mono)
     finally show
-        "card {d \<in> ?D. ccoll (cshift d (fst (snd x)))} * 2 ^ 128 \<le> (q * len + 1) ^ 2 * card ?D"
+        "card {d \<in> ?D. ccoll (cshift d (fst (snd x)))} * 2 ^ 129 \<le> (q * len + 1) ^ 2 * card ?D"
       by (simp add: xs)
   qed
   then show ?thesis
@@ -1640,7 +1640,7 @@ theorem cmac_prf:
   assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
   shows "mac_prf_advantage \<C>\<M>\<A>\<C> (\<lambda>m. length m \<le> 16 * len) \<A>
     \<le> cipher_prf.advantage (cmac_reduction (\<lambda>m. length m \<le> 16 * len) \<A>)
-      + (q * len + 1)\<^sup>2 / 2 ^ 128"
+      + (q * len + 1)\<^sup>2 / 2 ^ 129"
 proof -
   let ?V = "\<lambda>m :: byte list. length m \<le> 16 * len"
   have Vlen: "length (cmac_path x) \<le> len" if "?V x" for x
@@ -1649,7 +1649,7 @@ proof -
     by (simp add: ctree_inv_def cclosed_def tree_closed_def)
   have "\<bar>spmf (run_gpv (mac_rf_oracle cmac_gpv ?V) \<A> Map.empty) True - spmf
       (run_gpv (rf_oracle ?V) \<A> Map.empty) True\<bar>
-      \<le> (real q * real len + 1)\<^sup>2 / 2 ^ 128"
+      \<le> (real q * real len + 1)\<^sup>2 / 2 ^ 129"
     unfolding mac_rf_cro ctree_rf[symmetric]
     by (rule flag_coll_distance[where coll = "\<lambda>s. ccoll (fst s)",
           OF cro_tree_coupling[OF assms(3)] ctree_inv_oracle[OF assms(1) Vlen] init _
@@ -1674,7 +1674,7 @@ theorem cmac_upf:
     \<le> cipher_prf.advantage
           (cmac_reduction (\<lambda>m. length m \<le> 16 * len)
             (upf_reduction (\<lambda>m. length m \<le> 16 * len) \<A>))
-      + ((q + 1) * len + 1)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
+      + ((q + 1) * len + 1)\<^sup>2 / 2 ^ 129 + 1 / 2 ^ 128"
 proof -
   let ?V = "\<lambda>m :: byte list. length m \<le> 16 * len"
   have "upf_advantage \<C>\<M>\<A>\<C> ?V \<A>
@@ -1682,7 +1682,7 @@ proof -
     by (rule prf_imp_upf)
   moreover have "mac_prf_advantage \<C>\<M>\<A>\<C> ?V (upf_reduction ?V \<A>)
     \<le> cipher_prf.advantage (cmac_reduction ?V (upf_reduction ?V \<A>))
-      + ((real q + 1) * len + 1)\<^sup>2 / 2 ^ 128"
+      + ((real q + 1) * len + 1)\<^sup>2 / 2 ^ 129"
     using cmac_prf[OF assms(1) upf_reduction_bounded[OF assms(2)]
         upf_reduction_lossless[OF assms(3)]] by (simp add: add.commute)
   moreover have "card (UNIV :: block set) = 2 ^ 128"

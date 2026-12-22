@@ -201,7 +201,13 @@ text \<open>The next definitions give one round, the final round without @{text 
 
   The definitions are polymorphic in the length of the key. FIPS 197 specifies only the instances
   with keys of 128, 192 and 256 bits. The theorems of \<^latex>\<open>Section~\ref{sec:aes-props}\<close> hold
-  for every key length, because their proofs do not depend on the round keys.\<close>
+  for every key length, because their proofs do not depend on the round keys.
+
+  For other key lengths, the definitions give a function that is not AES. If the length is not a
+  multiple of 32, then key expansion uses only the @{text "32 \<cdot> Nk"} least significant bits of
+  the key. If the length is less than 32, then @{text "Nk = 0"}. Key expansion then ignores the
+  key and uses unspecified values (@{text "last []"} and elements of the empty list). The
+  abbreviations below fix the three key lengths of the standard.\<close>
 
 definition aes_round :: "state \<Rightarrow> state \<Rightarrow> state" where
   "aes_round k s = add_round_key k (mix_columns (shift_rows (sub_bytes s)))"

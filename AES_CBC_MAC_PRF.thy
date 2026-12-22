@@ -71,9 +71,9 @@ text \<open>In formulas, let the final tree be the table at the end of the game,
   @{text "x\<^sub>u = x\<^sub>v"} holds for exactly a fraction @{text "1/2\<^sup>1\<^sup>2\<^sup>8"} of these shifts.
 
   The distribution of the tree world is invariant under every shift. Therefore the probability of
-  a collision equals its average over the shifts. A union bound over the at most @{text "n\<^sup>2"}
-  ordered pairs of nodes gives \<^latex>\<open>\mbox{\<close>@{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close>. A count of
-  the unordered pairs gives half of this term. Therefore the constant is not the best possible.
+  a collision equals its average over the shifts. There are at most @{text "n\<^sup>2/2"} unordered
+  pairs of nodes. A union bound over these pairs gives
+  \<^latex>\<open>\mbox{\<close>@{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9"}\<^latex>\<open>}\<close> (lemma @{text node_coll_card}).
 
   The tree, its walks, the coupling with the random function and the shifts are defined for nodes
   whose labels have any type. A function @{text lv} gives the block that a label contributes to
@@ -1010,47 +1010,113 @@ proof -
     by (simp add: card_cartesian_product card_word)
 qed
 
-text \<open>The next lemma is the union bound over the ordered pairs of distinct nodes.\<close>
+text \<open>The next lemma is the union bound over the unordered pairs of distinct nodes. The event of a
+  pair is symmetric in its two nodes. Hence one ordering of each pair suffices. An injection of
+  the nodes into the natural numbers selects the ordering.\<close>
 
 lemma node_coll_card:
   assumes finD: "finite D" and fin: "finite (dom Y)"
     and pair: "\<And>Q Q'. Q \<in> dom Y \<Longrightarrow> Q' \<in> dom Y \<Longrightarrow> Q \<noteq> Q' \<Longrightarrow>
       card {d \<in> D. node_in lv (node_shift S d Y) Q = node_in lv (node_shift S d Y) Q'} * 2 ^ 128
         \<le> card D"
-  shows "card {d \<in> D. node_coll lv (node_shift S d Y)} * 2 ^ 128 \<le> card (dom Y) ^ 2 * card D"
+  shows "card {d \<in> D. node_coll lv (node_shift S d Y)} * 2 ^ 129 \<le> card (dom Y) ^ 2 * card D"
 proof -
+  obtain f where f: "bij_betw f (dom Y) {0..<card (dom Y)}"
+    using ex_bij_betw_finite_nat[OF fin] by blast
+  then have finj: "inj_on f (dom Y)"
+    by (rule bij_betw_imp_inj_on)
   let ?Pairs = "{p \<in> dom Y \<times> dom Y. fst p \<noteq> snd p}"
+  let ?Lt = "{p \<in> ?Pairs. f (fst p) < f (snd p)}"
+  let ?Gt = "{p \<in> ?Pairs. f (snd p) < f (fst p)}"
   let ?E = "\<lambda>p. {d \<in> D. node_in lv (node_shift S d Y) (fst p) =
     node_in lv (node_shift S d Y) (snd p)}"
-  have sub: "{d \<in> D. node_coll lv (node_shift S d Y)} \<subseteq> (\<Union>p \<in> ?Pairs. ?E p)"
+  have finP: "finite ?Pairs"
+    using fin by (auto intro: finite_subset[of _ "dom Y \<times> dom Y"])
+  have finLt: "finite ?Lt"
+    by (rule finite_subset[OF _ finP]) blast
+  have finGt: "finite ?Gt"
+    by (rule finite_subset[OF _ finP]) blast
+  have union: "?Pairs = ?Lt \<union> ?Gt"
+  proof (rule equalityI)
+    show "?Pairs \<subseteq> ?Lt \<union> ?Gt"
+    proof
+      fix p
+      assume p: "p \<in> ?Pairs"
+      then have "f (fst p) \<noteq> f (snd p)"
+        using finj by (auto dest: inj_onD)
+      then have "f (fst p) < f (snd p) \<or> f (snd p) < f (fst p)"
+        by auto
+      with p show "p \<in> ?Lt \<union> ?Gt"
+        by blast
+    qed
+    show "?Lt \<union> ?Gt \<subseteq> ?Pairs"
+      by blast
+  qed
+  have disj: "?Lt \<inter> ?Gt = {}"
+    by auto
+  have swap: "bij_betw prod.swap ?Lt ?Gt"
+    by (rule bij_betwI[of prod.swap _ _ prod.swap]) (auto simp: image_iff)
+  have cardP: "card ?Pairs = 2 * card ?Lt"
+  proof -
+    have "card ?Pairs = card (?Lt \<union> ?Gt)"
+      by (rule arg_cong[OF union])
+    also have "\<dots> = card ?Lt + card ?Gt"
+      by (rule card_Un_disjoint[OF finLt finGt disj])
+    also have "card ?Gt = card ?Lt"
+      by (rule bij_betw_same_card[OF swap, symmetric])
+    finally show ?thesis
+      by simp
+  qed
+  have sub: "{d \<in> D. node_coll lv (node_shift S d Y)} \<subseteq> (\<Union>p \<in> ?Lt. ?E p)"
   proof
     fix d
     assume "d \<in> {d \<in> D. node_coll lv (node_shift S d Y)}"
-    then obtain Q Q' where "d \<in> D" "Q \<in> dom Y" "Q' \<in> dom Y" "Q \<noteq> Q'"
-      and "node_in lv (node_shift S d Y) Q = node_in lv (node_shift S d Y) Q'"
+    then obtain Q Q' where d: "d \<in> D" and Q: "Q \<in> dom Y" "Q' \<in> dom Y" "Q \<noteq> Q'"
+      and eq: "node_in lv (node_shift S d Y) Q = node_in lv (node_shift S d Y) Q'"
       unfolding node_coll_def by auto
-    then show "d \<in> (\<Union>p \<in> ?Pairs. ?E p)"
-      by force
+    have "f Q \<noteq> f Q'"
+      using finj Q by (auto dest: inj_onD)
+    then consider "f Q < f Q'" | "f Q' < f Q"
+      by linarith
+    then show "d \<in> (\<Union>p \<in> ?Lt. ?E p)"
+    proof cases
+      case 1
+      then show ?thesis
+        using d Q eq by force
+    next
+      case 2
+      then show ?thesis
+        using d Q eq by force
+    qed
   qed
-  have finP: "finite ?Pairs"
-    using fin by (auto intro: finite_subset[of _ "dom Y \<times> dom Y"])
-  have each: "card (?E p) * 2 ^ 128 \<le> card D" if p: "p \<in> ?Pairs" for p
+  have each: "card (?E p) * 2 ^ 128 \<le> card D" if p: "p \<in> ?Lt" for p
     by (rule pair) (use p in auto)
-  have finU: "finite (\<Union>p \<in> ?Pairs. ?E p)"
+  have finU: "finite (\<Union>p \<in> ?Lt. ?E p)"
     by (rule finite_subset[OF _ finD]) auto
-  have "card {d \<in> D. node_coll lv (node_shift S d Y)} \<le> card (\<Union>p \<in> ?Pairs. ?E p)"
-    using sub finU by (rule card_mono[rotated])
-  also have "\<dots> \<le> (\<Sum>p \<in> ?Pairs. card (?E p))"
-    by (rule card_UN_le[OF finP])
-  finally have "card {d \<in> D. node_coll lv (node_shift S d Y)} * 2 ^ 128 \<le>
-      (\<Sum>p \<in> ?Pairs. card (?E p)) * 2 ^ 128"
+  have main: "card {d \<in> D. node_coll lv (node_shift S d Y)} * 2 ^ 128 \<le> card ?Lt * card D"
+  proof -
+    have "card {d \<in> D. node_coll lv (node_shift S d Y)} \<le> card (\<Union>p \<in> ?Lt. ?E p)"
+      using sub finU by (rule card_mono[rotated])
+    also have "\<dots> \<le> (\<Sum>p \<in> ?Lt. card (?E p))"
+      by (rule card_UN_le[OF finLt])
+    finally have "card {d \<in> D. node_coll lv (node_shift S d Y)} * 2 ^ 128 \<le>
+        (\<Sum>p \<in> ?Lt. card (?E p)) * 2 ^ 128"
+      by simp
+    also have "\<dots> = (\<Sum>p \<in> ?Lt. card (?E p) * 2 ^ 128)"
+      by (rule sum_distrib_right)
+    also have "\<dots> \<le> (\<Sum>p \<in> ?Lt. card D)"
+      by (rule sum_mono) (rule each)
+    also have "\<dots> = card ?Lt * card D"
+      by simp
+    finally show ?thesis .
+  qed
+  have "card {d \<in> D. node_coll lv (node_shift S d Y)} * 2 ^ 129 =
+      2 * (card {d \<in> D. node_coll lv (node_shift S d Y)} * 2 ^ 128)"
     by simp
-  also have "\<dots> = (\<Sum>p \<in> ?Pairs. card (?E p) * 2 ^ 128)"
-    by (rule sum_distrib_right)
-  also have "\<dots> \<le> (\<Sum>p \<in> ?Pairs. card D)"
-    by (rule sum_mono) (rule each)
+  also have "\<dots> \<le> 2 * (card ?Lt * card D)"
+    using main by (rule mult_left_mono) simp
   also have "\<dots> = card ?Pairs * card D"
-    by simp
+    using cardP by simp
   also have "\<dots> \<le> card (dom Y \<times> dom Y) * card D"
     using fin by (intro mult_le_mono1 card_mono) auto
   also have "\<dots> = card (dom Y) ^ 2 * card D"
@@ -1090,7 +1156,7 @@ lemma shift_coll_card:
     and closed: "tree_closed Y" and fin: "finite (dom Y)"
     and nodes: "\<forall>Q \<in> dom Y. Q \<noteq> [] \<and> (\<exists>x. V x \<and> prefix Q x)"
     and Vlen: "\<And>x. V x \<Longrightarrow> length x \<le> len" and pf: "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
-  shows "card {d \<in> D. tree_coll (tree_shift V d Y)} * 2 ^ 128 \<le> card (dom Y) ^ 2 * card D"
+  shows "card {d \<in> D. tree_coll (tree_shift V d Y)} * 2 ^ 129 \<le> card (dom Y) ^ 2 * card D"
 proof (rule node_coll_card[OF finD fin])
   have parent: "butlast Q \<in> dom Y \<and> \<not> V (butlast Q) \<and> length (butlast Q) < len"
     if Q: "Q \<in> dom Y" "butlast Q \<noteq> []" for Q
@@ -1198,14 +1264,14 @@ lemma shifts_upd: "d \<in> shifts len \<Longrightarrow> length P < len \<Longrig
 
 text \<open>Let @{text D} be a finite nonempty set of shifts. Let the shifted event @{text "E d"} have
   the same distribution as the event @{text "E\<^sub>0"} for every shift @{text d}. For each outcome
-  of the game, let at most the fraction @{text "n\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} of the shifts in @{text D} satisfy
-  the shifted event. Then the probability of @{text "E\<^sub>0"} is at most @{text "n\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
+  of the game, let at most the fraction @{text "n\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9"} of the shifts in @{text D} satisfy
+  the shifted event. Then the probability of @{text "E\<^sub>0"} is at most @{text "n\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9"}.\<close>
 
 lemma shift_average_bound:
   assumes finD: "finite D" and neD: "D \<noteq> {}"
     and shift: "\<And>d. map_spmf (E d) G = map_spmf E0 G"
-    and count: "\<And>x. x \<in> set_spmf G \<Longrightarrow> card {d \<in> D. E d x} * 2 ^ 128 \<le> n ^ 2 * card D"
-  shows "spmf (map_spmf E0 G) True \<le> real n ^ 2 / 2 ^ 128"
+    and count: "\<And>x. x \<in> set_spmf G \<Longrightarrow> card {d \<in> D. E d x} * 2 ^ 129 \<le> n ^ 2 * card D"
+  shows "spmf (map_spmf E0 G) True \<le> real n ^ 2 / 2 ^ 129"
 proof -
   have "map_spmf E0 G = bind_spmf (spmf_of_set D) (\<lambda>d. map_spmf (E d) G)"
     by (simp add: shift bind_spmf_const weight_spmf_of_set finD neD)
@@ -1221,10 +1287,10 @@ proof -
     assume x: "x \<in> set_spmf G"
     have "spmf (map_spmf (\<lambda>d. E d x) (spmf_of_set D)) True = card {d \<in> D. E d x} / card D"
       by (simp add: spmf_map measure_spmf_of_set finD vimage_def Int_def conj_commute)
-    also have "\<dots> \<le> real n ^ 2 / 2 ^ 128"
+    also have "\<dots> \<le> real n ^ 2 / 2 ^ 129"
       using count[OF x] pos
       by (simp add: divide_le_eq le_divide_eq field_simps flip: of_nat_mult of_nat_power)
-    finally show "spmf (map_spmf (\<lambda>d. E d x) (spmf_of_set D)) True \<le> real n ^ 2 / 2 ^ 128" .
+    finally show "spmf (map_spmf (\<lambda>d. E d x) (spmf_of_set D)) True \<le> real n ^ 2 / 2 ^ 129" .
   qed simp
 qed
 
@@ -1232,7 +1298,7 @@ context block_cipher
 begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
 text \<open>For the tree of \<^latex>\<open>\texttt{CBC-MAC}\<close>, let the collision event be invariant under a shift
-  of the inner nodes. Then its probability is at most @{text "n\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} for tables of at most
+  of the inner nodes. Then its probability is at most @{text "n\<^sup>2/2\<^sup>1\<^sup>2\<^sup>9"} for tables of at most
   @{text n} nodes on a prefix-free set of paths.\<close>
 
 lemma coll_bound_shift:
@@ -1241,13 +1307,13 @@ lemma coll_bound_shift:
     and reach: "\<And>x. x \<in> set_spmf G \<Longrightarrow> tree_closed (Yf x) \<and> finite (dom (Yf x)) \<and> card
         (dom (Yf x)) \<le> n \<and> (\<forall>Q \<in> dom (Yf x). Q \<noteq> [] \<and> (\<exists>y. V y \<and> prefix Q y))"
     and Vlen: "\<And>y. V y \<Longrightarrow> length y \<le> len" and pf: "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
-  shows "spmf (map_spmf (\<lambda>x. tree_coll (Yf x)) G) True \<le> real n ^ 2 / 2 ^ 128"
+  shows "spmf (map_spmf (\<lambda>x. tree_coll (Yf x)) G) True \<le> real n ^ 2 / 2 ^ 129"
 proof (rule shift_average_bound[OF finite_shifts shifts_nonempty shift])
   fix x
   assume x: "x \<in> set_spmf G"
   note R = reach[OF x]
   let ?D = "shifts len :: (block list \<Rightarrow> block) set"
-  have "card {d \<in> ?D. tree_coll (tree_shift V d (Yf x))} * 2 ^ 128 \<le>
+  have "card {d \<in> ?D. tree_coll (tree_shift V d (Yf x))} * 2 ^ 129 \<le>
       card (dom (Yf x)) ^ 2 * card ?D"
   proof (rule shift_coll_card[OF finite_shifts])
     show "d \<in> ?D \<Longrightarrow> length P < len \<Longrightarrow> d(P := e) \<in> ?D" for d P e
@@ -1255,7 +1321,7 @@ proof (rule shift_average_bound[OF finite_shifts shifts_nonempty shift])
   qed (use R Vlen pf in auto)
   also have "\<dots> \<le> n ^ 2 * card ?D"
     using R by (simp add: power_mono)
-  finally show "card {d \<in> ?D. tree_coll (tree_shift V d (Yf x))} * 2 ^ 128 \<le> n ^ 2 * card ?D" .
+  finally show "card {d \<in> ?D. tree_coll (tree_shift V d (Yf x))} * 2 ^ 129 \<le> n ^ 2 * card ?D" .
 qed
 
 text \<open>The next lemma bounds the probability of a collision in the tree world. This is the third
@@ -1268,7 +1334,7 @@ lemma tree_coll_bound:
   shows "spmf
       (map_spmf (\<lambda>s. tree_coll (fst (snd s))) (exec_gpv (tree_oracle V) \<A> (Map.empty, 0, False)))
       True
-    \<le> (real q * real len) ^ 2 / 2 ^ 128"
+    \<le> (real q * real len) ^ 2 / 2 ^ 129"
 proof -
   let ?G = "exec_gpv (tree_oracle V) \<A> (Map.empty, 0, False)"
   have inv: "callee_invariant (tree_oracle V) (tree_inv V len)"
@@ -1297,7 +1363,7 @@ proof -
     finally show ?thesis
       using I by (simp add: xs tree_inv_def)
   qed
-  have "spmf (map_spmf (\<lambda>s. tree_coll (fst (snd s))) ?G) True \<le> real (q * len) ^ 2 / 2 ^ 128"
+  have "spmf (map_spmf (\<lambda>s. tree_coll (fst (snd s))) ?G) True \<le> real (q * len) ^ 2 / 2 ^ 129"
     by (rule coll_bound_shift[OF tree_oracle_shift reach]) (use V pf in auto)
   then show ?thesis
     by simp
@@ -1316,7 +1382,7 @@ theorem cbc_mac_prf:
     and "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
     and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
   shows "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A>
-    \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv V \<A>) + (q * len)\<^sup>2 / 2 ^ 128"
+    \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv V \<A>) + (q * len)\<^sup>2 / 2 ^ 129"
 proof (rule mac_prf_advantage_le_rf)
   show "exec_gpv (cipher_prf.prf_oracle k) (cbc_mac_gpv x) () =
       return_spmf (mac_tag \<C>\<B>\<C>\<M>\<A>\<C> (cipher k) x, ())" for k x
@@ -1327,14 +1393,14 @@ proof (rule mac_prf_advantage_le_rf)
     by (simp add: tree_inv_def tree_closed_def)
   have "\<bar>spmf (run_gpv (ro_tree_oracle V) \<A> (Map.empty, Map.empty, False)) True
       - spmf (run_gpv (tree_oracle V) \<A> (Map.empty, 0, False)) True\<bar>
-      \<le> (real q * real len)\<^sup>2 / 2 ^ 128"
+      \<le> (real q * real len)\<^sup>2 / 2 ^ 129"
     by (rule flag_coll_distance[where coll = "\<lambda>s. tree_coll (fst s)",
           OF ro_tree_coupling[OF assms(4)] tree_inv_oracle[OF assms(1)] init _
             tree_coll_bound[OF assms(1,2,3)]])
       (auto simp: tree_inv_def)
   then show "\<bar>spmf (run_gpv (mac_rf_oracle cbc_mac_gpv V) \<A> Map.empty) True - spmf
       (run_gpv (rf_oracle V) \<A> Map.empty) True\<bar>
-      \<le> (real q * real len)\<^sup>2 / 2 ^ 128"
+      \<le> (real q * real len)\<^sup>2 / 2 ^ 129"
     by (simp add: mac_rf_ro_tree tree_rf[OF ne assms(2)])
 qed
 
@@ -1342,7 +1408,7 @@ corollary cbc_mac_prf_fixed:
   assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
   shows "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = len) \<A>
     \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv (\<lambda>x. length x = len) \<A>)
-      + (q * len)\<^sup>2 / 2 ^ 128"
+      + (q * len)\<^sup>2 / 2 ^ 129"
   using assms by (intro cbc_mac_prf) (auto simp: prefix_def)
 
 text \<open>\<^latex>\<open>\texttt{CBC-MAC}\<close> is unforgeable on a prefix-free set of nonempty messages. The bound
@@ -1359,14 +1425,14 @@ theorem cbc_mac_upf:
     and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
   shows "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A>
     \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv V (upf_reduction V \<A>))
-      + ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
+      + ((q + 1) * len)\<^sup>2 / 2 ^ 129 + 1 / 2 ^ 128"
 proof -
   have "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A>
     \<le> mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V (upf_reduction V \<A>) + 1 / card (UNIV :: block set)"
     by (rule prf_imp_upf)
   moreover have "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V (upf_reduction V \<A>)
     \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv V (upf_reduction V \<A>))
-      + ((real q + 1) * len)\<^sup>2 / 2 ^ 128"
+      + ((real q + 1) * len)\<^sup>2 / 2 ^ 129"
     using cbc_mac_prf[OF assms(1,2) upf_reduction_bounded[OF assms(3)]
         upf_reduction_lossless[OF assms(4)]] by (simp add: add.commute)
   moreover have "card (UNIV :: block set) = 2 ^ 128"
@@ -1379,7 +1445,7 @@ corollary cbc_mac_upf_fixed:
   shows "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = len) \<A>
     \<le> cipher_prf.advantage
           (mac_reduction cbc_mac_gpv (\<lambda>x. length x = len) (upf_reduction (\<lambda>x. length x = len) \<A>))
-      + ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
+      + ((q + 1) * len)\<^sup>2 / 2 ^ 129 + 1 / 2 ^ 128"
   using assms by (intro cbc_mac_upf) (auto simp: prefix_def)
 
 end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>

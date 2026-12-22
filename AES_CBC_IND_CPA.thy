@@ -3,7 +3,7 @@ subsection \<open>CBC with a Random IV is IND-CPA\<close>
 text \<open>\<^latex>\<open>\label{sec:cbc}\<close>This subsection proves that \<^latex>\<open>\texttt{CBC}\<close> with a uniformly random IV is
   \<^latex>\<open>\texttt{IND-CPA}\<close>. Let the adversary make at most @{text q} queries of at most
   @{text len} blocks each. Then its advantage is at most the \<^latex>\<open>\texttt{PRF}\<close> advantage of
-  the reduction plus \<^latex>\<open>\mbox{\<close>@{text "(q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close> (theorem
+  the reduction plus \<^latex>\<open>\mbox{\<close>@{text "(q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>9"}\<^latex>\<open>}\<close> (theorem
   @{text cbc_ind_cpa}). \<^citet>\<open>\<open>Lemma 16 and Theorem 17\<close> in BDJR97\<close> prove a bound of this form.
   The collision term bounds the probability that the cipher is evaluated twice on the same
   input.
@@ -192,14 +192,17 @@ lemma cbc_ot_free:
     (auto simp: cbc_ot_oracle_def cbc_free_oracle_def split_def map_spmf_conv_bind_spmf
       intro!: rel_spmf_bind_reflI)
 
-text \<open>The next lemma is step (C) for one query. The first cipher input is uniform because the IV
-  is uniform. Each later cipher input is uniform because the previous ciphertext block is
-  uniform. Therefore the union bound over the blocks applies.\<close>
+text \<open>The next lemma is step (C) for one query of @{text n} blocks. The first cipher input is
+  uniform because the IV is uniform. Each later cipher input is uniform because the previous
+  ciphertext block is uniform. Therefore the union bound applies. Each input must avoid the set
+  @{text S} and the earlier inputs of the query. This gives the bound
+  @{text "(n \<cdot> |S| + n(n - 1)/2) / 2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
 
 lemma cbc_bad_prob:
   assumes "finite S"
   shows "spmf (bind_spmf (spmf_of_set UNIV) (\<lambda>y. map_spmf (\<lambda>cs. cbc_bad y ps cs S)
-    (uniform_blocks (length ps)))) True \<le> length ps * (card S + length ps) / 2 ^ 128"
+    (uniform_blocks (length ps)))) True
+    \<le> (real (length ps) * card S + real (length ps * (length ps - 1)) / 2) / 2 ^ 128"
   using assms
 proof (induct ps arbitrary: S)
   case Nil
@@ -208,7 +211,7 @@ proof (induct ps arbitrary: S)
 next
   case (Cons p ps)
   let ?n = "length ps"
-  let ?B = "?n * (card S + 1 + ?n) / 2 ^ 128 :: real"
+  let ?B = "(real ?n * (card S + 1) + real (?n * (?n - 1)) / 2) / 2 ^ 128 :: real"
   have F: "spmf (map_spmf (\<lambda>cs. cbc_bad y (p # ps) cs S) (uniform_blocks (Suc ?n))) True
       \<le> (if p XOR y \<in> S then 1 else ?B)" for y
   proof (cases "p XOR y \<in> S")
@@ -235,6 +238,9 @@ next
     ultimately show ?thesis
       by (simp add: card_image inj_on_subset)
   qed
+  have pairs: "real (length (p # ps) * (length (p # ps) - 1)) =
+      real (?n * (?n - 1)) + 2 * real ?n"
+    by (cases ?n) (simp_all add: algebra_simps)
   have "spmf (bind_spmf (spmf_of_set UNIV) (\<lambda>y. map_spmf (\<lambda>cs. cbc_bad y (p # ps) cs S)
       (uniform_blocks (length (p # ps))))) True
       = (\<Sum>y \<in> UNIV. spmf (map_spmf (\<lambda>cs. cbc_bad y (p # ps) cs S) (uniform_blocks (Suc ?n))) True)
@@ -244,22 +250,39 @@ next
     by (intro divide_right_mono sum_mono order_trans[OF F]) auto
   also have "\<dots> = (card S + 2 ^ 128 * ?B) / 2 ^ 128"
     by (simp add: sum.distrib card card_word)
-  also have "\<dots> \<le> length (p # ps) * (card S + length (p # ps)) / 2 ^ 128"
-    by (simp add: divide_right_mono field_simps)
+  also have "\<dots> = (real (length (p # ps)) * card S
+      + real (length (p # ps) * (length (p # ps) - 1)) / 2) / 2 ^ 128"
+    by (subst pairs) (simp add: field_simps)
   finally show ?case .
 qed
 
 lemma card_Un_set_le: "card (A \<union> set L) \<le> card A + length L"
   by (rule order_trans[OF card_Un_le]) (simp add: card_length)
 
+lemma cbc_bad_bound_mono:
+  fixes n len k c :: nat
+  assumes "n * c \<le> len * (len * k)" and "n * (n - 1) \<le> len * (len - 1)"
+  shows "real n * real c + real (n * (n - 1)) / 2
+    \<le> real len * real len * real k + real (len * (len - 1)) / 2"
+proof -
+  have r1: "real (n * c) \<le> real (len * (len * k))"
+    by (rule of_nat_mono[OF assms(1)])
+  have r2: "real (n * (n - 1)) \<le> real (len * (len - 1))"
+    by (rule of_nat_mono[OF assms(2)])
+  show ?thesis
+    using r1 r2 unfolding of_nat_mult by linarith
+qed
+
 text \<open>The next lemma is step (C). The set @{text S} has at most @{text "len \<cdot> k"} elements after
-  @{text k} queries. Therefore each query sets the flag with probability at most
-  @{text "len\<^sup>2 \<cdot> q / 2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
+  @{text k} queries. Therefore the next query sets the flag with probability at most
+  @{text "(len\<^sup>2 \<cdot> k + len \<cdot> (len - 1) / 2) / 2\<^sup>1\<^sup>2\<^sup>8"}. Lemma
+  @{text flag_count_bound_dep} adds this bound over the @{text q} queries. The sum is at most
+  @{text "(len \<cdot> q)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>9"}.\<close>
 
 lemma cbc_ot_bad:
   assumes "interaction_any_bounded_by \<A> q"
   shows "spmf (map_spmf (snd \<circ> snd \<circ> snd) (exec_gpv (cbc_ot_oracle len b) \<A> ({}, 0, False))) True
-    \<le> len * len * q * q / 2 ^ 128"
+    \<le> len * len * q * q / 2 ^ 129"
 proof -
   let ?I = "\<lambda>s :: block set \<times> nat \<times> bool. finite (fst s) \<and> card (fst s) \<le> len * fst (snd s)"
   have inv: "callee_invariant (cbc_ot_oracle len b) ?I"
@@ -270,9 +293,9 @@ proof -
       by (cases s; cases x)
         (auto simp: cbc_ot_oracle_def split: if_splits intro!: order_trans[OF card_Un_set_le])
   qed simp
-  have step:
-      "spmf (map_spmf (snd \<circ> snd \<circ> snd) (cbc_ot_oracle len b s x)) True \<le> len * len * q / 2 ^ 128"
-    if I: "?I s" and nb: "\<not> snd (snd s)" and cnt: "fst (snd s) < q" for s x
+  have step: "spmf (map_spmf (snd \<circ> snd \<circ> snd) (cbc_ot_oracle len b s x)) True
+      \<le> (real len * real len * real (fst (snd s)) + real (len * (len - 1)) / 2) / 2 ^ 128"
+    if I: "?I s" and nb: "\<not> snd (snd s)" for s x
   proof -
     obtain S k where s: "s = (S, k, False)"
       using nb by (cases s) auto
@@ -282,47 +305,64 @@ proof -
     show ?thesis
     proof (cases "length m0 = length m1 \<and> length m0 \<le> len")
       case True
-      have nat: "length ?m * (card S + length ?m) \<le> len * len * q"
-      proof -
-        have "length ?m * (card S + length ?m) \<le> len * (len * k + len)"
-          using True I s by (intro mult_mono add_mono) auto
-        also have "\<dots> = len * len * Suc k"
-          by (simp add: algebra_simps)
-        also have "\<dots> \<le> len * len * q"
-          by (intro mult_le_mono2) (use cnt s in simp)
-        finally show ?thesis .
-      qed
-      have "map_spmf (snd \<circ> snd \<circ> snd) (cbc_ot_oracle len b s x)
+      have len: "length ?m \<le> len"
+        using True by simp
+      have nat1: "length ?m * card S \<le> len * (len * k)"
+        using len I s by (intro mult_mono) auto
+      have nat2: "length ?m * (length ?m - 1) \<le> len * (len - 1)"
+        using len by (intro mult_le_mono diff_le_mono) auto
+      have "real (length ?m) * card S + real (length ?m * (length ?m - 1)) / 2
+          \<le> real len * real len * real k + real (len * (len - 1)) / 2"
+        by (rule cbc_bad_bound_mono[OF nat1 nat2])
+      moreover have "map_spmf (snd \<circ> snd \<circ> snd) (cbc_ot_oracle len b s x)
           = bind_spmf (spmf_of_set UNIV)
               (\<lambda>y. map_spmf (\<lambda>cs. cbc_bad y ?m cs S) (uniform_blocks (length ?m)))"
         using True by (simp add: s x cbc_ot_oracle_def map_bind_spmf o_def map_spmf_conv_bind_spmf)
-      then have "spmf (map_spmf (snd \<circ> snd \<circ> snd) (cbc_ot_oracle len b s x)) True
-          \<le> length ?m * (card S + length ?m) / 2 ^ 128"
-        using cbc_bad_prob[of S ?m] I s by simp
-      also have "\<dots> \<le> len * len * q / 2 ^ 128"
-        using nat by (intro divide_right_mono) (simp_all flip: of_nat_mult of_nat_add)
-      finally show ?thesis .
+      ultimately show ?thesis
+        using cbc_bad_prob[of S ?m] I s by (auto intro: order_trans divide_right_mono)
     next
       case False
       then show ?thesis
         by (simp add: s x cbc_ot_oracle_def if_not_P[OF False])
     qed
   qed
+  have gen: "(\<Sum>k<q. (a * real k + d) / K) = (a * (\<Sum>k<q. real k) + real q * d) / K"
+    for a d K :: real
+    by (simp only: sum_divide_distrib[symmetric] sum.distrib sum_distrib_left) simp
+  have c: "real (len * (len - 1)) = real len * real len - real len"
+    by (cases len) (simp_all add: algebra_simps)
   have "spmf (map_spmf ((\<lambda>s. snd (snd s)) \<circ> snd) (exec_gpv (cbc_ot_oracle len b) \<A> ({}, 0, False)))
-      True \<le> len * len * q / 2 ^ 128 * q"
-  proof (rule flag_count_bound[OF inv _ _ assms, where cnt = "\<lambda>s. fst (snd s)"])
+      True \<le> (\<Sum>k<q. (real len * real len * real (fst (snd ({} :: block set, 0 :: nat, False)) + k)
+        + real (len * (len - 1)) / 2) / 2 ^ 128)"
+  proof (rule flag_count_bound_dep[OF inv _ _ assms, where cnt = "\<lambda>s. fst (snd s)" and
+        p = "\<lambda>k. (real len * real len * real k + real (len * (len - 1)) / 2) / 2 ^ 128"])
     show "fst (snd s') \<le> Suc (fst (snd s))"
       if "(y, s') \<in> set_spmf (cbc_ot_oracle len b s x)" and "?I s" for s x y s'
       using that by (cases s; cases x) (auto simp: cbc_ot_oracle_def split: if_splits)
     show "spmf (map_spmf ((\<lambda>s. snd (snd s)) \<circ> snd) (cbc_ot_oracle len b s x)) True \<le>
-        len * len * q / 2 ^ 128"
-      if "?I s" and "\<not> snd (snd s)"
-        and "fst (snd s) < q + fst (snd ({} :: block set, 0 :: nat, False))"
-      for s x
-      using that step[of s x] by (simp add: o_def)
+        (real len * real len * real (fst (snd s)) + real (len * (len - 1)) / 2) / 2 ^ 128"
+      if "?I s" and "\<not> snd (snd s)" for s x
+      using step[OF that] by (simp add: o_def)
+    show "mono (\<lambda>k. (real len * real len * real k + real (len * (len - 1)) / 2) / 2 ^ 128)"
+    proof (rule monoI)
+      fix a b :: nat
+      assume "a \<le> b"
+      then show "(real len * real len * real a + real (len * (len - 1)) / 2) / 2 ^ 128
+          \<le> (real len * real len * real b + real (len * (len - 1)) / 2) / 2 ^ 128"
+        by (intro divide_right_mono add_mono order_refl mult_left_mono) simp_all
+    qed
   qed simp_all
-  then show ?thesis
-    by (simp add: o_def field_simps)
+  also have "\<dots> = (\<Sum>k<q. (real len * real len * real k + real (len * (len - 1)) / 2) / 2 ^ 128)"
+    by simp
+  also have "\<dots> = (real len * real len * (real q * (real q - 1) / 2)
+      + real q * (real (len * (len - 1)) / 2)) / 2 ^ 128"
+    by (subst gen) (simp only: sum_real_lessThan)
+  also have "\<dots> = (real len * real len * real q * real q - real q * real len) / 2 ^ 129"
+    by (simp only: c) (simp add: field_simps)
+  also have "\<dots> \<le> real len * real len * real q * real q / 2 ^ 129"
+    by (simp add: divide_right_mono)
+  finally show ?thesis
+    by (simp add: o_def)
 qed
 
 text \<open>The proof of the theorem applies @{thm [source] cpa_rf_flag_bound} to the oracles
@@ -332,12 +372,12 @@ text \<open>The proof of the theorem applies @{thm [source] cpa_rf_flag_bound} t
 theorem cbc_ind_cpa:
   assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
   shows "ind_cpa_advantage \<C>\<B>\<C> len \<A>
-    \<le> cipher_prf.advantage (cpa_reduction cbc_gpv len \<A>) + (q * len)\<^sup>2 / 2 ^ 128"
+    \<le> cipher_prf.advantage (cpa_reduction cbc_gpv len \<A>) + (q * len)\<^sup>2 / 2 ^ 129"
 proof (rule ind_cpa_advantage_le_rf)
   show "exec_gpv (cipher_prf.prf_oracle k) (cbc_gpv iv m) () =
       return_spmf (mode_encrypt \<C>\<B>\<C> (cipher k) iv m, ())" for k iv m
     by (simp add: exec_prf_cbc_gpv cbc_def)
-  have "\<bar>spmf (cpa_rf_game cbc_gpv len \<A>) True - 1 / 2\<bar> \<le> len * len * q * q / 2 ^ 128"
+  have "\<bar>spmf (cpa_rf_game cbc_gpv len \<A>) True - 1 / 2\<bar> \<le> len * len * q * q / 2 ^ 129"
   proof (rule cpa_rf_flag_bound[OF cbc_rf_game_eq, where X = cbc_rel and ?O2.0 = "cbc_ot_oracle len"
         and ?s2.0 = "({}, 0, False)" and ?bad1.0 = snd and ?bad2.0 = "\<lambda>s. snd (snd s)"
         and P = "map_spmf fst (exec_gpv (cbc_free_oracle len) \<A> ())"])
@@ -350,10 +390,10 @@ proof (rule ind_cpa_advantage_le_rf)
         (cbc_rf_oracle len b t1 x) (cbc_ot_oracle len b t2 x)" if "cbc_rel t1 t2" for b t1 t2 x
       using that by (rule cbc_rf_ot_step)
     show "spmf (map_spmf ((\<lambda>s. snd (snd s)) \<circ> snd)
-        (exec_gpv (cbc_ot_oracle len b) \<A> ({}, 0, False))) True \<le> len * len * q * q / 2 ^ 128" for b
+        (exec_gpv (cbc_ot_oracle len b) \<A> ({}, 0, False))) True \<le> len * len * q * q / 2 ^ 129" for b
       using cbc_ot_bad[OF assms(1), of len b] by (simp add: o_def)
   qed (simp_all add: cbc_rel_def assms(2) lossless_cbc_rf_oracle lossless_cbc_ot_oracle cbc_ot_free)
-  then show "\<bar>spmf (cpa_rf_game cbc_gpv len \<A>) True - 1 / 2\<bar> \<le> (real q * real len) ^ 2 / 2 ^ 128"
+  then show "\<bar>spmf (cpa_rf_game cbc_gpv len \<A>) True - 1 / 2\<bar> \<le> (real q * real len) ^ 2 / 2 ^ 129"
     by (simp add: power2_eq_square algebra_simps)
 qed
 

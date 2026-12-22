@@ -4,7 +4,7 @@ text \<open>\<^latex>\<open>\label{sec:ctr}\<close>This subsection proves that \
   IV is \<^latex>\<open>\texttt{IND-CPA}\<close>. The IV of \<^latex>\<open>\texttt{CTR}\<close> is the first counter block. Let
   the adversary make at most @{text q} queries of at most @{text len} blocks each. Then its
   advantage is at most the \<^latex>\<open>\texttt{PRF}\<close> advantage of the reduction plus
-  \<^latex>\<open>\mbox{\<close>@{text "2 \<cdot> len \<cdot> q\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close> (theorem @{text ctr_ind_cpa}).
+  \<^latex>\<open>\mbox{\<close>@{text "len \<cdot> q\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close> (theorem @{text ctr_ind_cpa}).
   \<^citet>\<open>\<open>Theorem 11\<close> in BDJR97\<close> prove a bound of this form for counter mode with a random
   start value. The collision term bounds the probability that the counter blocks of two queries
   overlap.
@@ -125,8 +125,9 @@ qed
 
 text \<open>A run of @{text n} blocks overlaps a fixed run of @{text n'} blocks for at most
   @{text "n + n'"} values of its IV. Therefore a run of at most @{text len} blocks overlaps the
-  runs of a set @{text R} for at most @{text "2 \<cdot> len \<cdot> |R|"} values of its IV. This is the
-  origin of the factor 2 in the collision term.\<close>
+  runs of a set @{text R} for at most @{text "2 \<cdot> len \<cdot> |R|"} values of its IV. Over @{text q}
+  queries, the sizes of @{text R} add up to at most @{text "q\<^sup>2/2"}. This cancels the factor 2 in
+  the collision term.\<close>
 
 lemma card_ctr_overlap: "card {c0. ctr_overlap c0 n r} \<le> n + snd r"
 proof -
@@ -268,20 +269,22 @@ proof -
   qed
 qed
 
-text \<open>The next lemma is step (C). Each query sets the flag with probability at most
-  @{text "2 \<cdot> len \<cdot> q / 2\<^sup>1\<^sup>2\<^sup>8"}. This bound uses the number @{text q} for every query, so
-  the constant of the collision term is not the best possible.\<close>
+text \<open>The next lemma is step (C). After @{text k} queries, the set of runs has at most @{text k}
+  elements. Then the next query sets the flag with probability at most
+  @{text "2 \<cdot> len \<cdot> k / 2\<^sup>1\<^sup>2\<^sup>8"}. Lemma @{text flag_count_bound_dep} adds this bound over
+  the @{text q} queries. The sum of the counts is at most @{text "q\<^sup>2/2"}.\<close>
 
 lemma ctr_ot_bad:
   assumes "interaction_any_bounded_by \<A> q"
   shows "spmf (map_spmf (snd \<circ> snd) (exec_gpv (ctr_ot_oracle len) \<A> ({}, False))) True
-    \<le> 2 * len * q * q / 2 ^ 128"
+    \<le> len * q * q / 2 ^ 128"
 proof -
   let ?I = "\<lambda>s :: (block \<times> nat) set \<times> bool. finite (fst s) \<and> (\<forall>r \<in> fst s. snd r \<le> len)"
   have inv: "callee_invariant (ctr_ot_oracle len) ?I"
     by unfold_locales (auto simp: ctr_ot_oracle_def split_def split: if_splits)
-  have step: "spmf (map_spmf (snd \<circ> snd) (ctr_ot_oracle len s x)) True \<le> 2 * len * q / 2 ^ 128"
-    if I: "?I s" and nb: "\<not> snd s" and cnt: "card (fst s) < q" for s x
+  have step: "spmf (map_spmf (snd \<circ> snd) (ctr_ot_oracle len s x)) True
+      \<le> 2 * len * card (fst s) / 2 ^ 128"
+    if I: "?I s" and nb: "\<not> snd s" for s x
   proof -
     obtain R where s: "s = (R, False)"
       using nb by (cases s) auto
@@ -300,9 +303,8 @@ proof -
       also have "\<dots> \<le> 2 * len * card R / 2 ^ 128"
         using card_ctr_overlap_set[of R len "length m0"] I True s
         by (simp add: divide_right_mono flip: of_nat_mult)
-      also have "\<dots> \<le> 2 * len * q / 2 ^ 128"
-        using cnt s by (simp add: divide_right_mono mult_left_mono)
-      finally show ?thesis .
+      finally show ?thesis
+        using s by simp
     next
       case False
       then show ?thesis
@@ -310,19 +312,32 @@ proof -
     qed
   qed
   have "spmf (map_spmf (snd \<circ> snd) (exec_gpv (ctr_ot_oracle len) \<A> ({}, False))) True
-      \<le> 2 * len * q / 2 ^ 128 * q"
-  proof (rule flag_count_bound[OF inv _ _ assms, where cnt = "\<lambda>s. card (fst s)"])
+      \<le> (\<Sum>k<q. 2 * real len * real (card (fst ({} :: (block \<times> nat) set, False)) + k) / 2 ^ 128)"
+  proof (rule flag_count_bound_dep[OF inv _ _ assms, where cnt = "\<lambda>s. card (fst s)"
+        and p = "\<lambda>k. 2 * real len * real k / 2 ^ 128"])
     show "card (fst s') \<le> Suc (card (fst s))"
       if "(y, s') \<in> set_spmf (ctr_ot_oracle len s x)" and "?I s" for s x y s'
       using that by (cases s; cases x)
           (auto simp: ctr_ot_oracle_def card_insert_if split: if_splits)
-    show "spmf (map_spmf (snd \<circ> snd) (ctr_ot_oracle len s x)) True \<le> 2 * len * q / 2 ^ 128"
-      if "?I s" and "\<not> snd s" and "card (fst s) < q + card (fst ({} :: (block \<times> nat) set, False))"
-      for s x
-      using that by (intro step) simp_all
+    show "spmf (map_spmf (snd \<circ> snd) (ctr_ot_oracle len s x)) True
+        \<le> 2 * real len * real (card (fst s)) / 2 ^ 128"
+      if "?I s" and "\<not> snd s" for s x
+      using step[OF that] by simp
+    show "mono (\<lambda>k. 2 * real len * real k / 2 ^ 128)"
+    proof (rule monoI)
+      fix a b :: nat
+      assume "a \<le> b"
+      then show "2 * real len * real a / 2 ^ 128 \<le> 2 * real len * real b / 2 ^ 128"
+        by (intro divide_right_mono mult_left_mono) simp_all
+    qed
   qed simp_all
-  then show ?thesis
-    by (simp add: field_simps)
+  also have "\<dots> = 2 * real len / 2 ^ 128 * (\<Sum>k<q. real k)"
+    by (simp add: sum_distrib_left sum_distrib_right algebra_simps)
+  also have "\<dots> \<le> 2 * real len / 2 ^ 128 * (real q * real q / 2)"
+    by (intro mult_left_mono) (simp_all add: sum_real_lessThan algebra_simps)
+  also have "\<dots> = real len * real q * real q / 2 ^ 128"
+    by simp
+  finally show ?thesis .
 qed
 
 text \<open>The proof of the theorem applies @{thm [source] cpa_rf_flag_bound} to the oracles
@@ -332,13 +347,13 @@ text \<open>The proof of the theorem applies @{thm [source] cpa_rf_flag_bound} t
 theorem ctr_ind_cpa:
   assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>" and "len \<le> 2 ^ 128"
   shows "ind_cpa_advantage \<C>\<T>\<R> len \<A>
-    \<le> cipher_prf.advantage (cpa_reduction ctr_gpv len \<A>) + 2 * len * q\<^sup>2 / 2 ^ 128"
+    \<le> cipher_prf.advantage (cpa_reduction ctr_gpv len \<A>) + len * q\<^sup>2 / 2 ^ 128"
 proof (rule ind_cpa_advantage_le_rf)
   show "exec_gpv (cipher_prf.prf_oracle k) (ctr_gpv iv m) () =
       return_spmf (mode_encrypt \<C>\<T>\<R> (cipher k) iv m, ())" for k iv m
     by (simp add: exec_prf_ctr_gpv ctr_def)
   have "\<bar>spmf (cpa_rf_game ctr_gpv len \<A>) True - 1 / 2\<bar>
-      \<le> 2 * real len * real q * real q / 2 ^ 128"
+      \<le> real len * real q * real q / 2 ^ 128"
   proof (rule cpa_rf_flag_bound[OF ctr_rf_game_eq, where X = ctr_rel
         and ?O2.0 = "\<lambda>_. ctr_ot_oracle len" and ?s2.0 = "({}, False)"
         and ?bad1.0 = "\<lambda>s. snd (snd s)" and ?bad2.0 = snd
@@ -352,12 +367,12 @@ proof (rule ind_cpa_advantage_le_rf)
         (ctr_rf_oracle len b t1 x) (ctr_ot_oracle len t2 x)" if "ctr_rel t1 t2" for b t1 t2 x
       using that assms(3) by (rule ctr_rf_ot_step)
     show "spmf (map_spmf (snd \<circ> snd) (exec_gpv (ctr_ot_oracle len) \<A> ({}, False))) True
-        \<le> 2 * real len * real q * real q / 2 ^ 128"
+        \<le> real len * real q * real q / 2 ^ 128"
       by (rule ctr_ot_bad[OF assms(1)])
   qed (simp_all add: ctr_rel_def ctr_counters_def assms(2) lossless_ctr_rf_oracle
       lossless_ctr_ot_oracle)
   then show
-      "\<bar>spmf (cpa_rf_game ctr_gpv len \<A>) True - 1 / 2\<bar> \<le> 2 * real len * (real q) ^ 2 / 2 ^ 128"
+      "\<bar>spmf (cpa_rf_game ctr_gpv len \<A>) True - 1 / 2\<bar> \<le> real len * (real q) ^ 2 / 2 ^ 128"
     by (simp add: power2_eq_square)
 qed
 

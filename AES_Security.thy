@@ -236,14 +236,21 @@ text \<open>The results of this section relate the notions as follows.
     \<^item> Let an adversary against a MAC make at most @{text "q\<^sub>v"} forgery attempts. Then its
       advantage is at most @{text "q\<^sub>v"} times the advantage of a reduction with one attempt
       (@{text upfs_le_upf}). For \<^latex>\<open>\texttt{CBC-MAC}\<close> and \<^latex>\<open>\texttt{CMAC}\<close>, this gives
-      @{text cbc_mac_upfs} and @{text cmac_upfs}.
+      @{text cbc_mac_upfs} and @{text cmac_upfs}. The direct bound @{text prf_imp_upfs} has the
+      factor @{text "q\<^sub>v"} only on the probability to guess a tag, and it gives
+      @{text cbc_mac_upfs_direct} and @{text cmac_upfs_direct}. For an adversary that terminates,
+      the advantage does not change if the oracle answers each attempt with a verdict
+      (@{text upfs_verdict}). Thus the direct bounds also hold in the game with verdicts
+      (@{text cbc_mac_upfs_verdict_direct}, @{text cmac_upfs_verdict_direct}).
     \<^item> If a mode is \<^latex>\<open>\texttt{IND-CPA}\<close> and a MAC is unforgeable, then their Encrypt-then-MAC
       composition is \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close> (@{text etm_ind_cpa},
       @{text etm_int_ctxt}). Therefore it is \<^latex>\<open>\texttt{IND-CCA}\<close> in the game of the library by
       the theorem of \<^citet>\<open>BN00\<close> cited above (@{text etm_ind_cca} in
       \<^latex>\<open>Section~\ref{sec:library-notions}\<close>). For \<^latex>\<open>\texttt{CTR}\<close> with
       \<^latex>\<open>\texttt{CMAC}\<close>, this gives @{text ctr_cmac_ind_cca}
-      (\<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close>).
+      (\<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close>). The direct bound
+      @{text ctr_cmac_ind_cca_direct} uses @{text etm_ind_cca_ctxts} and @{text etm_int_ctxts}
+      instead.
     \<^item> Let an adversary against an AEAD mode make at most @{text "q\<^sub>v"} forgery attempts. Then its
       \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage is at most @{text "q\<^sub>v"} times the advantage of a
       reduction with one attempt (@{text aead_int_ctxts_le_ctxt}). For \<^latex>\<open>\texttt{CCM}\<close>,
@@ -1144,15 +1151,15 @@ text \<open>In contrast, \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<ope
   random function, at the cost of its \<^latex>\<open>\texttt{PRF}\<close> advantage. With a random function, the
   answers are uniform blocks, independent of the hidden bit, as long as no input of the random
   function repeats. The collision terms bound the probability of a repetition:
-    \<^item> @{text "2 \<cdot> len \<cdot> q\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"} for \<^latex>\<open>\texttt{CTR}\<close>, where only the runs of counter blocks
+    \<^item> @{text "len \<cdot> q\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"} for \<^latex>\<open>\texttt{CTR}\<close>, where only the runs of counter blocks
       of two queries can overlap.
-    \<^item> @{text "(q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"} for \<^latex>\<open>\texttt{CBC}\<close>, where any two cipher inputs can collide.
+    \<^item> @{text "(q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>9"} for \<^latex>\<open>\texttt{CBC}\<close>, where any two cipher inputs can collide.
 
   The bounds of \<^citet>\<open>BDJR97\<close> have the same form. Their Theorem 11 is for counter mode with a
   random start value, which is \<^latex>\<open>\texttt{CTR}\<close> as defined here. Their Lemma 16 and Theorem 17
   are for \<^latex>\<open>\texttt{CBC}\<close>. In the advantage convention of this document, the collision term for
-  \<^latex>\<open>\texttt{CTR}\<close> is about four times their term. The term for \<^latex>\<open>\texttt{CBC}\<close> is about
-  two times their term. Therefore the constants here are not the best possible.\<close>
+  \<^latex>\<open>\texttt{CTR}\<close> is about two times their term. The term for \<^latex>\<open>\texttt{CBC}\<close> is about
+  the same as their term. Therefore the constant for \<^latex>\<open>\texttt{CTR}\<close> is not the best possible.\<close>
 
 
 
@@ -1262,17 +1269,16 @@ proof -
     unfolding mac_prf_advantage_def by linarith
 qed
 
-text \<open>The game admits a single forgery attempt. For @{text "q\<^sub>v"} attempts, the proof above needs
-  an invariant on the messages that the forger has guessed. The bound is then the \<^latex>\<open>\texttt{PRF}\<close>
-  advantage plus @{text "q\<^sub>v"} divided by the number of tags. This direct proof is not formalized
-  here.
+text \<open>The game admits a single forgery attempt. \<^latex>\<open>Section~\ref{sec:mac-attempts}\<close> gives
+  two bounds for @{text "q\<^sub>v"} attempts. The first bound follows from the theorem above:
+  @{text "q\<^sub>v"} attempts succeed with at most @{text "q\<^sub>v"} times the probability of one attempt.
+  Lemma @{text upf.advantage_advantage1} of \<^citet>\<open>LSB17\<close> proves this for their game, which has no
+  predicate @{text V}. Theorem @{text upfs_le_upf} proves it for a game with several attempts and
+  the predicate @{text V}. Both proofs use the theory @{text Guessing_Many_One} of the library.
 
-  A weaker bound follows from the theorem above: @{text "q\<^sub>v"} attempts succeed with at most
-  @{text "q\<^sub>v"} times the probability of one attempt. Lemma @{text upf.advantage_advantage1} of
-  \<^citet>\<open>LSB17\<close> proves this for their game, which has no predicate @{text V}. The proof uses their
-  theory @{text Guessing_Many_One}. \<^latex>\<open>Section~\ref{sec:mac-attempts}\<close> proves this bound for a
-  game with several attempts and the predicate @{text V} (theorem @{text upfs_le_upf}). This proof
-  also uses that theory.\<close>
+  The second bound is direct (theorem @{text prf_imp_upfs}). It is the \<^latex>\<open>\texttt{PRF}\<close>
+  advantage of a reduction plus @{text "q\<^sub>v"} divided by the number of tags. Its proof needs a
+  potential on the attempts that the reduction records.\<close>
 
 text \<open>\<^latex>\<open>\texttt{CBC-MAC}\<close> is a pseudo-random function on every prefix-free set of nonempty
   messages of at most @{text len} blocks (theorem @{text cbc_mac_prf} in
@@ -1280,12 +1286,13 @@ text \<open>\<^latex>\<open>\texttt{CBC-MAC}\<close> is a pseudo-random function
   @{text cbc_mac_upf}). The messages of one fixed positive length are such a set
   (@{text cbc_mac_prf_fixed}, @{text cbc_mac_upf_fixed}).
 
-  The collision term @{text "(q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"} of @{text cbc_mac_prf} is relative to a random
+  The collision term @{text "(q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>9"} of @{text cbc_mac_prf} is relative to a random
   function in the place of the cipher. In this setting and for one fixed length,
-  \<^citet>\<open>\<open>Theorem 3.1\<close> in BKR00\<close> prove the term @{text "1.5 \<cdot> (q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"}.
+  \<^citet>\<open>\<open>Theorem 3.1\<close> in BKR00\<close> prove the term @{text "1.5 \<cdot> (q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"}. This
+  term is three times the term here.
   \<^citet>\<open>\<open>Theorem 9\<close> in BR04\<close> prove @{text "(q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"} relative to a random
   permutation. The theorem relative to a pseudo-random permutation in
-  \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close> has twice this term, because it adds the term of the
+  \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close> has 1.5 times this term, because it adds the term of the
   switching lemma.
 
   \<^citet>\<open>\<open>Theorem 3\<close> in BPR05\<close> prove a term that is roughly linear in @{text len}, also relative to
@@ -1388,7 +1395,7 @@ qed
 text \<open>\<^latex>\<open>\texttt{CMAC}\<close> is a pseudo-random function on messages of any byte length. Let the
   adversary ask for the tags of at most @{text q} messages of at most @{text len} blocks each.
   Then its advantage exceeds that of the reduction against the cipher by at most
-  @{text "(q \<cdot> len + 1)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"} (theorem @{text cmac_prf} in
+  @{text "(q \<cdot> len + 1)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>9"} (theorem @{text cmac_prf} in
   \<^latex>\<open>Section~\ref{sec:cmac}\<close>). The masking of the last block with a subkey replaces the
   restriction to prefix-free messages \<^citep>\<open>IK03\<close>. Therefore \<^latex>\<open>\texttt{CMAC}\<close> is also
   unforgeable on these messages (theorem @{text cmac_upf}).\<close>
@@ -1449,8 +1456,8 @@ definition aead_int_ctxt_advantage :: "(block, 'n, 'm) aead_mode \<Rightarrow> (
 
 text \<open>Assume at most @{text q} encryptions that evaluate the cipher at most @{text len} times each.
   Then \<^latex>\<open>\texttt{CCM}\<close> with tags of @{text t} bytes is \<^latex>\<open>\texttt{IND-CPA}\<close> with the collision term
-  @{text "(q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"}. It is also \<^latex>\<open>\texttt{INT-CTXT}\<close> with the terms
-  \<^latex>\<open>\mbox{\<close>@{text "((q + 1) \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8 + 1 / 2\<^sup>8\<^sup>t"}\<^latex>\<open>}\<close>. The theorems are
+  @{text "(q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>9"}. It is also \<^latex>\<open>\texttt{INT-CTXT}\<close> with the terms
+  \<^latex>\<open>\mbox{\<close>@{text "((q + 1) \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>9 + 1 / 2\<^sup>8\<^sup>t"}\<^latex>\<open>}\<close>. The theorems are
   @{text ccm_ind_cpa} and @{text ccm_int_ctxt} in \<^latex>\<open>Section~\ref{sec:ccm}\<close>.
 
   \<^citet>\<open>\<open>Theorems 1 and 2\<close> in Jon02\<close> proves bounds of the same form. The notion of privacy in
@@ -1488,7 +1495,8 @@ text \<open>\<^latex>\<open>\label{sec:etm}\<close>Encrypt-then-MAC \<^citep>\<o
   The theorems below give \<^latex>\<open>\texttt{IND-CPA}\<close> from the mode and \<^latex>\<open>\texttt{INT-CTXT}\<close> from the MAC.
   From these, \<^latex>\<open>\texttt{IND-CCA}\<close> follows \<^citep>\<open>\<open>Theorem 3.1\<close> in BN00\<close>.
   \<^latex>\<open>Section~\ref{sec:library-notions}\<close> proves this in the \<^latex>\<open>\texttt{IND-CCA}\<close> game of \<^citet>\<open>LSB17\<close>
-  (@{text etm_ind_cca}, @{text etm_ind_cca_upf}). \<^citet>\<open>Kra01\<close> obtains the corresponding result
+  (@{text etm_ind_cca}, @{text etm_ind_cca_upf}, @{text etm_ind_cca_ctxts}).
+  \<^citet>\<open>Kra01\<close> obtains the corresponding result
   for secure channels. This order
   of encryption and authentication is also the one recommended for practice \<^citep>\<open>\<open>Section 7.5.3\<close> in
   Eck18\<close>.\<close>
