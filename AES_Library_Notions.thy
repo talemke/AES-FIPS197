@@ -50,10 +50,10 @@ definition rand_iv_encrypt :: "('iv::finite, block) block_mode \<Rightarrow> 'ke
   "rand_iv_encrypt M k m =
      map_spmf (\<lambda>iv. (iv, mode_encrypt M (cipher k) iv m)) (spmf_of_set UNIV)"
 
-text \<open>The reduction answers an encryption query for @{text m} with the left-or-right query
-  @{text "(m, m)"} and passes the challenge on as it is. The left-or-right oracle answers
-  @{text None} only for a query that is not admissible. The theorem below assumes that the
-  adversary makes no such query.
+text \<open>For an encryption query @{text m}, the reduction sends the left-or-right query
+  @{text "(m, m)"} to its oracle. It sends the two challenge messages as one left-or-right query.
+  The left-or-right oracle answers @{text None} only for a query that is not admissible. The
+  theorem below assumes that the adversary makes no such query.
 
   Therefore the reduction takes the ciphertext out of each answer with the function @{const the}.
   For the answer @{text None}, this function returns an arbitrary value. This case does not occur
@@ -277,12 +277,13 @@ text \<open>Left-or-right security implies find-then-guess security without loss
   to the advantage of the reduction in the left-or-right game. As in that theorem, the reduction
   makes one more query, which is the query for the challenge.
 
-  The encryption oracle of the library accepts messages of every length. Therefore an interface
-  @{text \<I>} states the bound @{text len} of the left-or-right oracle. Each query that @{text \<I>}
-  admits has at most @{text len} blocks. For each such query @{text m}, @{text \<I>} also admits
-  every answer that the oracle can give (the set @{text "ftg_answers M m"}). The adversary must
-  make only queries that @{text \<I>} admits. The second part of the adversary must do so for every
-  challenge that the oracle can give for a message of @{text n} blocks.\<close>
+  The encryption oracle of the library accepts messages of every length, but the left-or-right
+  oracle has the bound @{text len}. Therefore the theorem restricts the adversary with an
+  interface @{text \<I>}. Each query that @{text \<I>} admits has at most @{text len} blocks. For each
+  such query @{text m}, @{text \<I>} also admits every answer that the oracle can give (the set
+  @{text "ftg_answers M m"}). The adversary must make only queries that @{text \<I>} admits. The
+  second part of the adversary must do so for every challenge that the oracle can give for a
+  message of @{text n} blocks.\<close>
 
 theorem ind_cpa_ftg_eq_lr_WT:
   assumes "\<I> \<turnstile>g \<A>1 \<surd>"

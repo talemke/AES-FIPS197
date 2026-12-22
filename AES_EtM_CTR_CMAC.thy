@@ -75,7 +75,8 @@ text \<open>The adversary makes at most @{text q} encryption queries and at most
   decryption queries. The decryption of the composition rejects a ciphertext of more than
   @{text n} blocks. The first two terms of the bound are the terms of @{text ctr_ind_cpa}. The
   factor @{text "q\<^sub>v"} multiplies the terms of @{text cmac_upf} for @{text q} messages of at most
-  @{text "n + 1"} blocks.\<close>
+  @{text "n + 1"} blocks. The assumption @{text "n \<le> 2\<^sup>1\<^sup>2\<^sup>8"} is the assumption of
+  @{text ctr_ind_cpa}.\<close>
 
 theorem ctr_cmac_ind_cca:
   assumes "interaction_bounded_by isl \<A> q" and "interaction_bounded_by (Not \<circ> isl) \<A> qv"
@@ -167,8 +168,9 @@ definition etm_upfs_reduction :: "('iv::finite, block) block_mode \<Rightarrow> 
      Done ()
    }"
 
-text \<open>Each query of the adversary gives one query of the reduction of the same kind. Therefore
-  the reduction keeps both bounds of the adversary. It terminates if the adversary terminates.\<close>
+text \<open>Each query of the adversary gives at most one query of the reduction, of the same kind.
+  Therefore the reduction keeps both bounds of the adversary. It terminates if the adversary
+  terminates.\<close>
 
 lemma etm_upfs_reduction_bounded:
   assumes "interaction_bounded_by (Q \<circ> isl) \<A> q"

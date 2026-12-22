@@ -570,9 +570,9 @@ text \<open>\<^latex>\<open>\label{sec:adversaries}\<close>The games of the mode
       data and a message. Its result is a nonce, associated data and a ciphertext.
 
   In all cases, an inadmissible query is answered with @{const None}. Later subsections define
-  four more types. Two are for the adversaries against the Encrypt-then-MAC composition
-  (\<^latex>\<open>Section~\ref{sec:etm}\<close>). Two are for the adversaries with two oracles
-  (\<^latex>\<open>Section~\ref{sec:ind-cca}\<close>).
+  seven more types. Two are for the adversaries against the Encrypt-then-MAC composition
+  (\<^latex>\<open>Section~\ref{sec:etm}\<close>). Five are for the adversaries with two oracles
+  (\<^latex>\<open>Sections~\ref{sec:mac-attempts} and~\ref{sec:ind-cca}\<close>).
 
   This subsection has three parts. The first part gives the types of the adversaries and the
   definitions of the reductions. The reductions do not depend on the games, so they come before

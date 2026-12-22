@@ -195,9 +195,9 @@ text \<open>The next definitions give one round, the final round without @{text 
   operation.
 
   The definitions store the state as a block after the first @{text AddRoundKey} and after every
-  round. A state is a function. Without this step, each round would evaluate the previous state
-  again for every byte that it reads (four per byte in @{text MixColumns}). The cost would then
-  grow exponentially in the number of rounds.
+  round. A state is a function. Without this step, each round evaluates the previous state
+  again for every byte that it reads (four per byte in @{text MixColumns}). The cost then
+  grows exponentially in the number of rounds.
 
   The definitions are polymorphic in the length of the key. FIPS 197 specifies only the instances
   with keys of 128, 192 and 256 bits. The theorems of \<^latex>\<open>Section~\ref{sec:aes-props}\<close> hold
@@ -366,9 +366,11 @@ text \<open>The inverse @{const gf_inv} is defined as a power. That it is an inv
       of @{text 2}. Therefore the eighth iterated square fixes every byte if it fixes @{text 2}.
       A chain of eight squarings shows that it fixes @{text 2}. Therefore
       @{text "b\<^sup>2\<^sup>5\<^sup>6 = b"} holds for every byte @{text b}.
-    \<^item> Therefore @{text "b\<^sup>2\<^sup>5\<^sup>5"} is idempotent. Squaring is linear. Therefore an
-      idempotent byte solves a linear system in its bits. The only solutions of this system are
-      @{text 0} and @{text 1}. For @{text "b \<noteq> 0"} this leaves @{text "b\<^sup>2\<^sup>5\<^sup>5 = 1"}.
+    \<^item> Therefore the square of @{text "b\<^sup>2\<^sup>5\<^sup>5"} is
+      @{text "b\<^sup>2\<^sup>5\<^sup>6 \<cdot> b\<^sup>2\<^sup>5\<^sup>4 = b\<^sup>2\<^sup>5\<^sup>5"}, so this power is idempotent. Squaring is
+      linear. Therefore an idempotent byte solves a linear system in its bits. The only solutions
+      of this system are @{text 0} and @{text 1}. For @{text "b \<noteq> 0"}, the product
+      @{text "b \<cdot> b\<^sup>2\<^sup>5\<^sup>5 = b"} is not 0. Therefore @{text "b\<^sup>2\<^sup>5\<^sup>5 = 1"}.
 
   The lemmas up to @{text gf_mul_xor_left} prove the first item.\<close>
 

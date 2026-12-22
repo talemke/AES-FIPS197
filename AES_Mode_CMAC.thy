@@ -11,10 +11,10 @@ text \<open>\<^latex>\<open>\label{sec:mode-cmac}\<close>\<^latex>\<open>\texttt
   strings. SP 800-38B also permits messages whose length is not a multiple of 8 bits.
 
   The splice forgery of \<^latex>\<open>\texttt{CBC-MAC}\<close> fails. The tag of a one-block message @{text M} is
-  @{text "E(M \<oplus> K\<^sub>1)"}. Let @{text M'} be a second block. In the message @{text "M, M'"}, the
-  block @{text M} is not masked, so its chaining value is @{text "E(M)"}. Therefore the tag of
-  @{text M} is not a chaining value of the longer message. The adversary also does not know the
-  subkeys.\<close>
+  @{text "E(M \<oplus> K\<^sub>1)"}, where @{text "K\<^sub>1"} is the subkey for a complete last block. Let
+  @{text M'} be a second block. In the message @{text "M, M'"}, the block @{text M} is not masked,
+  so its chaining value is @{text "E(M)"}. Therefore the tag of @{text M} is not a chaining value
+  of the longer message. The adversary also does not know the subkeys.\<close>
 
 theory AES_Mode_CMAC
   imports AES_Mode_CBC_MAC
@@ -24,7 +24,7 @@ unbundle bit_operations_syntax
 
 text \<open>The two subkeys come from @{text "L = E(0)"} by doubling in @{text "GF(2\<^sup>1\<^sup>2\<^sup>8)"}
   \<^citep>\<open>\<open>Section 6.1\<close> in "SP800-38B"\<close>: @{text "K\<^sub>1 = 2L"} and @{text "K\<^sub>2 = 4L"}. Doubling
-  shifts the block left by one bit. If the bit that is shifted out was set, doubling also XORs
+  shifts the block left by one bit. If the bit that the shift removes is set, doubling also XORs
   the constant @{text "R\<^sub>b = 0x87"}.\<close>
 
 definition dbl :: "block \<Rightarrow> block" where

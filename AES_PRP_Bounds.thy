@@ -25,7 +25,7 @@ text \<open>\<^latex>\<open>\label{sec:prp-bounds}\<close>The standard assumptio
     \<^item> For \<^latex>\<open>\texttt{CMAC}\<close>, it makes one more query to compute the subkeys.
     \<^item> For the final check of a forgery, it makes the queries of one more message.
 
-  The lemmas on these numbers are proved next to the reductions. By the interpretations of
+  The lemmas on these numbers are next to the reductions. By the interpretations of
   \<^latex>\<open>Section~\ref{sec:aes-inst}\<close>, each theorem holds for AES with each of its key lengths. For
   example, @{text aes256.ccm_ind_cca_prp} is the theorem @{text ccm_ind_cca_prp} for AES-256 with
   a uniformly random key.\<close>
@@ -419,7 +419,7 @@ text \<open>The oracle version of \<^latex>\<open>\texttt{CCM}\<close> makes at 
   input. For encryption, this bound needs a nonce of at most 15 bytes. For the inputs that the
   games admit, the value @{const ccm_cost} is at most @{text len}. The lemmas for encryption and
   decryption are @{text ccm_encrypt_gpv_bounded} and @{text ccm_decrypt_gpv_bounded}. The
-  reduction for \<^latex>\<open>\texttt{INT-CTXT}\<close> evaluates the at most @{text q} encryptions of the
+  reduction for \<^latex>\<open>\texttt{INT-CTXT}\<close> evaluates at most @{text q} encryptions of the
   adversary and, in addition, one decryption for the forgery.\<close>
 
 theorem ccm_ind_cpa_prp:
@@ -537,7 +537,7 @@ proof -
   with cca cpa show ?thesis by linarith
 qed
 
-text \<open>The last theorem is for the composition of \<^latex>\<open>\texttt{CTR}\<close> and
+text \<open>The next theorem is for the composition of \<^latex>\<open>\texttt{CTR}\<close> and
   \<^latex>\<open>\texttt{CMAC}\<close> of \<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close>. Its two reductions are the
   reductions of @{text ctr_ind_cpa_prp} and of @{text cmac_upf_prp}.\<close>
 

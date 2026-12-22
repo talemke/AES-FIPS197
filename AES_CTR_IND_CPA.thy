@@ -9,8 +9,9 @@ text \<open>\<^latex>\<open>\label{sec:ctr}\<close>This subsection proves that \
   start value. The collision term bounds the probability that the counter blocks of two queries
   overlap.
 
-  The theorem assumes that a message is not longer than the number of counter values. The
-  analysis of counter blocks that are formed from a nonce is part of \<^latex>\<open>\texttt{CCM}\<close>
+  The theorem assumes that @{text len} is at most @{text "2\<^sup>1\<^sup>2\<^sup>8"}, the number of different
+  counter blocks. Then the counter blocks of one message are distinct. The analysis of counter
+  blocks that are formed from a nonce is part of \<^latex>\<open>\texttt{CCM}\<close>
   (\<^latex>\<open>Section~\ref{sec:ccm}\<close>).
 
   The proof follows the steps of \<^latex>\<open>Section~\ref{sec:method}\<close> with three games:

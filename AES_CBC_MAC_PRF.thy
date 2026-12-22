@@ -30,9 +30,10 @@ text \<open>\<^latex>\<open>\label{sec:cbc-mac}\<close>This subsection proves th
   @{text len} blocks. No admissible message is a proper prefix of another admissible message.
 
   The admissible messages that the adversary asks are the paths of a tree. The nodes of the tree are
-  their nonempty prefixes. A node is an inner node if it is not an admissible message. The table
-  @{text Y} gives the chaining value after each node. The cipher input of a node is its last block
-  XOR the chaining value of its parent. The proof has three parts.
+  their nonempty prefixes, and the empty prefix is the root. A node is an inner node if it is not
+  an admissible message. The table @{text Y} gives the chaining value after each node. The cipher
+  input of a node is its last block XOR the chaining value of its parent. The proof has three
+  parts.
     \<^item> With a random function under \<^latex>\<open>\texttt{CBC-MAC}\<close>, the chaining values are the answers of the
       random function. As long as no two nodes have the same cipher input, they are independent
       and uniform. This is the tree world, which samples a fresh value for every new node.

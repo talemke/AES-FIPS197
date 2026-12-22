@@ -168,9 +168,9 @@ text \<open>The bounds above multiply the whole bound for one attempt by @{text 
   @{text V} and the adversary did not ask for the tag of the message before the attempt.
 
   After @{text "\<A>"} stops, the reduction checks the recorded attempts. For each attempt, it
-  queries its oracle at the message of the attempt. It returns @{text True} if at least one answer
-  is the tag of its attempt. The check is possible after the end of @{text "\<A>"}, because the
-  adversary receives no information about an attempt.\<close>
+  queries its oracle at the message of the attempt. It returns @{text True} if, for at least one
+  attempt, the answer is the tag of the attempt. The check is possible after the end of
+  @{text "\<A>"}, because the adversary receives no information about an attempt.\<close>
 
 definition upfs_prf_callee :: "('m \<Rightarrow> bool) \<Rightarrow> 'm set \<times> ('m \<times> 't) list \<Rightarrow> 'm + 'm \<times> 't \<Rightarrow>
     (('t option + unit) \<times> ('m set \<times> ('m \<times> 't) list), 'm, 't option) gpv" where
@@ -191,9 +191,9 @@ definition upfs_prf_reduction ::
 
 text \<open>The predicate @{text upfs_hit} holds if the list contains an attempt with a correct tag for
   the key @{text k}. In the real world, the oracle of the reduction is the MAC. Lemma
-  @{text upfs_real} shows that the reduction returns @{text True} exactly if @{text "\<A>"} wins the
-  game @{text upfs_game}. The proof uses a bisimulation between the game and the run of the
-  reduction.\<close>
+  @{text upfs_real} shows that the result of the reduction then has the same distribution as the
+  result of the game @{text upfs_game} for the same key. The proof uses a bisimulation between the
+  game and the run of the reduction.\<close>
 
 definition upfs_hit :: "(block, 'm, 't) mac_mode \<Rightarrow> ('m \<Rightarrow> bool) \<Rightarrow> 'key \<Rightarrow> ('m \<times> 't) list \<Rightarrow> bool" where
   "upfs_hit M V k A \<longleftrightarrow> (\<exists>p \<in> set A. V (fst p) \<and> mac_tag M (cipher k) (fst p) = snd p)"
@@ -927,8 +927,8 @@ qed
 
 text \<open>Theorems @{text cbc_mac_prf} and @{text cmac_prf} bound the advantage of the reduction with
   @{text "q + q\<^sub>v"} queries. The corollaries below combine these bounds with theorem
-  @{text prf_imp_upfs}. In contrast to theorems @{text cbc_mac_upfs} and @{text cmac_upfs}, the
-  number @{text "q\<^sub>v"} multiplies only the term @{text "1 / 2 ^ 128"}. The corollaries do not
+  @{text prf_imp_upfs}. In contrast to the corollaries @{text cbc_mac_upfs} and @{text cmac_upfs},
+  the number @{text "q\<^sub>v"} multiplies only the term @{text "1 / 2 ^ 128"}. The corollaries do not
   assume @{text "0 < q\<^sub>v"}.\<close>
 
 corollary cbc_mac_upfs_direct:
@@ -980,9 +980,10 @@ qed
 text \<open>In a second form of the game, the second oracle answers each forgery attempt with a verdict.
   The verdict says whether the attempt is valid at the time of the query. This game is the game
   @{text verdict_game} of the locale (lemma @{text upfs_verdict_game_eq}). For an adversary that
-  terminates, the two forms give the same advantage (theorem @{text upfs_verdict}). The reduction
-  is @{text verdict_reduction} of \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. It answers every
-  attempt with the verdict @{text False}.\<close>
+  terminates, the advantage in this game is equal to the advantage of a reduction in the first
+  game (theorem @{text upfs_verdict}). The reduction is @{text verdict_reduction} of
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. It answers every attempt with the verdict
+  @{text False}.\<close>
 
 definition upfs_verdict_oracle :: "(block, 'm, 't) mac_mode \<Rightarrow> ('m \<Rightarrow> bool) \<Rightarrow> 'key \<Rightarrow>
     ('m + 'm \<times> 't, 't option + bool, bool \<times> 'm set) callee" where
@@ -1019,8 +1020,8 @@ theorem upfs_verdict:
   unfolding upfs_verdict_advantage_def upfs_advantage_def upfs_verdict_game_eq upfs_game_eq
     mac_attempts.verdict_game_eq[OF assms] ..
 
-text \<open>The reduction makes as many queries of each kind as the adversary, and it terminates if the
-  adversary terminates. Therefore the bounds for \<^latex>\<open>\texttt{CBC-MAC}\<close> and
+text \<open>The reduction makes at most as many queries of each kind as the adversary, and it
+  terminates if the adversary terminates. Therefore the bounds for \<^latex>\<open>\texttt{CBC-MAC}\<close> and
   \<^latex>\<open>\texttt{CMAC}\<close> also hold in the game with verdicts.\<close>
 
 corollary cbc_mac_upfs_verdict:

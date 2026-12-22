@@ -140,8 +140,8 @@ end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 subsubsection \<open>Reductions\<close>
 
 text \<open>The function @{text aead_sel} is a parameter of the instance. It selects the message of a
-  left-or-right query by the hidden bit. It returns @{text None} for a query that the game
-  refuses.\<close>
+  left-or-right query by the hidden bit. It returns @{text None} if the two messages differ in
+  length or if @{text V} does not admit one of them.\<close>
 
 definition aead_sel :: "('n \<Rightarrow> 'x list \<Rightarrow> 'x list \<Rightarrow> bool) \<Rightarrow> bool \<Rightarrow>
     'n \<times> 'x list \<times> 'x list \<times> 'x list \<Rightarrow> ('n \<times> 'x list \<times> 'x list) option" where
@@ -191,9 +191,10 @@ context block_cipher
 begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
 text \<open>The function @{text aead_open} is the decryption function of the instance. It returns
-  @{text None} for an answer of the encryption oracle and for an input that @{text W} does not
-  admit. The first interpretation below is for the games with forgery attempts. The second
-  interpretation is for the composition. Its first reduction forwards every query.\<close>
+  @{text None} for an input that @{text W} does not admit. It also returns @{text None} for a
+  ciphertext that the encryption oracle gave for the same nonce and associated data. The first
+  interpretation below is for the games with forgery attempts. The second interpretation is for
+  the composition. Its first reduction forwards every query.\<close>
 
 definition aead_open :: "(block, 'n, 'm) aead_mode \<Rightarrow> ('n \<Rightarrow> 'm \<Rightarrow> 'm \<Rightarrow> bool) \<Rightarrow> 'key \<Rightarrow>
     'n set \<times> ('n \<times> 'm \<times> 'm) set \<Rightarrow> 'n \<times> 'm \<times> 'm \<Rightarrow> 'm option" where

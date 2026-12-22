@@ -214,8 +214,8 @@ text \<open>An adversary of the \<^latex>\<open>\texttt{IND-CCA}\<close> game ha
 
   The reductions have two parameters. The predicate @{text fwd} holds for the left-or-right
   queries that the first reduction forwards. The function @{text sel} maps the hidden bit and a
-  left-or-right query to an encryption query. It returns @{text None} for a query that the game
-  refuses.
+  left-or-right query to an encryption query. It returns @{text None} for a query that is not
+  admissible.
 
   The first reduction plays the \<^latex>\<open>\texttt{IND-CPA}\<close> game. It forwards the left-or-right queries
   that satisfy @{text fwd} and answers every decryption query with @{text None}. The second
@@ -556,7 +556,8 @@ text \<open>The locale @{text cca_composition} has four more parameters. Two of 
 
   The assumption @{text lr_proj} relates the two oracles. For a forwarded query, the oracle
   @{text lr} gives the answer of the encryption oracle to the selected query. For every other
-  query, the answer is @{text None}, and the state does not change.
+  query, the encryption oracle answers the selected query with @{text None}, and the projected
+  state does not change.
 
   The \<^latex>\<open>\texttt{IND-CCA}\<close> oracle answers a left-or-right query with the encryption of the selected
   query. It answers a decryption query with @{text dec}. The games @{text cca_game} and
@@ -678,8 +679,8 @@ lemma flag_sim_rel:
 text \<open>The next three lemmas relate the games with the flag to the games of the locale. The first
   component of the game with @{text flag_oracle} is the \<^latex>\<open>\texttt{IND-CCA}\<close> game. The first
   component of the game with @{text sim_oracle} is the \<^latex>\<open>\texttt{IND-CPA}\<close> game of the first
-  reduction. The second component of that game is the game with several attempts of the second
-  reduction.\<close>
+  reduction. The second component of the game with @{text sim_oracle} is the game with several
+  attempts of the second reduction.\<close>
 
 lemma cca_game_eq_flag: "cca_game \<A> = map_spmf fst (joint_game flag_oracle \<A>)"
 proof -

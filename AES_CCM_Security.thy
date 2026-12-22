@@ -495,7 +495,8 @@ next
     using I1 I2 by blast
 qed
 
-text \<open>The walks to inputs of @{text V} return the same values after a shift.\<close>
+text \<open>A shift changes only the nodes that do not satisfy @{text V}. Therefore the walks to paths
+  that satisfy @{text V} return the same values after a shift.\<close>
 
 lemma tree_walks_shift:
   assumes "\<forall>x \<in> set xs. V x"
@@ -682,7 +683,7 @@ proof -
   finally show ?thesis .
 qed
 
-text \<open>A counter block not asked before gives a fresh value.\<close>
+text \<open>Distinct counter blocks that are not nodes give independent uniform values.\<close>
 
 lemma tree_walks_fresh:
   assumes "distinct cs" and "\<forall>c \<in> set cs. [c] \<notin> dom Y"
@@ -2730,8 +2731,9 @@ lemma tree_walks_single:
     "tree_walks [x] Y f = map_spmf (\<lambda>(Y', f'). ([chain_val Y' x], Y', f')) (tree_walk [] x Y f)"
   by (simp add: map_spmf_conv_bind_spmf split_def)
 
-text \<open>Otherwise the value at the end of the formatted input is fresh, and the tag check
-  succeeds with probability at most @{text "1/2\<^sup>8\<^sup>t"}.\<close>
+text \<open>The next lemma combines two cases. If the formatted input is a node, the tag check fails
+  (lemma @{text ccm_forge_known}). Otherwise the value at the end of the formatted input is fresh,
+  and the tag check succeeds with probability at most @{text "1/2\<^sup>8\<^sup>t"}.\<close>
 
 lemma ccm_tree_dec_forge:
   assumes inv: "ccm_ctxt_inv t len (U, L, Y, f)" and W: "ccm_valid_forgery t len n a c" and nL:

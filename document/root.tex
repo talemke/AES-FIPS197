@@ -42,8 +42,8 @@
 
 \begin{abstract}
 This document presents a formalization of the Advanced Encryption Standard (AES) and of six block
-cipher modes of operation. It proves the security of the modes relative to the security of the
-block cipher.
+cipher modes of operation. It proves the security of five modes relative to the security of the
+block cipher. For \texttt{ECB}, it proves an attack.
 \newline
 
 The first part gives an executable specification of AES for keys of $128$, $192$ and $256$ bits.
@@ -237,8 +237,8 @@ be a security notion. Then the theorems have the form
 Here $\mathcal{A}$ is an adversary that makes at most $q$ oracle queries. It must terminate for
 every answer of its oracles. Each query has a length of at most $\ell$, in a unit that depends on
 the mode and is given below. The first term on the right is the advantage of the
-\emph{reduction} $\mathcal{B}_{\mathcal{A}}$ in distinguishing $E$ under a uniformly random key from
-a uniformly random function.
+\emph{reduction} $\mathcal{B}_{\mathcal{A}}$. The reduction distinguishes $E$ under a uniformly
+random key from a uniformly random function.
 
 The reduction is defined explicitly. It runs $\mathcal{A}$ and answers its queries. For this, it
 evaluates the mode with oracle access to the cipher. No theorem assumes that AES is secure. The
@@ -272,7 +272,7 @@ modes in the form
   \Adv{prp}{E}(\mathcal{B}_{\mathcal{A}}) + \varepsilon(q, \ell) + r^2/2^{128} .
 \end{equation}
 For \texttt{CBC}, \texttt{CBC-MAC}, \texttt{CMAC} and \texttt{CCM}, the additional term is twice the
-collision term. For \texttt{CTR}, it is larger by a factor of $\ell$.
+collision term. For \texttt{CTR}, it is $\ell$ times the collision term.
 
 The second term $\varepsilon(q, \ell)$ is independent of the adversary and of the cipher. It bounds
 the probability that two inputs of a random function collide. For the integrity notions, it also
@@ -306,8 +306,8 @@ reduction. The reduction runs the adversary and evaluates the mode once for each
 about as efficient as the adversary.
 
 Table~\ref{tab:results} lists the main theorems. Its upper part instantiates the
-bound~\eqref{eq:bound}, apart from \texttt{ecb\_not\_ind\_cpa} and the five results with a
-factor $q_v$. In this part, $q$ is the number of queries.
+bound~\eqref{eq:bound}, apart from \texttt{ecb\_not\_ind\_cpa} and the results whose term
+contains $q_v$. In this part, $q$ is the number of queries.
 For the results with two oracles, $q$ counts the encryption or tag queries, and $q_v$ counts the
 decryption queries or the forgery attempts. The value $\ell$ bounds the length of one query. The
 theorems call this value \texttt{len}.
@@ -350,10 +350,10 @@ tag term is $q_v/2^{128}$.
 The theorem \texttt{ctr\_cmac\_ind\_cca} is for the Encrypt-then-MAC composition of \texttt{CTR}
 and \texttt{CMAC} (Section~\ref{sec:etm-ctr-cmac}). \texttt{CMAC} takes the bytes of the
 initialization vector and of the ciphertext. The theorem holds in the \texttt{IND-CCA} game of the
-library, for messages of exactly $n$ blocks. Its bound is the sum of the bound of
-\texttt{ctr\_ind\_cpa} and $q_v$ times the bound of \texttt{cmac\_upf} for $\ell = n + 1$. The
-theorem \texttt{ctr\_cmac\_ind\_cca\_direct} has the bound of \texttt{cmac\_upfs\_direct} for
-$\ell = n + 1$ in place of this product.
+library, for messages of exactly $n$ blocks with $n \le 2^{128}$. Its bound is the sum of the
+bound of \texttt{ctr\_ind\_cpa} and $q_v$ times the bound of \texttt{cmac\_upf} for
+$\ell = n + 1$. The theorem \texttt{ctr\_cmac\_ind\_cca\_direct} has the bound of
+\texttt{cmac\_upfs\_direct} for $\ell = n + 1$ in place of this product.
 
 The bound of \citet[Theorem~1]{Jon02} for several forgery attempts has this factor only on the tag
 term. For example, let $q = 2^{32}$, $\ell = 2^{16}$ and $q_v = 2^{20}$. Then the collision term of
@@ -374,7 +374,7 @@ advantages. The theorems \texttt{aead\_int\_ctxts\_verdict}, \texttt{upfs\_verdi
 
 The theorem \texttt{prf\_imp\_upfs} has the factor
 $q_v$ only on the tag term, and \texttt{etm\_ind\_cca\_ctxts} has no factor $q_v$. The other
-results on \texttt{IND-CCA} and on several forgery attempts have the factor $q_v$.
+bounds on \texttt{IND-CCA} and on several forgery attempts have the factor $q_v$.
 
 The theorems for \texttt{CBC-MAC} hold for every prefix-free set of nonempty messages of at most
 $\ell$ blocks. A set of messages is prefix-free if no message of the set is a proper prefix of
@@ -435,11 +435,12 @@ Result & Scheme & Notion & Term $\varepsilon$ & Sect. \\
   & $(q \cdot \ell)^2/2^{129} + {}$\newline
     $q_v \cdot (((q+1) \cdot \ell)^2/2^{129} + 1/2^{8t})$
   & \ref{sec:ind-cca} \\
-\texttt{ctr\_cmac\_ind\_cca} & \texttt{CTR} then \texttt{CMAC}, $n$ blocks & \texttt{IND-CCA}
+\texttt{ctr\_cmac\_ind\_cca} & \texttt{CTR} then \texttt{CMAC}, $n \le 2^{128}$ blocks
+  & \texttt{IND-CCA}
   & $n \cdot q^2/2^{128} + {}$\newline
     $q_v \cdot (((q+1) \cdot (n+1) + 1)^2/2^{129} + 1/2^{128})$
   & \ref{sec:etm-ctr-cmac} \\
-\texttt{ctr\_cmac\_ind\_cca\_direct} & \texttt{CTR} then \texttt{CMAC}, $n$ blocks
+\texttt{ctr\_cmac\_ind\_cca\_direct} & \texttt{CTR} then \texttt{CMAC}, $n \le 2^{128}$ blocks
   & \texttt{IND-CCA}
   & $n \cdot q^2/2^{128} + {}$\newline
     $((q+q_v) \cdot (n+1) + 1)^2/2^{129} + q_v/2^{128}$
@@ -449,8 +450,8 @@ Result & Scheme & Notion & Term $\varepsilon$ & Sect. \\
   & $r^2/2^{128}$ for $r$ queries to the cipher & \ref{sec:prf} \\
 \texttt{prf\_imp\_upf} & any MAC & \texttt{UPF} from \texttt{PRF} & $1/|\mathit{tags}|$
   & \ref{sec:mac-notions} \\
-\texttt{prf\_imp\_upfs} & any MAC & \texttt{UPF} from \texttt{PRF}, $q_v$ attempts
-  & $q_v/|\mathit{tags}|$ & \ref{sec:mac-attempts} \\
+\texttt{prf\_imp\_upfs} & any MAC & \texttt{UPF} from \texttt{PRF}
+  & $q_v/|\mathit{tags}|$ for $q_v$ attempts & \ref{sec:mac-attempts} \\
 \texttt{upfs\_le\_upf} & any MAC & \texttt{UPF}
   & factor $q_v$ for $q_v$ attempts & \ref{sec:mac-attempts} \\
 \texttt{upfs\_verdict} & any MAC & \texttt{UPF}
@@ -459,8 +460,9 @@ Result & Scheme & Notion & Term $\varepsilon$ & Sect. \\
   & none: equal to the advantage of a reduction against the mode & \ref{sec:etm} \\
 \texttt{etm\_int\_ctxt} & Encrypt-then-MAC & \texttt{INT-CTXT} & none: reduction to the MAC
   & \ref{sec:etm} \\
-\texttt{etm\_int\_ctxts} & Encrypt-then-MAC & \texttt{INT-CTXT}, $q_v$ attempts
-  & none: equal to the advantage of a reduction against the MAC & \ref{sec:etm-ctr-cmac} \\
+\texttt{etm\_int\_ctxts} & Encrypt-then-MAC & \texttt{INT-CTXT}
+  & none for $q_v$ attempts: equal to the advantage of a reduction against the MAC
+  & \ref{sec:etm-ctr-cmac} \\
 \texttt{aead\_int\_ctxts\_le\_ctxt} & any AEAD mode & \texttt{INT-CTXT}
   & factor $q_v$ for $q_v$ attempts & \ref{sec:ind-cca} \\
 \texttt{aead\_int\_ctxts\_verdict} & any AEAD mode & \texttt{INT-CTXT}

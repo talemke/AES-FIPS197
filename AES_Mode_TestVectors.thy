@@ -248,6 +248,7 @@ subsection \<open>CCM (SP 800-38C, Appendix C)\<close>
 text \<open>The four examples use AES-128 under one key. They differ in these lengths:
     \<^item> tags of 4, 6, 8 and 14 bytes;
     \<^item> nonces of 7, 8, 12 and 13 bytes;
+    \<^item> associated data of 8, 16, 20 and 65536 bytes;
     \<^item> payloads of 4, 16, 24 and 32 bytes.
 
   The ciphertext of the standard is the encrypted payload followed by the encrypted tag. The

@@ -43,7 +43,7 @@ subsection \<open>Bytes and Blocks\<close>
 
 text \<open>Byte strings are split into 16-byte blocks, most significant byte first as in
   FIPS 197. The modes apply @{text blocks_of} only to strings whose length is a multiple of 16.
-  For another length, the last block would have leading zero bytes.\<close>
+  For another length, the last block has leading zero bytes.\<close>
 
 fun chunks :: "nat \<Rightarrow> 'a list \<Rightarrow> 'a list list" where
   "chunks n [] = []"

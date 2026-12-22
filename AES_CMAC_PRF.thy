@@ -725,10 +725,11 @@ qed
 
 subsubsection \<open>Coefficient Maps are Injective Linear Maps\<close>
 
-text \<open>Doubling is multiplication by 2 in @{text "GF(2\<^sup>1\<^sup>2\<^sup>8)"}. The maps that occur in a collision
-  of two inputs multiply by @{text "1, \<dots>, 7"}. Multiplication by 1 is the identity. All of these
-  maps are linear, so each is injective if it maps no nonzero block to 0. The proofs below work on
-  the bits of @{const dbl} and need no evaluation.
+text \<open>Doubling is multiplication by 2 in @{text "GF(2\<^sup>1\<^sup>2\<^sup>8)"}. Let @{text x} be the element 2,
+  so that @{text "3 = 1 + x"}, @{text "5 = 1 + x\<^sup>2"} and @{text "7 = 1 + x + x\<^sup>2"}. The maps that
+  occur in a collision of two inputs multiply by @{text "1, \<dots>, 7"}. Multiplication by 1 is the
+  identity. All of these maps are linear, so each is injective if it maps no nonzero block to 0.
+  The proofs below work on the bits of @{const dbl} and need no evaluation.
     \<^item> Doubling maps no nonzero block to 0 or to itself, and its threefold iteration has no nonzero
       fixed point. Therefore multiplication by 2, by 3 and by @{text "1 + x\<^sup>3"} is injective.
     \<^item> Multiplication by 4, 5 and 6 is a composition of these maps. First, @{text "4 = 2 \<cdot> 2"}.
