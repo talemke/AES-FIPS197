@@ -73,6 +73,61 @@ lemma length_xor_bytes [simp]: "length (xor_bytes a b) = min (length a) (length 
 lemma xor_bytes_cancel [simp]: "length a \<le> length b \<Longrightarrow> xor_bytes (xor_bytes a b) b = a"
   by (induct a arbitrary: b) (auto simp: xor_bytes_def Suc_le_length_iff xor.assoc)
 
+text \<open>The next lemmas relate @{const blocks_of} and @{const bytes_of_block}. For a string whose
+  length is a multiple of 16, the bytes of its blocks are the string.\<close>
+
+lemma bytes_of_block_of_bytes: "length bs = 16 \<Longrightarrow> bytes_of_block (of_bytes bs :: block) = bs"
+  by (rule nth_equalityI) (simp_all add: bytes_of_block_def byte_at_of_bytes)
+
+lemma of_bytes_bytes_of_block: "of_bytes (bytes_of_block b) = b"
+proof (rule bit_word_eqI)
+  fix n
+  assume "n < LENGTH(128)"
+  then have n: "n < 128"
+    by simp
+  then have k: "n div 8 < 16"
+    by simp
+  then have "128 - 8 * Suc (15 - n div 8) = 8 * (n div 8)"
+    by (simp add: diff_mult_distrib2)
+  then have e: "128 - 8 * Suc (15 - n div 8) + n mod 8 = n"
+    by simp
+  have "rev (bytes_of_block b) ! (n div 8) = byte_at b (15 - n div 8)"
+    using k by (simp add: bytes_of_block_def rev_nth)
+  then show "bit (of_bytes (bytes_of_block b) :: block) n \<longleftrightarrow> bit b n"
+    using n e by (simp add: bit_of_bytes bit_byte_at)
+qed
+
+lemma concat_blocks_of: "16 dvd length xs \<Longrightarrow> concat (map bytes_of_block (blocks_of xs)) = xs"
+proof (induct "16 :: nat" xs rule: chunks.induct)
+  case 1
+  then show ?case
+    by (simp add: blocks_of_def)
+next
+  case (2 v va)
+  let ?xs = "v # va"
+  have len: "16 \<le> length ?xs"
+    using "2.prems" by (auto dest: dvd_imp_le)
+  have "16 dvd length ?xs - 16"
+    using "2.prems" by (rule dvd_diff_nat) simp
+  then have "16 dvd length (drop 16 ?xs)"
+    by (simp only: length_drop)
+  then have IH: "concat (map bytes_of_block (blocks_of (drop 16 ?xs))) = drop 16 ?xs"
+    using "2.hyps" by simp
+  have "blocks_of ?xs = of_bytes (take 16 ?xs) # blocks_of (drop 16 ?xs)"
+    by (simp add: blocks_of_def del: take_Suc_Cons drop_Suc_Cons)
+  then show ?case
+    using IH len by (simp add: bytes_of_block_of_bytes del: take_Suc_Cons drop_Suc_Cons)
+qed
+
+lemma blocks_of_inj: "16 dvd length A \<Longrightarrow> 16 dvd length A' \<Longrightarrow> blocks_of A = blocks_of A' \<Longrightarrow> A = A'"
+  by (drule arg_cong[where f = "\<lambda>bs. concat (map bytes_of_block bs)"]) (simp add: concat_blocks_of)
+
+lemma length_concat_bytes: "length (concat (map bytes_of_block bs)) = 16 * length bs"
+  by (induct bs) simp_all
+
+lemma length_blocks_of: "16 dvd length xs \<Longrightarrow> 16 * length (blocks_of xs) = length xs"
+  using length_concat_bytes[of "blocks_of xs"] by (simp add: concat_blocks_of)
+
 
 subsection \<open>Confidentiality Modes\<close>
 

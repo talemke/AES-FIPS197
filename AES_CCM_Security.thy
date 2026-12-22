@@ -33,7 +33,7 @@ text \<open>\<^latex>\<open>\label{sec:ccm}\<close>This subsection proves that \
       succeeds with probability at most @{text "1/2\<^sup>8\<^sup>t"}.\<close>
 
 theory AES_CCM_Security
-  imports AES_CMAC_PRF AES_CTR_IND_CPA AES_CBC_IND_CPA
+  imports AES_CBC_MAC_PRF AES_CPA_Reduction
 begin \<comment> \<open>begin-theory \<open>AES_CCM_Security\<close>\<close>
 
 unbundle bit_operations_syntax

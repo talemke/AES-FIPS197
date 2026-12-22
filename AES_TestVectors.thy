@@ -16,8 +16,9 @@ text \<open>\<^latex>\<open>\label{sec:vectors}\<close>This appendix checks the 
   cipher is not checked, because this document does not define that variant.
 
   The appendix also checks one design criterion of the S-box by evaluation: the S-box has no
-  fixed point and no opposite fixed point (\<^latex>\<open>Section~\ref{sec:sbox-fixed}\<close>). No theorem
-  outside this appendix trusts the code generator.
+  fixed point and no opposite fixed point (\<^latex>\<open>Section~\ref{sec:sbox-fixed}\<close>).
+  \<^latex>\<open>Appendix~\ref{sec:mode-vectors}\<close> checks the modes. No theorem outside the two
+  appendices trusts the code generator.
 
   A state is written as the block that holds it, column by column, as in FIPS 197. In the text of
   this appendix, Appendix A.1 or Appendix C.2 is an appendix of FIPS 197. Section A.1 or

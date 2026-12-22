@@ -15,34 +15,6 @@ text \<open>The reduction @{const cpa_reduction} runs the adversary with the ora
   random function is the oracle, the reduction plays a game whose oracle runs the mode on the
   lazily sampled table.\<close>
 
-text \<open>The next lemmas are about XOR on blocks. XOR with a fixed block can be canceled. The
-  one-time pad on one block maps the uniform distribution to itself.\<close>
-
-lemma xor_left_cancel_block: "((x :: block) XOR a = x XOR b) \<longleftrightarrow> a = b"
-  by (auto simp: bit_eq_iff bit_xor_iff)
-
-lemma xor_right_cancel_block: "(a XOR (x :: block) = b XOR x) \<longleftrightarrow> a = b"
-  by (auto simp: bit_eq_iff bit_xor_iff)
-
-lemma xor_uniform_block:
-    "map_spmf (\<lambda>y. x XOR y) (spmf_of_set UNIV) = spmf_of_set (UNIV :: block set)"
-proof -
-  have "inj (\<lambda>y :: block. x XOR y)"
-    by (rule injI) (simp add: xor_left_cancel_block)
-  moreover have "range (\<lambda>y :: block. x XOR y) = UNIV"
-    by (auto intro: image_eqI[where x = "x XOR _"])
-  ultimately show ?thesis
-    by simp
-qed
-
-text \<open>If one event implies another event on the support of a distribution, then the first event
-  is at most as probable as the second event.\<close>
-
-lemma measure_spmf_mono_support:
-  "(\<And>x. x \<in> set_spmf p \<Longrightarrow> P x \<Longrightarrow> Q x) \<Longrightarrow>
-    measure (measure_spmf p) {x. P x} \<le> measure (measure_spmf p) {x. Q x}"
-  by (rule measure_spmf.finite_measure_mono_AE) auto
-
 context block_cipher
 begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
@@ -110,9 +82,7 @@ proof -
     by simp
 qed
 
-text \<open>The games with uniform answers need two tools. The first tool is a list of @{text n}
-  uniform blocks. The second tool is a coupling of two terminating distributions that relates every
-  pair of outcomes.\<close>
+text \<open>The games with uniform answers use a list of @{text n} uniform blocks.\<close>
 
 primrec uniform_blocks :: "nat \<Rightarrow> block list spmf" where
   "uniform_blocks 0 = return_spmf []"
@@ -124,17 +94,6 @@ primrec uniform_blocks :: "nat \<Rightarrow> block list spmf" where
 
 lemma lossless_uniform_blocks: "lossless_spmf (uniform_blocks n)"
   by (induct n) simp_all
-
-lemma rel_spmf_lossless:
-  assumes "lossless_spmf p" and "lossless_spmf q"
-    and "\<And>x y. x \<in> set_spmf p \<Longrightarrow> y \<in> set_spmf q \<Longrightarrow> R x y"
-  shows "rel_spmf R p q"
-proof -
-  have "rel_spmf R (map_spmf fst (pair_spmf p q)) (map_spmf snd (pair_spmf p q))"
-    unfolding spmf_rel_map by (rule rel_spmf_reflI) (auto intro: assms(3))
-  then show ?thesis
-    using assms(1,2) by (simp add: lossless_weight_spmfD)
-qed
 
 text \<open>By (R) and (I), the advantage against the mode is at most the sum of two values. The
   first value is the advantage of the reduction. The second value is the distance of the game

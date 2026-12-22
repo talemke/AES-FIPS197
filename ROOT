@@ -9,10 +9,12 @@ session AES = CryptHOL +
     AES
     AES_CBC_IND_CPA
     AES_CBC_MAC_PRF
+    AES_CCA_Composition
     AES_CCM_Security
     AES_CMAC_PRF
     AES_CPA_Reduction
     AES_CTR_IND_CPA
+    AES_EtM_CTR_CMAC
     AES_IND_CCA
     AES_Library_Notions
     AES_MAC_Reduction
@@ -22,6 +24,7 @@ session AES = CryptHOL +
     AES_Mode_CMAC
     AES_Mode_CTR
     AES_Mode_ECB
+    AES_Mode_TestVectors
     AES_Modes
     AES_PRP_Bounds
     AES_Security

@@ -9,7 +9,7 @@ text \<open>\<^latex>\<open>\label{sec:security}\<close>This section states and 
     \<^item> It defines the games, proves the generic results and instantiates the setting for AES
       (\<^latex>\<open>Sections~\ref{sec:conventions} to~\ref{sec:aes-inst}\<close>).
     \<^item> It gives the reductions and the proofs of the main theorems
-      (\<^latex>\<open>Sections~\ref{sec:cpa-red} to~\ref{sec:library-notions}\<close>).
+      (\<^latex>\<open>Sections~\ref{sec:cpa-red} to~\ref{sec:etm-ctr-cmac}\<close>).
     \<^item> It states the main theorems relative to the cipher as a pseudo-random permutation
       (\<^latex>\<open>Section~\ref{sec:prp-bounds}\<close>).\<close>
 
@@ -216,7 +216,12 @@ text \<open>\<^citet>\<open>BN00\<close> define two notions of integrity for an 
   \<^latex>\<open>\[\mathrm{Adv}(\texttt{IND-CCA}) \;\le\; \mathrm{Adv}(\texttt{IND-CPA})\<close>
   \<^latex>\<open>+ q_v \cdot \mathrm{Adv}(\texttt{INT-CTXT}) ,\]\<close>
   where @{text "q\<^sub>v"} is the number of decryption queries and the \<^latex>\<open>\texttt{INT-CTXT}\<close> game
-  admits one attempt.\<close>
+  admits one attempt.
+
+  A locale holds the proofs of both statements (\<^latex>\<open>Section~\ref{sec:cca-composition}\<close>).
+  \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> instantiates the locale for AEAD modes.
+  \<^latex>\<open>Section~\ref{sec:library-notions}\<close> instantiates it for the Encrypt-then-MAC
+  composition.\<close>
 
 paragraph \<open>Relations between the notions.\<close>
 
@@ -232,11 +237,15 @@ text \<open>The results of this section relate the notions as follows.
       composition is \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close> (@{text etm_ind_cpa},
       @{text etm_int_ctxt}). Therefore it is \<^latex>\<open>\texttt{IND-CCA}\<close> in the game of the library by
       the theorem of \<^citet>\<open>BN00\<close> cited above (@{text etm_ind_cca} in
-      \<^latex>\<open>Section~\ref{sec:library-notions}\<close>).
+      \<^latex>\<open>Section~\ref{sec:library-notions}\<close>). For \<^latex>\<open>\texttt{CTR}\<close> with
+      \<^latex>\<open>\texttt{CMAC}\<close>, this gives @{text ctr_cmac_ind_cca}
+      (\<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close>).
     \<^item> Let an adversary against an AEAD mode have @{text "q\<^sub>v"} forgery attempts. Then its
       \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage is at most @{text "q\<^sub>v"} times the advantage of a
       reduction with one attempt (@{text aead_int_ctxts_le_ctxt}). For \<^latex>\<open>\texttt{CCM}\<close>,
-      this gives @{text ccm_int_ctxts}.
+      this gives @{text ccm_int_ctxts}. For an adversary that terminates, the advantage does
+      not change if the oracle answers each attempt with a verdict
+      (@{text aead_int_ctxts_verdict}).
     \<^item> If an AEAD mode is \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close>, then it is
       \<^latex>\<open>\texttt{IND-CCA}\<close> (@{text aead_ind_cca}). In particular, \<^latex>\<open>\texttt{CCM}\<close> is
       \<^latex>\<open>\texttt{IND-CCA}\<close> (@{text ccm_ind_cca}).
@@ -282,10 +291,15 @@ text \<open>\<^latex>\<open>\label{sec:method}\<close>The security proofs for th
       depend on the hidden bit. Therefore every terminating adversary guesses the bit with
       probability one half.
 
-  The steps (R) and (I) are the same for all modes of one kind. They are proved once, in three
-  places. \<^latex>\<open>Section~\ref{sec:cpa-red}\<close> covers the \<^latex>\<open>\texttt{IND-CPA}\<close> notion of the confidentiality
-  modes. \<^latex>\<open>Section~\ref{sec:mac-red}\<close> covers the \<^latex>\<open>\texttt{PRF}\<close> notion of the MACs.
-  \<^latex>\<open>Section~\ref{sec:ccm}\<close> covers the two notions of \<^latex>\<open>\texttt{CCM}\<close>. The coupling of step (B) uses
+  The steps (R) and (I) are the same for the modes of one kind.
+  \<^latex>\<open>Section~\ref{sec:cpa-red}\<close> proves them for the \<^latex>\<open>\texttt{IND-CPA}\<close> notion of the
+  confidentiality modes. \<^latex>\<open>Section~\ref{sec:mac-red}\<close> proves them for the
+  \<^latex>\<open>\texttt{PRF}\<close> notion of a MAC whose reduction has no state. This MAC is
+  \<^latex>\<open>\texttt{CBC-MAC}\<close>. The reduction for \<^latex>\<open>\texttt{CMAC}\<close> has a state, and
+  \<^latex>\<open>Section~\ref{sec:cmac}\<close> proves the two steps for it.
+  \<^latex>\<open>Section~\ref{sec:ccm}\<close> covers the two notions of \<^latex>\<open>\texttt{CCM}\<close>.
+
+  The coupling of step (B) uses
   the rules of CryptHOL for oracles that are bisimilar until a flag is set (theory
   @{text GPV_Bisim}).\<close>
 
@@ -439,9 +453,10 @@ text \<open>A reduction to the block cipher runs a mode without the key. It asks
   the oracle versions of the modes. If they run with the oracle @{text "\<lambda>x. E x"}, they compute
   the functions of \<^latex>\<open>Section~\ref{sec:modes}\<close>.
 
-  Two functions are parts of other functions. @{text cbc_chain_gpv} returns the last chaining
-  value of a list of blocks. @{text query_all} asks one query for each block of a list. The first
-  query of @{text cmac_gpv} is the block 0, whose answer gives the subkeys.
+  Three functions are parts of other functions. @{text cbc_chain_gpv} returns the last chaining
+  value of a list of blocks. @{text query_all} asks one query for each block of a list.
+  @{text cmac_keyed_gpv} computes \<^latex>\<open>\texttt{CMAC}\<close> from the value of the cipher at the
+  block 0, which gives the subkeys. The first query of @{text cmac_gpv} is this block.
   \<^latex>\<open>\texttt{ECB}\<close> has no oracle version, because the result for it is an attack
   (\<^latex>\<open>Section~\ref{sec:ecb}\<close>).\<close>
 
@@ -473,17 +488,17 @@ primrec cbc_chain_gpv :: "block \<Rightarrow> block list \<Rightarrow> block bc_
 definition cbc_mac_gpv :: "block list \<Rightarrow> block bc_gpv" where
   "cbc_mac_gpv = cbc_chain_gpv 0"
 
+definition cmac_keyed_gpv :: "block \<Rightarrow> byte list \<Rightarrow> block bc_gpv" where
+  "cmac_keyed_gpv l m =
+     (let k1 = dbl l; k2 = dbl k1;
+          n = max 1 ((length m + 15) div 16);
+          last_bytes = drop (16 * (n - 1)) m;
+          last_block = (if length last_bytes = 16 then of_bytes last_bytes XOR k1
+                        else of_bytes (cmac_pad last_bytes) XOR k2)
+      in cbc_mac_gpv (blocks_of (take (16 * (n - 1)) m) @ [last_block]))"
+
 definition cmac_gpv :: "byte list \<Rightarrow> block bc_gpv" where
-  "cmac_gpv m = do {
-     l \<leftarrow> Pause 0 Done;
-     let k1 = dbl l;
-     let k2 = dbl k1;
-     let n = max 1 ((length m + 15) div 16);
-     let last_bytes = drop (16 * (n - 1)) m;
-     let last_block = (if length last_bytes = 16 then of_bytes last_bytes XOR k1
-                       else of_bytes (cmac_pad last_bytes) XOR k2);
-     cbc_mac_gpv (blocks_of (take (16 * (n - 1)) m) @ [last_block])
-   }"
+  "cmac_gpv m = do { l \<leftarrow> Pause 0 Done; cmac_keyed_gpv l m }"
 
 primrec query_all :: "block list \<Rightarrow> block list bc_gpv" where
   "query_all [] = Done []"
@@ -577,6 +592,24 @@ definition mac_reduction ::
        if V m then do { t \<leftarrow> mac m; Done (Some t, s) } else Done (None, s)) \<A> ();
      Done b
    }"
+
+text \<open>The reduction for \<^latex>\<open>\texttt{CMAC}\<close> has a state. The state is empty, or it holds the
+  answer of the oracle to the block 0. The reduction asks for this answer at the first admissible
+  message. Thus it asks for the subkeys only once. It has no argument for the oracle version,
+  because it uses @{text cmac_keyed_gpv}.\<close>
+
+definition cmac_callee :: "(byte list \<Rightarrow> bool) \<Rightarrow> block option \<Rightarrow> byte list \<Rightarrow>
+    (block option \<times> block option, block, block) gpv" where
+  "cmac_callee V s m =
+     (if V m then do {
+        l \<leftarrow> (case s of None \<Rightarrow> Pause 0 Done | Some l \<Rightarrow> Done l);
+        t \<leftarrow> cmac_keyed_gpv l m;
+        Done (Some t, Some l)
+      } else Done (None, s))"
+
+definition cmac_reduction ::
+    "(byte list \<Rightarrow> bool) \<Rightarrow> (byte list, block) mac_adversary \<Rightarrow> bool bc_gpv" where
+  "cmac_reduction V \<A> = do { (b, _) \<leftarrow> inline (cmac_callee V) \<A> None; Done b }"
 
 text \<open>The next reduction turns a forger into an adversary against the MAC as a pseudo-random
   function. It checks the forgery with one more query.\<close>
@@ -715,7 +748,7 @@ lemma lossless_inline_all:
 
 text \<open>The next lemma is the coupling of step (B) for an interface that admits every query. It
   is lemma @{text exec_gpv_oracle_bisim_bad} of CryptHOL with the trivial invariant.
-  \<^latex>\<open>Sections~\ref{sec:ind-cca} and~\ref{sec:library-notions}\<close> use it for adversaries with two
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close> uses it for adversaries with two
   oracles. For these adversaries, the interface is @{text "\<I>_full \<oplus>\<^sub>\<I> \<I>_full"}.\<close>
 
 lemma exec_gpv_oracle_bisim_bad_trivial:
@@ -870,6 +903,52 @@ lemma cbc_mac_reduction_lossless:
   "lossless_gpv \<I>_full \<A> \<Longrightarrow> lossless_gpv \<I>_full (mac_reduction cbc_mac_gpv V \<A>)"
   by (rule mac_reduction_lossless[OF _ cbc_mac_gpv_lossless])
 
+
+subsection \<open>Auxiliary Lemmas\<close>
+
+text \<open>The proofs of several modes use the lemmas of this subsection.\<close>
+
+text \<open>The next lemmas are about XOR on blocks. XOR with a fixed block can be canceled. The
+  one-time pad on one block maps the uniform distribution to itself.\<close>
+
+lemma xor_left_cancel_block: "((x :: block) XOR a = x XOR b) \<longleftrightarrow> a = b"
+  by (auto simp: bit_eq_iff bit_xor_iff)
+
+lemma xor_right_cancel_block: "(a XOR (x :: block) = b XOR x) \<longleftrightarrow> a = b"
+  by (auto simp: bit_eq_iff bit_xor_iff)
+
+lemma xor_uniform_block:
+    "map_spmf (\<lambda>y. x XOR y) (spmf_of_set UNIV) = spmf_of_set (UNIV :: block set)"
+proof -
+  have "inj (\<lambda>y :: block. x XOR y)"
+    by (rule injI) (simp add: xor_left_cancel_block)
+  moreover have "range (\<lambda>y :: block. x XOR y) = UNIV"
+    by (auto intro: image_eqI[where x = "x XOR _"])
+  ultimately show ?thesis
+    by simp
+qed
+
+text \<open>If one event implies another event on the support of a distribution, then the first event
+  is at most as probable as the second event.\<close>
+
+lemma measure_spmf_mono_support:
+  "(\<And>x. x \<in> set_spmf p \<Longrightarrow> P x \<Longrightarrow> Q x) \<Longrightarrow>
+    measure (measure_spmf p) {x. P x} \<le> measure (measure_spmf p) {x. Q x}"
+  by (rule measure_spmf.finite_measure_mono_AE) auto
+
+text \<open>Two terminating distributions have a coupling for every relation that holds for all pairs
+  of their outcomes.\<close>
+
+lemma rel_spmf_lossless:
+  assumes "lossless_spmf p" and "lossless_spmf q"
+    and "\<And>x y. x \<in> set_spmf p \<Longrightarrow> y \<in> set_spmf q \<Longrightarrow> R x y"
+  shows "rel_spmf R p q"
+proof -
+  have "rel_spmf R (map_spmf fst (pair_spmf p q)) (map_spmf snd (pair_spmf p q))"
+    unfolding spmf_rel_map by (rule rel_spmf_reflI) (auto intro: assms(3))
+  then show ?thesis
+    using assms(1,2) by (simp add: lossless_weight_spmfD)
+qed
 
 subsection \<open>Block Ciphers\<close>
 
@@ -1173,16 +1252,17 @@ proof -
     unfolding mac_prf_advantage_def by linarith
 qed
 
-text \<open>The game admits a single forgery attempt. For @{text "q\<^sub>v"} attempts, the proof above
-  needs an invariant on the messages that the forger has guessed. The bound is then the
-  \<^latex>\<open>\texttt{PRF}\<close> advantage plus @{text "q\<^sub>v"} divided by the number of tags. This direct
-  proof is not formalized here.
+text \<open>The game admits a single forgery attempt. For @{text "q\<^sub>v"} attempts, the proof above needs
+  an invariant on the messages that the forger has guessed. The bound is then the \<^latex>\<open>\texttt{PRF}\<close>
+  advantage plus @{text "q\<^sub>v"} divided by the number of tags. This direct proof is not formalized
+  here.
 
   A weaker bound follows from the theorem above: @{text "q\<^sub>v"} attempts succeed with at most
   @{text "q\<^sub>v"} times the probability of one attempt. Lemma @{text upf.advantage_advantage1} of
   \<^citet>\<open>LSB17\<close> proves this for their game, which has no predicate @{text V}. The proof uses their
-  theory @{text Guessing_Many_One}. \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> instantiates that theory for
-  AEAD modes. The instance for @{text upf_game} is not formalized here.\<close>
+  theory @{text Guessing_Many_One}. \<^latex>\<open>Section~\ref{sec:cca-composition}\<close> instantiates that theory
+  for the forgery attempts against an encryption scheme. The instance for @{text upf_game} is not
+  formalized here.\<close>
 
 text \<open>\<^latex>\<open>\texttt{CBC-MAC}\<close> is a pseudo-random function on every prefix-free set of nonempty
   messages of at most @{text len} blocks (theorem @{text cbc_mac_prf} in
@@ -1235,6 +1315,62 @@ proof -
     by (rule lossless_inline[where \<I> = \<I>_full]) (simp_all add: assms)
   then show ?thesis
     unfolding upf_reduction_def by (auto simp: split_def intro!: lossless_bind_gpvI)
+qed
+
+text \<open>A MAC can take its message through an encoding. The MAC @{text "mac_encode f T"} applies
+  the MAC @{text T} to the encoding @{text "f x"} of a message @{text x}. Let the encoding be
+  injective. Then a forger against @{text "mac_encode f T"} is a forger against @{text T} that
+  encodes its queries and its forgery. The two forgers have the same advantage.\<close>
+
+definition mac_encode :: "('a \<Rightarrow> 'm) \<Rightarrow> ('b, 'm, 't) mac_mode \<Rightarrow> ('b, 'a, 't) mac_mode" where
+  "mac_encode f T = MAC_Mode (\<lambda>E x. mac_tag T E (f x))"
+
+definition encode_forger :: "('a \<Rightarrow> 'm) \<Rightarrow> ('a, 't) forger \<Rightarrow> ('m, 't) forger" where
+  "encode_forger f \<A> = map_gpv' (map_prod f id) f id \<A>"
+
+lemma encode_forger_bounded:
+  assumes "interaction_any_bounded_by \<A> q"
+  shows "interaction_any_bounded_by (encode_forger f \<A>) q"
+  unfolding encode_forger_def by (rule interaction_any_bounded_by_map_gpv'[OF assms surj_id])
+
+lemma encode_forger_lossless:
+  assumes "lossless_gpv \<I>_full \<A>"
+  shows "lossless_gpv \<I>_full (encode_forger f \<A>)"
+  using assms by (simp add: encode_forger_def map_gpv_conv_map_gpv'[symmetric])
+
+lemma upf_advantage_mac_encode:
+  assumes "inj f"
+  shows "upf_advantage (mac_encode f T) (\<lambda>x. V (f x)) \<A> = upf_advantage T V (encode_forger f \<A>)"
+proof -
+  have run: "rel_spmf (rel_prod (\<lambda>x y. y = map_prod f id x) (\<lambda>L M. M = f ` L))
+      (exec_gpv (tag_oracle (mac_encode f T) (\<lambda>x. V (f x)) k) \<A> {})
+      (exec_gpv (tag_oracle T V k) (encode_forger f \<A>) {})" for k
+  proof (rule exec_gpv_parametric'[where CALL = "\<lambda>x y. y = f x" and R = "(=)",
+        THEN rel_funD, THEN rel_funD, THEN rel_funD])
+    show "rel_fun (\<lambda>L M. M = f ` L) (rel_fun (\<lambda>x y. y = f x)
+        (rel_spmf (rel_prod (=) (\<lambda>L M. M = f ` L))))
+        (tag_oracle (mac_encode f T) (\<lambda>x. V (f x)) k) (tag_oracle T V k)"
+      by (auto simp: rel_fun_def tag_oracle_def mac_encode_def)
+    have "rel_gpv'' (\<lambda>x y. map_prod f id y = map_prod f id x) (\<lambda>c d. f d = f c) (=) \<A> \<A>"
+      unfolding rel_gpv_conv_rel_gpv''[symmetric] by (rule gpv.rel_refl) simp_all
+    then show "rel_gpv'' (\<lambda>x y. y = map_prod f id x) (\<lambda>x y. y = f x) (=) \<A> (encode_forger f \<A>)"
+      by (simp add: encode_forger_def map_gpv'_id)
+  qed simp
+  have "rel_spmf (=) (upf_game (mac_encode f T) (\<lambda>x. V (f x)) \<A>)
+      (upf_game T V (encode_forger f \<A>))"
+    unfolding upf_game_def
+  proof (intro rel_spmf_bind_reflI)
+    fix k
+    show "rel_spmf (=)
+        (exec_gpv (tag_oracle (mac_encode f T) (\<lambda>x. V (f x)) k) \<A> {} \<bind> (\<lambda>((m, t), L).
+          return_spmf (V (f m) \<and> m \<notin> L \<and> mac_tag (mac_encode f T) (cipher k) m = t)))
+        (exec_gpv (tag_oracle T V k) (encode_forger f \<A>) {} \<bind> (\<lambda>((m, t), L).
+          return_spmf (V m \<and> m \<notin> L \<and> mac_tag T (cipher k) m = t)))"
+      by (rule rel_spmf_bindI[OF run])
+        (auto simp: mac_encode_def inj_image_mem_iff[OF assms])
+  qed
+  then show ?thesis
+    by (simp add: upf_advantage_def spmf_rel_eq)
 qed
 
 

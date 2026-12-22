@@ -31,12 +31,11 @@ text \<open>\<^latex>\<open>\label{sec:cmac}\<close>This subsection proves that 
   @{text l}. The node @{text cz} adds one node to the tree, which gives the term
   @{text "(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.
 
-  The tree has at most @{text "q \<cdot> len + 1"} nodes, but the reduction asks for @{text l} once for
-  each message. Therefore the reduction makes up to @{text "q \<cdot> (len + 1)"} queries. Relative to a
-  pseudo-random permutation, the term of @{text prf_le_prp} for these queries adds to the
-  collision term. The sum is
-  \<^latex>\<open>\mbox{\<close>@{text "(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8 + (q \<cdot> (len + 1))\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close>, which is
-  about @{text "2(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (theorem @{text cmac_prf_prp} in
+  The reduction asks the cipher for @{text l} at the first admissible message and keeps the
+  answer. Therefore the reduction makes at most @{text "q \<cdot> len + 1"} queries. This number is also
+  the bound on the nodes of the tree. Relative to a pseudo-random permutation, the term of
+  @{text prf_le_prp} for these queries adds to the collision term. The sum is
+  @{text "2(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (theorem @{text cmac_prf_prp} in
   \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close>).
 
   \<^citet>\<open>\<open>Lemma 5.2\<close> in IK03\<close> prove the term @{text "(5 \<cdot> len\<^sup>2 + 1) \<cdot> q\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} relative to
@@ -182,7 +181,7 @@ proof -
 qed
 
 lemma cmac_gpv_path: "cmac_gpv x = Pause 0 (\<lambda>l. cbc_mac_gpv (map (mlabel l) (cmac_path x)))"
-  by (simp add: cmac_gpv_def cmac_path_mlabel Let_def)
+  by (simp add: cmac_gpv_def cmac_keyed_gpv_def cmac_path_mlabel Let_def)
 
 context block_cipher
 begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
@@ -442,31 +441,6 @@ text \<open>The path of a message determines the message. The reason is that the
   than a block. Also, only the last label of a path is not @{const Inner}. These two properties
   of paths replace the prefix-freeness argument of \<^latex>\<open>\texttt{CBC-MAC}\<close>.\<close>
 
-lemma bytes_of_block_of_bytes: "length bs = 16 \<Longrightarrow> bytes_of_block (of_bytes bs :: block) = bs"
-  by (rule nth_equalityI) (simp_all add: bytes_of_block_def byte_at_of_bytes)
-
-lemma concat_blocks_of: "16 dvd length xs \<Longrightarrow> concat (map bytes_of_block (blocks_of xs)) = xs"
-proof (induct "16 :: nat" xs rule: chunks.induct)
-  case 1
-  then show ?case
-    by (simp add: blocks_of_def)
-next
-  case (2 v va)
-  let ?xs = "v # va"
-  have len: "16 \<le> length ?xs"
-    using "2.prems" by (auto dest: dvd_imp_le)
-  have "16 dvd length ?xs - 16"
-    using "2.prems" by (rule dvd_diff_nat) simp
-  then have "16 dvd length (drop 16 ?xs)"
-    by (simp only: length_drop)
-  then have IH: "concat (map bytes_of_block (blocks_of (drop 16 ?xs))) = drop 16 ?xs"
-    using "2.hyps" by simp
-  have "blocks_of ?xs = of_bytes (take 16 ?xs) # blocks_of (drop 16 ?xs)"
-    by (simp add: blocks_of_def del: take_Suc_Cons drop_Suc_Cons)
-  then show ?case
-    using IH len by (simp add: bytes_of_block_of_bytes del: take_Suc_Cons drop_Suc_Cons)
-qed
-
 lemma length_cmac_pad: "length xs < 16 \<Longrightarrow> length (cmac_pad xs) = 16"
   by (simp add: cmac_pad_def)
 
@@ -509,9 +483,6 @@ lemma cmac_split_len:
   defines "n \<equiv> max 1 ((L + 15) div 16)"
   shows "16 * (n - 1) \<le> L" and "L - 16 * (n - 1) \<le> 16" and "16 * (n - 1) < L \<or> L = 0"
   unfolding n_def by linarith+
-
-lemma blocks_of_inj: "16 dvd length A \<Longrightarrow> 16 dvd length A' \<Longrightarrow> blocks_of A = blocks_of A' \<Longrightarrow> A = A'"
-  by (drule arg_cong[where f = "\<lambda>bs. concat (map bytes_of_block bs)"]) (simp add: concat_blocks_of)
 
 lemma cmac_label_inj:
   assumes "length lb \<le> 16" and "length lb' \<le> 16"
@@ -601,12 +572,6 @@ lemma butlast_cmac_path: "y \<in> set (butlast (cmac_path m)) \<Longrightarrow> 
 
 text \<open>The last lemmas of this part give the length of a path. For @{text "0 < len"}, the path
   of a message of at most @{text "16 \<cdot> len"} bytes has at most @{text len} labels.\<close>
-
-lemma length_concat_bytes: "length (concat (map bytes_of_block bs)) = 16 * length bs"
-  by (induct bs) simp_all
-
-lemma length_blocks_of: "16 dvd length xs \<Longrightarrow> 16 * length (blocks_of xs) = length xs"
-  using length_concat_bytes[of "blocks_of xs"] by (simp add: concat_blocks_of)
 
 lemma length_cmac_path: "length (cmac_path m) = max 1 ((length m + 15) div 16)"
 proof -
@@ -1403,10 +1368,14 @@ qed
 
 subsubsection \<open>CMAC is a PRF\<close>
 
-text \<open>The reduction of the theorem queries the cipher once for the subkeys and once for each
-  block of the message. A message of at most @{text len} blocks, with @{text "0 < len"}, takes at
-  most @{text "len + 1"} queries. Therefore the reduction takes at most @{text "q \<cdot> (len + 1)"}
-  queries.\<close>
+text \<open>The reduction @{text cmac_reduction} of the theorem has a state. The state is empty until
+  the first admissible message. For that message, the reduction queries the cipher at the block 0
+  and stores the answer. The answer gives the subkeys for all messages.
+
+  For every admissible message, the reduction queries the cipher once for each block. A message
+  of at most @{text len} blocks, with @{text "0 < len"}, takes at most @{text len} such queries.
+  Therefore the reduction makes at most @{text "q \<cdot> len + 1"} queries (lemma
+  @{text cmac_reduction_bounded}).\<close>
 
 lemma cmac_blocks_bounded:
   assumes "length m \<le> 16 * len" and "0 < len" and "length zs \<le> 1"
@@ -1432,39 +1401,237 @@ proof -
       (simp only: length_append; rule ar[OF key n _ assms(3)]; simp)
 qed
 
-lemma cmac_gpv_bounded:
+lemma cmac_keyed_gpv_bounded:
   assumes "length m \<le> 16 * len" and "0 < len"
-  shows "interaction_any_bounded_by (cmac_gpv m) (enat (len + 1))"
-  unfolding cmac_gpv_def Let_def Suc_eq_plus1[symmetric]
-  by (rule any_bounded_Pause_bind) (rule cmac_blocks_bounded[OF assms]; simp)
+  shows "interaction_any_bounded_by (cmac_keyed_gpv l m) (enat len)"
+  unfolding cmac_keyed_gpv_def Let_def by (rule cmac_blocks_bounded[OF assms]) simp
 
-lemma cmac_gpv_lossless: "lossless_gpv \<I>_full (cmac_gpv m)"
-  unfolding cmac_gpv_def Let_def
-  by (auto intro!: lossless_bind_gpvI cbc_mac_gpv_lossless)
+lemma cmac_keyed_gpv_lossless: "lossless_gpv \<I>_full (cmac_keyed_gpv l m)"
+  unfolding cmac_keyed_gpv_def Let_def by (rule cbc_mac_gpv_lossless)
+
+text \<open>An induction on the number of queries of the adversary proves the bound on the queries.
+  The next two lemmas give the step of the induction. The first lemma states that a gpv is its
+  first step followed by the rest. By the second lemma, a bound for @{const inline} follows from
+  the bounds after the first query of the adversary. The third lemma is the induction. Its bound
+  has the query for the subkeys only if the state is empty.\<close>
+
+lemma gpv_first_step:
+  "g = lift_spmf (the_gpv g) \<bind> (\<lambda>r. case r of Pure x \<Rightarrow> Done x | IO m c \<Rightarrow> Pause m c)"
+proof (rule gpv.expand)
+  have "the_gpv (case r of Pure x \<Rightarrow> Done x | IO m c \<Rightarrow> Pause m c) = return_spmf r"
+    for r :: "('a, 'b, 'c \<Rightarrow> ('a, 'b, 'c) gpv) generat"
+    by (cases r) simp_all
+  then show "the_gpv g = the_gpv (lift_spmf (the_gpv g) \<bind>
+      (\<lambda>r. case r of Pure x \<Rightarrow> Done x | IO m c \<Rightarrow> Pause m c))"
+    by (simp add: bind_gpv_sel bind_map_spmf o_def del: bind_gpv_sel')
+qed
+
+lemma any_bounded_inline_step:
+  assumes "\<And>m c. IO m c \<in> set_spmf (the_gpv \<A>) \<Longrightarrow>
+      interaction_any_bounded_by (callee s m \<bind> (\<lambda>(y, s'). inline callee (c y) s')) n"
+  shows "interaction_any_bounded_by (inline callee \<A> s) n"
+proof -
+  have "interaction_any_bounded_by
+      (inline callee (case r of Pure x \<Rightarrow> Done x | IO m c \<Rightarrow> Pause m c) s) n"
+    if "r \<in> set_spmf (the_gpv \<A>)" for r
+    using that assms by (cases r) simp_all
+  then show ?thesis
+    by (subst gpv_first_step[of \<A>]) (simp add: map_lift_spmf[symmetric])
+qed
+
+lemma cmac_inline_bounded:
+  assumes "interaction_any_bounded_by \<A> (enat q)" and "0 < len"
+  shows "interaction_any_bounded_by (inline (cmac_callee (\<lambda>m. length m \<le> 16 * len)) \<A> s)
+    (enat (q * len + (if s = None then 1 else 0)))"
+  using assms(1)
+proof (induction q arbitrary: \<A> s)
+  case 0
+  show ?case
+    by (rule any_bounded_inline_step)
+      (use interaction_bounded_by_contD[OF 0] in \<open>auto simp: zero_enat_def[symmetric]\<close>)
+next
+  case (Suc q)
+  let ?V = "\<lambda>m :: byte list. length m \<le> 16 * len"
+  let ?C = "cmac_callee ?V"
+  show ?case
+  proof (rule any_bounded_inline_step)
+    fix m c
+    assume io: "IO m c \<in> set_spmf (the_gpv \<A>)"
+    have c: "interaction_any_bounded_by (c y) (enat q)" for y
+      using interaction_bounded_by_contD[OF Suc.prems io, of y] by (simp add: one_enat_def)
+    have keyed: "interaction_any_bounded_by
+        (cmac_keyed_gpv l m \<bind> (\<lambda>t. inline ?C (c (Some t)) (Some l))) (enat (len + q * len))"
+      if "?V m" for l
+      by (rule any_bounded_bind[OF cmac_keyed_gpv_bounded[OF that assms(2)]])
+        (use Suc.IH[OF c, of _ "Some l"] in simp)
+    consider (refused) "\<not> ?V m" | (first) "?V m" "s = None" | (later) l where "?V m" "s = Some l"
+      by (cases s) auto
+    then show "interaction_any_bounded_by (?C s m \<bind> (\<lambda>(y, s'). inline ?C (c y) s'))
+        (enat (Suc q * len + (if s = None then 1 else 0)))"
+    proof cases
+      case refused
+      have "interaction_any_bounded_by (inline ?C (c None) s)
+          (enat (Suc q * len + (if s = None then 1 else 0)))"
+        by (rule any_bounded_mono[OF Suc.IH[OF c]]) simp
+      with refused show ?thesis
+        by (simp add: cmac_callee_def)
+    next
+      case first
+      have "interaction_any_bounded_by (Pause 0 Done \<bind>
+          (\<lambda>l. cmac_keyed_gpv l m \<bind> (\<lambda>t. inline ?C (c (Some t)) (Some l))))
+          (enat (Suc (len + q * len)))"
+        by (rule any_bounded_Pause_bind) (rule keyed[OF first(1)])
+      then show ?thesis
+        using first by (simp add: cmac_callee_def bind_gpv_assoc)
+    next
+      case later
+      then show ?thesis
+        using keyed[OF later(1), of l] by (simp add: cmac_callee_def bind_gpv_assoc)
+    qed
+  qed
+qed
 
 lemma cmac_reduction_bounded:
   assumes "interaction_any_bounded_by \<A> (enat q)" and "0 < len"
-  shows "interaction_any_bounded_by (mac_reduction cmac_gpv (\<lambda>m. length m \<le> 16 * len) \<A>)
-    (enat (q * (len + 1)))"
-  by (rule mac_reduction_bounded[OF assms(1)]) (rule cmac_gpv_bounded[OF _ assms(2)]; simp)
+  shows "interaction_any_bounded_by (cmac_reduction (\<lambda>m. length m \<le> 16 * len) \<A>)
+    (enat (q * len + 1))"
+  unfolding cmac_reduction_def
+  by (rule any_bounded_bind_Done) (use cmac_inline_bounded[OF assms, of None] in auto)
 
 lemma cmac_reduction_lossless:
-  "lossless_gpv \<I>_full \<A> \<Longrightarrow>
-    lossless_gpv \<I>_full (mac_reduction cmac_gpv (\<lambda>m. length m \<le> 16 * len) \<A>)"
-  by (rule mac_reduction_lossless[OF _ cmac_gpv_lossless])
+  "lossless_gpv \<I>_full \<A> \<Longrightarrow> lossless_gpv \<I>_full (cmac_reduction V \<A>)"
+  unfolding cmac_reduction_def
+  by (intro lossless_bind_gpvI lossless_inline_all)
+    (auto simp: cmac_callee_def split: option.split
+      intro!: lossless_bind_gpvI cmac_keyed_gpv_lossless)
+
+text \<open>The oracle @{text cmac_red_oracle} answers one message as the reduction does. It runs
+  the callee of the reduction with an oracle for the cipher. A run of the reduction is a run of
+  the adversary with this oracle (lemma @{text run_cmac_reduction}).\<close>
+
+definition cmac_red_oracle :: "('s \<Rightarrow> block \<Rightarrow> (block \<times> 's) spmf) \<Rightarrow> (byte list \<Rightarrow> bool) \<Rightarrow>
+    block option \<times> 's \<Rightarrow> byte list \<Rightarrow> (block option \<times> block option \<times> 's) spmf" where
+  "cmac_red_oracle orac V = (\<lambda>(s, \<sigma>) m.
+     map_spmf (\<lambda>((x, s'), \<sigma>'). (x, s', \<sigma>')) (exec_gpv orac (cmac_callee V s m) \<sigma>))"
+
+lemma run_cmac_reduction:
+  "run_gpv orac (cmac_reduction V \<A>) \<sigma> = run_gpv (cmac_red_oracle orac V) \<A> (None, \<sigma>)"
+  unfolding cmac_reduction_def exec_gpv_bind exec_gpv_inline cmac_red_oracle_def
+  by (simp add: split_def o_def map_spmf_conv_bind_spmf)
 
 context block_cipher
 begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
-lemma exec_prf_cmac_gpv:
-  "exec_gpv (cipher_prf.prf_oracle k) (cmac_gpv x) () = return_spmf (mac_tag \<C>\<M>\<A>\<C> (cipher k) x, ())"
-  by (simp add: cmac_gpv_def exec_gpv_bind cipher_prf.prf_oracle_def exec_prf_cbc_mac_gpv
-      cbc_mac_mode_def
+text \<open>The next two lemmas are step (R). Let the cipher be the oracle. Then the state of the
+  reduction is empty or holds the value of the cipher at the block 0. Therefore the reduction
+  answers every admissible message with its tag, and it plays the real game of
+  @{text mac_prf_advantage}.\<close>
+
+lemma exec_prf_cmac_keyed_gpv:
+  "exec_gpv (cipher_prf.prf_oracle k) (cmac_keyed_gpv (cipher k 0) x) () =
+      return_spmf (mac_tag \<C>\<M>\<A>\<C> (cipher k) x, ())"
+  by (simp add: cmac_keyed_gpv_def exec_prf_cbc_mac_gpv cbc_mac_mode_def
       cmac_mode_def cmac_def cmac_subkeys_def Let_def)
+
+lemma cmac_reduction_game_0:
+  "cipher_prf.game_0 (cmac_reduction V \<A>) =
+      key_gen \<bind> (\<lambda>k. run_gpv (mac_oracle \<C>\<M>\<A>\<C> V k) \<A> ())"
+proof -
+  have "run_gpv (cmac_red_oracle (cipher_prf.prf_oracle k) V) \<A> (None, ()) =
+      run_gpv (mac_oracle \<C>\<M>\<A>\<C> V k) \<A> ()" for k
+  proof (rule run_gpv_oracle_bisim[where X = "\<lambda>s1 _. fst s1 \<in> {None, Some (cipher k 0)}"])
+    fix s1 :: "block option \<times> unit" and s2 :: unit and x
+    assume "fst s1 \<in> {None, Some (cipher k 0)}"
+    then show "rel_spmf (\<lambda>(a, s1') (b, s2'). a = b \<and> fst s1' \<in> {None, Some (cipher k 0)})
+        (cmac_red_oracle (cipher_prf.prf_oracle k) V s1 x) (mac_oracle \<C>\<M>\<A>\<C> V k s2 x)"
+      by (cases s1) (auto simp: cmac_red_oracle_def cmac_callee_def mac_oracle_def exec_gpv_bind
+          prf_oracle_eq exec_prf_cmac_keyed_gpv)
+  qed simp
+  moreover have "cipher_prf.game_0 (cmac_reduction V \<A>) =
+      key_gen \<bind> (\<lambda>k. run_gpv (cipher_prf.prf_oracle k) (cmac_reduction V \<A>) ())"
+    by (simp add: cipher_prf.game_0_def map_spmf_conv_bind_spmf split_def)
+  ultimately show ?thesis
+    by (simp only: run_cmac_reduction)
+qed
+
+text \<open>The next two lemmas are step (I). Let a random function be the oracle. A random function
+  does not change an entry of its table. Therefore the block in the state of the reduction stays
+  the entry of the table at the block 0. The reduction then answers a message as the oracle
+  version @{text cmac_gpv} does with the same table. Thus the reduction plays the game of
+  @{text mac_rf_oracle} for @{text cmac_gpv}.\<close>
+
+lemma random_oracle_keeps:
+  assumes "(y, \<sigma>') \<in> set_spmf (exec_gpv cipher_prf.random_oracle g \<sigma>)" and "\<sigma> x = Some l"
+  shows "\<sigma>' x = Some l"
+proof -
+  have inv: "callee_invariant cipher_prf.random_oracle (\<lambda>\<sigma>. \<sigma> x = Some l)"
+    by unfold_locales (auto simp: random_oracle_eq split: option.splits if_splits)
+  show ?thesis
+    by (rule callee_invariant_on.exec_gpv_invariant[OF inv assms(1)]) (simp_all add: assms(2))
+qed
+
+lemma cmac_reduction_game_1:
+  "cipher_prf.game_1 (cmac_reduction V \<A>) = run_gpv (mac_rf_oracle cmac_gpv V) \<A> Map.empty"
+proof -
+  let ?RO = "cipher_prf.random_oracle"
+  let ?X = "\<lambda>(s, \<sigma>) \<tau>. \<sigma> = \<tau> \<and> (\<forall>l. s = Some l \<longrightarrow> \<sigma> 0 = Some l)"
+  let ?R = "\<lambda>(a, s1) (b, s2). a = b \<and> ?X s1 s2"
+  have keyed: "rel_spmf ?R
+      (exec_gpv ?RO (cmac_keyed_gpv l x) \<sigma> \<bind> (\<lambda>(t, \<sigma>'). return_spmf (Some t, Some l, \<sigma>')))
+      (exec_gpv ?RO (cmac_keyed_gpv l x) \<sigma> \<bind> (\<lambda>(t, \<sigma>'). return_spmf (Some t, \<sigma>')))"
+    if "\<sigma> 0 = Some l" for l x \<sigma>
+    by (rule rel_spmf_bind_reflI) (auto dest: random_oracle_keeps[where \<sigma> = \<sigma>, OF _ that])
+  have "run_gpv (cmac_red_oracle ?RO V) \<A> (None, Map.empty) =
+      run_gpv (mac_rf_oracle cmac_gpv V) \<A> Map.empty"
+  proof (rule run_gpv_oracle_bisim[where X = ?X])
+    fix s1 :: "block option \<times> (block \<rightharpoonup> block)" and \<tau> x
+    assume X: "?X s1 \<tau>"
+    obtain s where s1: "s1 = (s, \<tau>)"
+      using X by (cases s1) auto
+    have rf: "mac_rf_oracle cmac_gpv V \<tau> x = ?RO \<tau> 0 \<bind> (\<lambda>(l, \<sigma>).
+        exec_gpv ?RO (cmac_keyed_gpv l x) \<sigma> \<bind> (\<lambda>(t, \<sigma>'). return_spmf (Some t, \<sigma>')))" if "V x"
+      using that by (simp add: mac_rf_oracle_def cmac_gpv_def exec_gpv_bind split_def)
+    consider (refused) "\<not> V x" | (first) "V x" "s = None" | (later) l where "V x" "s = Some l"
+      by (cases s) auto
+    then show "rel_spmf ?R (cmac_red_oracle ?RO V s1 x) (mac_rf_oracle cmac_gpv V \<tau> x)"
+    proof cases
+      case refused
+      then show ?thesis
+        using X by (simp add: s1 cmac_red_oracle_def cmac_callee_def mac_rf_oracle_def)
+    next
+      case first
+      have red: "cmac_red_oracle ?RO V s1 x = ?RO \<tau> 0 \<bind> (\<lambda>(l, \<sigma>).
+          exec_gpv ?RO (cmac_keyed_gpv l x) \<sigma> \<bind> (\<lambda>(t, \<sigma>'). return_spmf (Some t, Some l, \<sigma>')))"
+        using first by (simp add: s1 cmac_red_oracle_def cmac_callee_def exec_gpv_bind
+            map_spmf_conv_bind_spmf split_def)
+      have "\<sigma> 0 = Some l" if "(l, \<sigma>) \<in> set_spmf (?RO \<tau> 0)" for l \<sigma>
+        using that by (auto simp: random_oracle_eq split: option.splits)
+      then show ?thesis
+        unfolding red rf[OF first(1)] by (intro rel_spmf_bind_reflI) (auto intro!: keyed)
+    next
+      case later
+      have z: "\<tau> 0 = Some l"
+        using X later(2) by (simp add: s1)
+      have red: "cmac_red_oracle ?RO V s1 x =
+          exec_gpv ?RO (cmac_keyed_gpv l x) \<tau> \<bind> (\<lambda>(t, \<sigma>'). return_spmf (Some t, Some l, \<sigma>'))"
+        using later by (simp add: s1 cmac_red_oracle_def cmac_callee_def exec_gpv_bind
+            map_spmf_conv_bind_spmf split_def)
+      have ro: "?RO \<tau> 0 = return_spmf (l, \<tau>)"
+        by (simp add: random_oracle_eq z)
+      show ?thesis
+        unfolding red rf[OF later(1)] ro return_bind_spmf prod.case by (rule keyed) (rule z)
+    qed
+  qed simp
+  moreover have "cipher_prf.game_1 (cmac_reduction V \<A>) =
+      run_gpv ?RO (cmac_reduction V \<A>) Map.empty"
+    by (simp add: cipher_prf.game_1_def map_spmf_conv_bind_spmf split_def)
+  ultimately show ?thesis
+    by (simp only: run_cmac_reduction)
+qed
 
 text \<open>The theorem holds for at most @{text q} messages of at most @{text "16 \<cdot> len"} bytes each.
   The first term of the bound is the \<^latex>\<open>\texttt{PRF}\<close> advantage of the
-  reduction of \<^latex>\<open>Section~\ref{sec:mac-red}\<close> against the cipher. The second term bounds the
+  reduction @{text cmac_reduction} against the cipher. The second term bounds the
   probability that two cipher inputs collide (lemma @{text ctree_coll_bound}). A message of up
   to @{text len} blocks adds at most @{text len} nodes to the tree. The node @{const cz} adds one
   node. These nodes give the second term.\<close>
@@ -1472,18 +1639,15 @@ text \<open>The theorem holds for at most @{text q} messages of at most @{text "
 theorem cmac_prf:
   assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
   shows "mac_prf_advantage \<C>\<M>\<A>\<C> (\<lambda>m. length m \<le> 16 * len) \<A>
-    \<le> cipher_prf.advantage (mac_reduction cmac_gpv (\<lambda>m. length m \<le> 16 * len) \<A>)
+    \<le> cipher_prf.advantage (cmac_reduction (\<lambda>m. length m \<le> 16 * len) \<A>)
       + (q * len + 1)\<^sup>2 / 2 ^ 128"
-proof (rule mac_prf_advantage_le_rf)
+proof -
   let ?V = "\<lambda>m :: byte list. length m \<le> 16 * len"
-  show "exec_gpv (cipher_prf.prf_oracle k) (cmac_gpv x) () =
-      return_spmf (mac_tag \<C>\<M>\<A>\<C> (cipher k) x, ())" for k x
-    by (rule exec_prf_cmac_gpv)
   have Vlen: "length (cmac_path x) \<le> len" if "?V x" for x
     using assms(1) that by (rule length_cmac_path_le)
   have init: "ctree_inv len (Map.empty, 0, False)"
     by (simp add: ctree_inv_def cclosed_def tree_closed_def)
-  show "\<bar>spmf (run_gpv (mac_rf_oracle cmac_gpv ?V) \<A> Map.empty) True - spmf
+  have "\<bar>spmf (run_gpv (mac_rf_oracle cmac_gpv ?V) \<A> Map.empty) True - spmf
       (run_gpv (rf_oracle ?V) \<A> Map.empty) True\<bar>
       \<le> (real q * real len + 1)\<^sup>2 / 2 ^ 128"
     unfolding mac_rf_cro ctree_rf[symmetric]
@@ -1491,6 +1655,12 @@ proof (rule mac_prf_advantage_le_rf)
           OF cro_tree_coupling[OF assms(3)] ctree_inv_oracle[OF assms(1) Vlen] init _
             ctree_coll_bound[OF assms(1) Vlen assms(2)]])
       (auto simp: ctree_inv_def)
+  moreover have "cipher_prf.advantage (cmac_reduction ?V \<A>)
+      = \<bar>spmf (key_gen \<bind> (\<lambda>k. run_gpv (mac_oracle \<C>\<M>\<A>\<C> ?V k) \<A> ())) True
+        - spmf (run_gpv (mac_rf_oracle cmac_gpv ?V) \<A> Map.empty) True\<bar>"
+    by (simp add: cipher_prf.advantage_def cmac_reduction_game_0 cmac_reduction_game_1)
+  ultimately show ?thesis
+    unfolding mac_prf_advantage_def by linarith
 qed
 
 text \<open>A MAC that is a pseudo-random function is unforgeable (theorem @{text prf_imp_upf} in
@@ -1502,7 +1672,7 @@ theorem cmac_upf:
   assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
   shows "upf_advantage \<C>\<M>\<A>\<C> (\<lambda>m. length m \<le> 16 * len) \<A>
     \<le> cipher_prf.advantage
-          (mac_reduction cmac_gpv (\<lambda>m. length m \<le> 16 * len)
+          (cmac_reduction (\<lambda>m. length m \<le> 16 * len)
             (upf_reduction (\<lambda>m. length m \<le> 16 * len) \<A>))
       + ((q + 1) * len + 1)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
 proof -
@@ -1511,7 +1681,7 @@ proof -
     \<le> mac_prf_advantage \<C>\<M>\<A>\<C> ?V (upf_reduction ?V \<A>) + 1 / card (UNIV :: block set)"
     by (rule prf_imp_upf)
   moreover have "mac_prf_advantage \<C>\<M>\<A>\<C> ?V (upf_reduction ?V \<A>)
-    \<le> cipher_prf.advantage (mac_reduction cmac_gpv ?V (upf_reduction ?V \<A>))
+    \<le> cipher_prf.advantage (cmac_reduction ?V (upf_reduction ?V \<A>))
       + ((real q + 1) * len + 1)\<^sup>2 / 2 ^ 128"
     using cmac_prf[OF assms(1) upf_reduction_bounded[OF assms(2)]
         upf_reduction_lossless[OF assms(3)]] by (simp add: add.commute)

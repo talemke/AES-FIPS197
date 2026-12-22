@@ -23,14 +23,16 @@ text \<open>\<^latex>\<open>\label{sec:library-notions}\<close>This subsection r
   \<^latex>\<open>\texttt{IND-CCA}\<close> statement, it applies to all messages.
 
   The first part of this subsection reduces the find-then-guess game to the left-or-right game
-  without loss in the advantage. The second part repeats the proof of
-  \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> for the Encrypt-then-MAC composition in the
-  \<^latex>\<open>\texttt{IND-CCA}\<close> game of the library. The pseudo-random function and the random
+  without loss in the advantage. The second part instantiates the composition step of
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close> for the Encrypt-then-MAC composition. Its result
+  is in the \<^latex>\<open>\texttt{IND-CCA}\<close> game of the library. The pseudo-random function and the random
   permutation of \<^latex>\<open>Section~\ref{sec:prf}\<close> are already the notions of the library.\<close>
 
 theory AES_Library_Notions
   imports
-    AES_IND_CCA
+    AES_CCA_Composition
+    AES_CTR_IND_CPA
+    AES_CBC_IND_CPA
     Game_Based_Crypto.IND_CPA
     Game_Based_Crypto.IND_CCA2_sym
 begin \<comment> \<open>begin-theory \<open>AES_Library_Notions\<close>\<close>
@@ -428,432 +430,93 @@ definition etm_cca_ctxt_reduction :: "nat \<Rightarrow> nat \<Rightarrow>
   "etm_cca_ctxt_reduction n q \<A> =
      guessing_many_one.reduction q (\<lambda>_ :: unit. etm_cca_ctxts_reduction n \<A>) ()"
 
-text \<open>The following definitions and lemmas serve the proof. The oracle of the game of the library
-  is the sum of its encryption oracle and its decryption oracle. The state of the oracle with the
-  flag also records whether some decryption query is a valid forgery. The simulating oracle
-  answers every decryption query with @{text None} and updates the flag in the same way.
+text \<open>The proof instantiates the locale @{text cca_composition} of
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. The next three definitions are parameters of the
+  instance. The predicate @{text etm_fwd} holds for the pairs of messages that the first reduction
+  forwards. The function @{text etm_sel} selects one message of such a pair by the hidden bit.
+  The function @{text etm_open} decrypts each input that is not an answer of the encryption
+  oracle.\<close>
 
-  The two oracles are identical until the flag is set. Therefore the fundamental lemma of game
-  playing applies. For the guess, the game with the simulating oracle is the
-  \<^latex>\<open>\texttt{IND-CPA}\<close> game of the first reduction. For the flag, it is the
-  \<^latex>\<open>\texttt{INT-CTXT}\<close> game with several attempts of the second reduction.\<close>
+definition etm_fwd :: "nat \<Rightarrow> block list \<times> block list \<Rightarrow> bool" where
+  "etm_fwd n = (\<lambda>(m1, m0). length m1 = n \<and> length m0 = n)"
 
-definition etm_cca_oracle :: "('iv::finite, block) block_mode \<Rightarrow>
-    (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
-    'key \<times> 'key \<Rightarrow> bool \<Rightarrow>
-    (block list \<times> block list + 'iv \<times> block list \<times> 't,
-      ('iv \<times> block list \<times> 't) option + block list option, ('iv \<times> block list \<times> 't) set) callee" where
-  "etm_cca_oracle M T V n ks b =
-     ind_cca.oracle_encrypt (etm_rand_encrypt M T) (\<lambda>m. length m = n) ks b
-     \<oplus>\<^sub>O ind_cca.oracle_decrypt (etm_checked_decrypt M T V) ks"
+definition etm_sel :: "nat \<Rightarrow> bool \<Rightarrow> block list \<times> block list \<Rightarrow> block list option" where
+  "etm_sel n b = (\<lambda>(m1, m0).
+     if length m1 = n \<and> length m0 = n then Some (if b then m1 else m0) else None)"
 
-definition etm_cca_flag_oracle :: "('iv::finite, block) block_mode \<Rightarrow>
-    (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
-    'key \<times> 'key \<Rightarrow> bool \<Rightarrow>
-    (block list \<times> block list + 'iv \<times> block list \<times> 't,
-      ('iv \<times> block list \<times> 't) option + block list option,
-      ('iv \<times> block list \<times> 't) set \<times> bool) callee" where
-  "etm_cca_flag_oracle M T V n ks b = (\<lambda>(L, bad) q.
-     map_spmf (\<lambda>(r, L'). (r, L', bad \<or> (case q of Inr c \<Rightarrow>
-         c \<notin> L \<and> etm_checked_decrypt M T V ks c \<noteq> None | Inl _ \<Rightarrow> False)))
-       (etm_cca_oracle M T V n ks b L q))"
+definition etm_open :: "('iv, block) block_mode \<Rightarrow> (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow>
+    ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> 'key \<times> 'key \<Rightarrow> ('iv \<times> block list \<times> 't) set \<Rightarrow>
+    'iv \<times> block list \<times> 't \<Rightarrow> block list option" where
+  "etm_open M T V ks L c = (if c \<in> L then None else etm_checked_decrypt M T V ks c)"
 
-definition etm_cca_sim_oracle :: "('iv::finite, block) block_mode \<Rightarrow>
-    (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
-    'key \<times> 'key \<Rightarrow> bool \<Rightarrow>
-    (block list \<times> block list + 'iv \<times> block list \<times> 't,
-      ('iv \<times> block list \<times> 't) option + block list option,
-      ('iv \<times> block list \<times> 't) set \<times> bool) callee" where
-  "etm_cca_sim_oracle M T V n ks b = (\<lambda>(L, bad) q. case q of
-     Inl _ \<Rightarrow> map_spmf (\<lambda>(r, L'). (r, L', bad)) (etm_cca_oracle M T V n ks b L q)
-   | Inr c \<Rightarrow> return_spmf (Inr None, L, bad \<or>
-       (c \<notin> L \<and> etm_checked_decrypt M T V ks c \<noteq> None)))"
+text \<open>The next four lemmas state that the reductions of this subsection are the reductions of
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close> with these parameters.\<close>
 
-definition etm_cca_joint_game ::
-    "('key \<times> 'key \<Rightarrow> bool \<Rightarrow> (block list \<times> block list + 'iv \<times> block list \<times> 't,
-      ('iv \<times> block list \<times> 't) option + block list option,
-      ('iv \<times> block list \<times> 't) set \<times> bool) callee) \<Rightarrow>
-    (bool, block list \<times> block list + 'iv \<times> block list \<times> 't,
-      ('iv \<times> block list \<times> 't) option + block list option) gpv \<Rightarrow> (bool \<times> bool) spmf" where
-  "etm_cca_joint_game orc \<A> =
-     bind_spmf (pair_spmf key_gen key_gen) (\<lambda>ks. bind_spmf coin_spmf (\<lambda>b.
-       map_spmf (\<lambda>p. (b = fst p, snd (snd p))) (exec_gpv (orc ks b) \<A> ({}, False))))"
+lemma etm_cca_cpa_callee_eq: "etm_cca_cpa_callee n = cca_cpa_callee (etm_fwd n)"
+  by (auto simp add: fun_eq_iff etm_cca_cpa_callee_def cca_cpa_callee_def etm_fwd_def
+      split: sum.split)
 
-lemma lossless_etm_rand_encrypt [simp]:
-  "lossless_spmf (etm_rand_encrypt (M :: ('iv::finite, block) block_mode) T ks m)"
-  by (simp add: etm_rand_encrypt_def)
-
-lemma WT_etm_cca_oracle: "\<I>_full \<oplus>\<^sub>\<I> \<I>_full \<turnstile>c etm_cca_oracle M T V n ks b L \<surd>"
-proof (rule WT_calleeI)
-  fix q r L'
-  assume "(r, L') \<in> set_spmf (etm_cca_oracle M T V n ks b L q)"
-  thus "r \<in> responses_\<I> (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) q"
-    by (cases q) (auto simp add: etm_cca_oracle_def ind_cca.oracle_encrypt_def
-        ind_cca.oracle_decrypt_def split: if_split_asm bool.split_asm)
-qed
-
-lemma WT_etm_cca_flag_oracle:
-  "\<I>_full \<oplus>\<^sub>\<I> \<I>_full \<turnstile>c etm_cca_flag_oracle M T V n ks b s \<surd>"
-proof (rule WT_calleeI)
-  fix q r s'
-  assume "(r, s') \<in> set_spmf (etm_cca_flag_oracle M T V n ks b s q)"
-  thus "r \<in> responses_\<I> (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) q"
-    using WT_calleeD[OF WT_etm_cca_oracle[of M T V n ks b "fst s"], of _ _ q]
-    by (cases s; cases q) (auto simp add: etm_cca_flag_oracle_def)
-qed
-
-lemma WT_etm_cca_sim_oracle:
-  "\<I>_full \<oplus>\<^sub>\<I> \<I>_full \<turnstile>c etm_cca_sim_oracle M T V n ks b s \<surd>"
-proof (rule WT_calleeI)
-  fix q r s'
-  assume "(r, s') \<in> set_spmf (etm_cca_sim_oracle M T V n ks b s q)"
-  thus "r \<in> responses_\<I> (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) q"
-    using WT_calleeD[OF WT_etm_cca_oracle[of M T V n ks b "fst s"], of _ _ q]
-    by (cases s; cases q) (auto simp add: etm_cca_sim_oracle_def)
-qed
-
-lemma etm_cca_flag_sim_exec:
-  fixes M :: "('iv::finite, block) block_mode" and T :: "(block, 'iv \<times> block list, 't) mac_mode"
-  assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
-  shows "rel_spmf (\<lambda>(a, s1) (c, s2). snd s1 = snd s2 \<and> (\<not> snd s2 \<longrightarrow> a = c))
-      (exec_gpv (etm_cca_flag_oracle M T V n ks b) \<A> ({}, False))
-      (exec_gpv (etm_cca_sim_oracle M T V n ks b) \<A> ({}, False))"
-proof -
-  have flag_inv: "callee_invariant_on (etm_cca_flag_oracle M T V n ks b) snd
-      (\<I>_full \<oplus>\<^sub>\<I> \<I>_full)"
-    by (unfold_locales)
-      (use WT_etm_cca_flag_oracle[of M T V n ks b] in
-        \<open>auto simp add: etm_cca_flag_oracle_def split: prod.split_asm\<close>)
-  have sim_inv: "callee_invariant_on (etm_cca_sim_oracle M T V n ks b) snd
-      (\<I>_full \<oplus>\<^sub>\<I> \<I>_full)"
-    by (unfold_locales)
-      (use WT_etm_cca_sim_oracle[of M T V n ks b] in
-        \<open>auto simp add: etm_cca_sim_oracle_def split: sum.split_asm prod.split_asm\<close>)
-  show ?thesis
-  proof (rule exec_gpv_oracle_bisim_bad_trivial[where X = "(=)" and \<I> = "\<I>_full \<oplus>\<^sub>\<I> \<I>_full",
-        OF refl refl _ _ flag_inv sim_inv _ _ assms WT_etm_cca_flag_oracle WT_etm_cca_sim_oracle])
-    fix s1 s2 :: "('iv \<times> block list \<times> 't) set \<times> bool" and x
-    assume "s1 = s2"
-    thus "rel_spmf (\<lambda>(a, s1') (c, s2'). snd s1' = snd s2' \<and> (\<not> snd s2' \<longrightarrow> a = c \<and> s1' = s2'))
-      (etm_cca_flag_oracle M T V n ks b s1 x) (etm_cca_sim_oracle M T V n ks b s2 x)"
-      by (cases s2; cases x)
-        (auto simp add: etm_cca_flag_oracle_def etm_cca_sim_oracle_def etm_cca_oracle_def
-          ind_cca.oracle_encrypt_def ind_cca.oracle_decrypt_def split_def intro!: rel_spmf_reflI)
-  qed (auto simp add: etm_cca_flag_oracle_def etm_cca_sim_oracle_def etm_cca_oracle_def
-        ind_cca.oracle_encrypt_def ind_cca.oracle_decrypt_def
-        split: prod.split sum.split bool.split)
-qed
-
-lemma etm_cca_flag_sim_rel:
-  fixes M :: "('iv::finite, block) block_mode" and T :: "(block, 'iv \<times> block list, 't) mac_mode"
-  assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
-  shows "rel_spmf (\<lambda>(w1, bad1) (w2, bad2). bad1 = bad2 \<and> (\<not> bad2 \<longrightarrow> w1 = w2))
-    (etm_cca_joint_game (etm_cca_flag_oracle M T V n) \<A>)
-    (etm_cca_joint_game (etm_cca_sim_oracle M T V n) \<A>)"
-  unfolding etm_cca_joint_game_def
-proof (intro rel_spmf_bind_reflI)
-  fix ks b
-  show "rel_spmf (\<lambda>(w1, bad1) (w2, bad2). bad1 = bad2 \<and> (\<not> bad2 \<longrightarrow> w1 = w2))
-      (map_spmf (\<lambda>p. (b = fst p, snd (snd p)))
-        (exec_gpv (etm_cca_flag_oracle M T V n ks b) \<A> ({}, False)))
-      (map_spmf (\<lambda>p. (b = fst p, snd (snd p)))
-        (exec_gpv (etm_cca_sim_oracle M T V n ks b) \<A> ({}, False)))"
-    using etm_cca_flag_sim_exec[OF assms, of M T V n ks b]
-    by (simp add: spmf_rel_map) (erule rel_spmf_mono; auto simp add: split_def)
-qed
-
-lemma etm_cca_flag_exec_proj:
-  fixes M :: "('iv::finite, block) block_mode" and T :: "(block, 'iv \<times> block list, 't) mac_mode"
-  shows "map_spmf (apsnd fst) (exec_gpv (etm_cca_flag_oracle M T V n ks b) \<A> (s, bad))
-    = exec_gpv (etm_cca_oracle M T V n ks b) \<A> s"
-proof -
-  have "rel_spmf (\<lambda>(a, s1) (c, s2). a = c \<and> s2 = fst s1)
-      (exec_gpv (etm_cca_flag_oracle M T V n ks b) \<A> (s, bad))
-      (exec_gpv (etm_cca_oracle M T V n ks b) \<A> s)"
-    by (rule exec_gpv_oracle_bisim'[where X = "\<lambda>s1 s2. s2 = fst s1"])
-      (auto simp add: etm_cca_flag_oracle_def split_def spmf_rel_map intro!: rel_spmf_reflI)
-  hence "rel_spmf (=) (map_spmf (apsnd fst)
-        (exec_gpv (etm_cca_flag_oracle M T V n ks b) \<A> (s, bad)))
-      (exec_gpv (etm_cca_oracle M T V n ks b) \<A> s)"
-    by (simp add: spmf_rel_map split_def) (erule rel_spmf_mono; auto)
-  thus ?thesis by (simp add: spmf_rel_eq)
-qed
-
-lemma etm_ind_cca_game_eq_flag:
-  fixes M :: "('iv::finite, block) block_mode" and T :: "(block, 'iv \<times> block list, 't) mac_mode"
-  shows "ind_cca.game (pair_spmf key_gen key_gen) (etm_rand_encrypt M T) (etm_checked_decrypt M T V)
-      (\<lambda>m. length m = n) \<A>
-    = map_spmf fst (etm_cca_joint_game (etm_cca_flag_oracle M T V n) \<A>)"
-proof -
-  have "\<And>ks b. exec_gpv (etm_cca_oracle M T V n ks b) \<A> {}
-    = map_spmf (apsnd fst) (exec_gpv (etm_cca_flag_oracle M T V n ks b) \<A> ({}, False))"
-    by (rule etm_cca_flag_exec_proj[symmetric])
-  thus ?thesis
-    by (simp add: ind_cca.game_def etm_cca_oracle_def[symmetric] etm_cca_joint_game_def
-        map_spmf_conv_bind_spmf bind_map_spmf o_def split_def)
-qed
-
-definition etm_cca_cpa_inline_oracle :: "('iv::finite, block) block_mode \<Rightarrow>
-    (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> nat \<Rightarrow> 'key \<times> 'key \<Rightarrow> bool \<Rightarrow>
-    unit \<times> unit \<Rightarrow> block list \<times> block list + 'iv \<times> block list \<times> 't \<Rightarrow>
-    ((('iv \<times> block list \<times> 't) option + block list option) \<times> unit \<times> unit) spmf" where
-  "etm_cca_cpa_inline_oracle M T n ks b = (\<lambda>(s', s) y. map_spmf (\<lambda>((x, s'), s). (x, s', s))
-     (exec_gpv (etm_lr_oracle M T n ks b) (etm_cca_cpa_callee n s' y) s))"
-
-lemma etm_cca_sim_oracle_cpa:
-  "rel_spmf (\<lambda>(a, s1') (c, s2'). a = c)
-    (etm_cca_sim_oracle M T V n ks b s x) (etm_cca_cpa_inline_oracle M T n ks b t x)"
-  by (cases s; cases t; cases x)
-    (auto simp add: etm_cca_sim_oracle_def etm_cca_oracle_def ind_cca.oracle_encrypt_def
-      etm_cca_cpa_inline_oracle_def etm_cca_cpa_callee_def etm_lr_oracle_def etm_rand_encrypt_def
-      map_spmf_conv_bind_spmf split_def intro!: rel_spmf_reflI rel_spmf_bindI[where R = "(=)"])
-
-lemma etm_cca_sim_exec_cpa:
-  fixes M :: "('iv::finite, block) block_mode" and T :: "(block, 'iv \<times> block list, 't) mac_mode"
-  shows "rel_spmf (\<lambda>(a, s1) (c, s2). a = c)
-    (exec_gpv (etm_cca_sim_oracle M T V n ks b) \<A> ({}, False))
-    (exec_gpv (etm_lr_oracle M T n ks b) (etm_cca_cpa_reduction n \<A>) ())"
-proof -
-  have "rel_spmf (\<lambda>(a, s1) (c, s2). a = c)
-    (exec_gpv (etm_cca_sim_oracle M T V n ks b) \<A> ({}, False))
-    (exec_gpv (etm_cca_cpa_inline_oracle M T n ks b) \<A> ((), ()))"
-    by (rule spmf_rel_mono_strong[OF exec_gpv_oracle_bisim'[where X = "\<lambda>_ _. True"]])
-      (auto simp add: etm_cca_sim_oracle_cpa)
-  thus ?thesis
-    unfolding etm_cca_cpa_reduction_def exec_gpv_map_gpv_id exec_gpv_inline
-      etm_cca_cpa_inline_oracle_def[symmetric] spmf_rel_map
-    by (rule rel_spmf_mono) (auto simp add: split_def)
-qed
-
-lemma etm_cca_joint_sim_eq_cpa:
-  fixes M :: "('iv::finite, block) block_mode" and T :: "(block, 'iv \<times> block list, 't) mac_mode"
-  shows "map_spmf fst (etm_cca_joint_game (etm_cca_sim_oracle M T V n) \<A>)
-    = bind_spmf (pair_spmf key_gen key_gen) (\<lambda>ks. bind_spmf coin_spmf (\<lambda>b.
-        map_spmf (\<lambda>x. fst x = b) (exec_gpv (etm_lr_oracle M T n ks b)
-          (etm_cca_cpa_reduction n \<A>) ())))"
-proof -
-  have "\<And>ks b. map_spmf (\<lambda>p. b = fst p)
-        (exec_gpv (etm_cca_sim_oracle M T V n ks b) \<A> ({}, False))
-    = map_spmf (\<lambda>x. fst x = b)
-        (exec_gpv (etm_lr_oracle M T n ks b) (etm_cca_cpa_reduction n \<A>) ())"
-  proof -
-    fix ks b
-    have "rel_spmf (=)
-      (map_spmf (\<lambda>p. b = fst p) (exec_gpv (etm_cca_sim_oracle M T V n ks b) \<A> ({}, False)))
-      (map_spmf (\<lambda>x. fst x = b) (exec_gpv (etm_lr_oracle M T n ks b)
-        (etm_cca_cpa_reduction n \<A>) ()))"
-      using etm_cca_sim_exec_cpa[of M T V n ks b \<A>]
-      by (simp add: spmf_rel_map) (erule rel_spmf_mono; auto simp add: split_def)
-    thus "map_spmf (\<lambda>p. b = fst p) (exec_gpv (etm_cca_sim_oracle M T V n ks b) \<A> ({}, False))
-      = map_spmf (\<lambda>x. fst x = b) (exec_gpv (etm_lr_oracle M T n ks b)
-        (etm_cca_cpa_reduction n \<A>) ())"
-      by (simp add: spmf_rel_eq)
-  qed
-  thus ?thesis
-    by (simp add: etm_cca_joint_game_def map_spmf_conv_bind_spmf bind_map_spmf o_def split_def)
-qed
-
-definition etm_verify_oracle :: "('iv::finite, block) block_mode \<Rightarrow>
-    (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
-    'key \<times> 'key \<Rightarrow> (block list + 'iv \<times> block list \<times> 't,
-      ('iv \<times> block list \<times> 't) option + unit, bool \<times> ('iv \<times> block list \<times> 't) set) callee" where
-  "etm_verify_oracle M T V n ks = (\<lambda>(w, L) q. case q of
-     Inl m \<Rightarrow> map_spmf (\<lambda>(c, L'). (Inl c, (w, L'))) (etm_enc_oracle M T n ks L m)
-   | Inr (iv, c, tag) \<Rightarrow> return_spmf (Inr (), (w \<or> (V (iv, c) \<and> (iv, c, tag) \<notin> L \<and>
-       etm_decrypt M T ks (iv, c, tag) \<noteq> None), L)))"
-
-definition etm_int_ctxts_game :: "('iv::finite, block) block_mode \<Rightarrow>
-    (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
-    (unit, block list + 'iv \<times> block list \<times> 't, ('iv \<times> block list \<times> 't) option + unit) gpv \<Rightarrow>
-    bool spmf" where
-  "etm_int_ctxts_game M T V n \<A> = bind_spmf (pair_spmf key_gen key_gen) (\<lambda>ks.
-     map_spmf (\<lambda>p. fst (snd p)) (exec_gpv (etm_verify_oracle M T V n ks) \<A> (False, {})))"
-
-definition etm_int_ctxts_advantage :: "('iv::finite, block) block_mode \<Rightarrow>
-    (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
-    (unit, block list + 'iv \<times> block list \<times> 't, ('iv \<times> block list \<times> 't) option + unit) gpv \<Rightarrow>
-    real" where
-  "etm_int_ctxts_advantage M T V n \<A> = spmf (etm_int_ctxts_game M T V n \<A>) True"
-
-definition etm_cca_ctxts_inline_oracle :: "('iv::finite, block) block_mode \<Rightarrow>
-    (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
-    'key \<times> 'key \<Rightarrow> bool \<Rightarrow> unit \<times> bool \<times> ('iv \<times> block list \<times> 't) set \<Rightarrow>
-    block list \<times> block list + 'iv \<times> block list \<times> 't \<Rightarrow>
-    ((('iv \<times> block list \<times> 't) option + block list option) \<times> unit \<times> bool \<times>
-      ('iv \<times> block list \<times> 't) set) spmf" where
-  "etm_cca_ctxts_inline_oracle M T V n ks b = (\<lambda>(s', s) y. map_spmf (\<lambda>((x, s'), s). (x, s', s))
-     (exec_gpv (etm_verify_oracle M T V n ks) (etm_cca_ctxts_callee n b s' y) s))"
-
-lemma etm_cca_sim_oracle_ctxts:
-  "rel_spmf (\<lambda>(a, s1') (c, s2'). a = c \<and> snd s1' = fst (snd s2') \<and> fst s1' = snd (snd s2'))
-    (etm_cca_sim_oracle M T V n ks b (L, bad) x)
-    (etm_cca_ctxts_inline_oracle M T V n ks b ((), bad, L) x)"
-  by (cases x)
-    (auto simp add: etm_cca_sim_oracle_def etm_cca_oracle_def ind_cca.oracle_encrypt_def
-      etm_cca_ctxts_inline_oracle_def etm_cca_ctxts_callee_def etm_verify_oracle_def
-      etm_enc_oracle_def etm_checked_decrypt_def etm_rand_encrypt_def Let_def
-      map_spmf_conv_bind_spmf split_def split: if_split
-      intro!: rel_spmf_reflI rel_spmf_bindI[where R = "(=)"])
-
-lemma etm_cca_sim_exec_ctxts:
-  fixes M :: "('iv::finite, block) block_mode" and T :: "(block, 'iv \<times> block list, 't) mac_mode"
-  shows "map_spmf (\<lambda>p. snd (snd p)) (exec_gpv (etm_cca_sim_oracle M T V n ks b) \<A> ({}, False))
-    = map_spmf (\<lambda>p. fst (snd (snd p)))
-        (exec_gpv (etm_cca_ctxts_inline_oracle M T V n ks b) \<A> ((), False, {}))"
-proof -
-  have rel: "rel_spmf (\<lambda>(a, s1) (c, s2). snd s1 = fst (snd s2))
-    (exec_gpv (etm_cca_sim_oracle M T V n ks b) \<A> ({}, False))
-    (exec_gpv (etm_cca_ctxts_inline_oracle M T V n ks b) \<A> ((), False, {}))"
-    by (rule spmf_rel_mono_strong[OF exec_gpv_oracle_bisim'[where
-          X = "\<lambda>s1 s2. snd s1 = fst (snd s2) \<and> fst s1 = snd (snd s2)"]])
-      (auto simp add: etm_cca_sim_oracle_ctxts[where bad = True]
-        etm_cca_sim_oracle_ctxts[where bad = False] split: prod.split)
-  have "rel_spmf (=) (map_spmf (\<lambda>p. snd (snd p))
-        (exec_gpv (etm_cca_sim_oracle M T V n ks b) \<A> ({}, False)))
-      (map_spmf (\<lambda>p. fst (snd (snd p)))
-        (exec_gpv (etm_cca_ctxts_inline_oracle M T V n ks b) \<A> ((), False, {})))"
-    unfolding spmf_rel_map by (rule rel_spmf_mono[OF rel]) (auto simp add: split_def)
-  thus ?thesis by (simp add: spmf_rel_eq)
-qed
-
-lemma etm_cca_ctxts_reduction_exec:
-  "map_spmf (\<lambda>p. fst (snd p)) (exec_gpv (etm_verify_oracle M T V n ks)
-      (etm_cca_ctxts_reduction n \<A>) (False, {}))
-    = coin_spmf \<bind> (\<lambda>b. map_spmf (\<lambda>p. fst (snd (snd p)))
-        (exec_gpv (etm_cca_ctxts_inline_oracle M T V n ks b) \<A> ((), False, {})))"
-  unfolding etm_cca_ctxts_reduction_def
-  by (simp only: exec_gpv_bind exec_gpv_lift_spmf exec_gpv_inline
-      etm_cca_ctxts_inline_oracle_def[symmetric])
-    (simp add: map_spmf_conv_bind_spmf split_def)
-
-lemma etm_cca_joint_sim_eq_ctxts:
-  fixes M :: "('iv::finite, block) block_mode" and T :: "(block, 'iv \<times> block list, 't) mac_mode"
-  shows "map_spmf snd (etm_cca_joint_game (etm_cca_sim_oracle M T V n) \<A>)
-    = etm_int_ctxts_game M T V n (etm_cca_ctxts_reduction n \<A>)"
-  unfolding etm_cca_joint_game_def etm_int_ctxts_game_def etm_cca_ctxts_reduction_exec
-  by (simp add: map_spmf_conv_bind_spmf bind_map_spmf o_def split_def
-      etm_cca_sim_exec_ctxts[unfolded map_spmf_conv_bind_spmf o_def split_def])
-
-lemma etm_ind_cca_le_cpa_ctxts:
-  fixes M :: "('iv::finite, block) block_mode" and T :: "(block, 'iv \<times> block list, 't) mac_mode"
-  assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
-  shows "ind_cca.advantage (pair_spmf key_gen key_gen) (etm_rand_encrypt M T)
-      (etm_checked_decrypt M T V) (\<lambda>m. length m = n) \<A>
-    \<le> etm_ind_cpa_advantage M T n (etm_cca_cpa_reduction n \<A>)
-      + etm_int_ctxts_advantage M T V n (etm_cca_ctxts_reduction n \<A>)"
-proof -
-  let ?p = "etm_cca_joint_game (etm_cca_flag_oracle M T V n) \<A>"
-  let ?q = "etm_cca_joint_game (etm_cca_sim_oracle M T V n) \<A>"
-  have rel: "rel_spmf (\<lambda>x y. snd x = snd y \<and> (\<not> snd y \<longrightarrow> fst x = fst y)) ?p ?q"
-    by (rule rel_spmf_mono[OF etm_cca_flag_sim_rel[OF assms]]) auto
-  have bad_eq: "map_spmf snd ?p = map_spmf snd ?q"
-  proof -
-    have "rel_spmf (=) (map_spmf snd ?p) (map_spmf snd ?q)"
-      unfolding spmf_rel_map by (rule rel_spmf_mono[OF rel]) auto
-    thus ?thesis by (simp add: spmf_rel_eq)
-  qed
-  have fl: "\<bar>measure (measure_spmf ?p) {x. fst x} - measure (measure_spmf ?q) {y. fst y}\<bar>
-      \<le> measure (measure_spmf ?p) {x. snd x}"
-    by (rule fundamental_lemma[where ?bad2.0 = snd]) (use rel in auto)
-  have cca: "spmf (ind_cca.game (pair_spmf key_gen key_gen) (etm_rand_encrypt M T)
-        (etm_checked_decrypt M T V) (\<lambda>m. length m = n) \<A>) True
-      = measure (measure_spmf ?p) {x. fst x}"
-    by (simp add: etm_ind_cca_game_eq_flag spmf_conv_measure_spmf measure_map_spmf
-        vimage_def)
-  have cpa: "etm_ind_cpa_advantage M T n (etm_cca_cpa_reduction n \<A>)
-      = \<bar>spmf (map_spmf fst ?q) True - 1 / 2\<bar>"
-    unfolding etm_cca_joint_sim_eq_cpa etm_ind_cpa_advantage_def
-    by (simp add: map_spmf_conv_bind_spmf split_def o_def)
-  have bad: "etm_int_ctxts_advantage M T V n (etm_cca_ctxts_reduction n \<A>)
-      = measure (measure_spmf ?p) {x. snd x}"
-  proof -
-    have "etm_int_ctxts_advantage M T V n (etm_cca_ctxts_reduction n \<A>)
-        = spmf (map_spmf snd ?q) True"
-      by (simp add: etm_int_ctxts_advantage_def etm_cca_joint_sim_eq_ctxts)
-    also have "\<dots> = spmf (map_spmf snd ?p) True" by (simp add: bad_eq)
-    also have "\<dots> = measure (measure_spmf ?p) {x. snd x}"
-      by (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
-    finally show ?thesis .
-  qed
-  have cpa_q: "spmf (map_spmf fst ?q) True = measure (measure_spmf ?q) {y. fst y}"
-    by (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
-  show ?thesis
-    using fl cca cpa bad cpa_q by (simp add: ind_cca.advantage_def)
-qed
-
-text \<open>The instance of @{thm [source] guessing_many_one.many_single_reduction} uses the state of the
-  encryption oracle of the \<^latex>\<open>\texttt{INT-CTXT}\<close> game. The oracle of the game with several
-  forgery attempts is the sum of two parts. The first part is the encryption oracle. The second
-  part is the evaluation of a forgery. The flag accumulates the result of this evaluation.
-
-  The game with several attempts is the experiment against @{const etm_verify_oracle}. In this
-  experiment, the adversary wins if some forgery is valid at the time of its query.\<close>
-
-definition etm_forgery_eval :: "('iv::finite, block) block_mode \<Rightarrow>
-    (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow>
-    'key \<times> 'key \<Rightarrow> unit \<Rightarrow> ('iv \<times> block list \<times> 't) set \<Rightarrow> 'iv \<times> block list \<times> 't \<Rightarrow>
-    bool spmf" where
-  "etm_forgery_eval M T V ks = (\<lambda>_ L (iv, c, tag).
-     return_spmf (V (iv, c) \<and> (iv, c, tag) \<notin> L \<and> etm_decrypt M T ks (iv, c, tag) \<noteq> None))"
-
-lemma etm_verify_oracle_eq_plus:
-  "etm_verify_oracle M T V n ks = (\<dagger>(etm_enc_oracle M T n ks) \<oplus>\<^sub>O
-     guessing_many_one.eval_oracle (etm_forgery_eval M T V) ks ())"
+lemma etm_cca_cpa_reduction_eq: "etm_cca_cpa_reduction n = cca_cpa_reduction (etm_fwd n)"
   by (intro ext)
-    (auto simp add: etm_verify_oracle_def guessing_many_one.eval_oracle_def
-      etm_forgery_eval_def extend_state_oracle_def plus_oracle_def map_spmf_conv_bind_spmf
-      split: sum.split prod.split intro!: bind_spmf_cong)
+    (simp add: etm_cca_cpa_reduction_def cca_cpa_reduction_def etm_cca_cpa_callee_eq)
 
-text \<open>Lemma @{thm [source] guessing_many_one.many_single_reduction} of the library reduces
-  several guesses to one. The next lemma is its instance for the forgery attempts.\<close>
+lemma etm_cca_ctxts_callee_eq: "etm_cca_ctxts_callee n b = cca_ctxts_callee (etm_sel n) b"
+  by (auto simp add: fun_eq_iff etm_cca_ctxts_callee_def cca_ctxts_callee_def etm_sel_def
+      split: sum.split)
 
-lemma etm_int_ctxts_le_ctxt:
-  fixes M :: "('iv::finite, block) block_mode" and T :: "(block, 'iv \<times> block list, 't) mac_mode"
-  assumes "interaction_bounded_by (Not \<circ> isl) \<A> qv"
-  shows "etm_int_ctxts_advantage M T V n \<A>
-    \<le> qv * etm_int_ctxt_advantage M T V n (guessing_many_one.reduction qv (\<lambda>_ :: unit. \<A>) ())"
-proof -
-  define init :: "(('key \<times> 'key) \<times> unit \<times> ('iv \<times> block list \<times> 't) set) spmf"
-    where "init = map_spmf (\<lambda>ks. (ks, (), {})) (pair_spmf key_gen key_gen)"
-  interpret guessing_many_one init "etm_enc_oracle M T n" "etm_forgery_eval M T V" .
-  have multi: "game_multi (\<lambda>_. \<A>) = etm_int_ctxts_game M T V n \<A>"
-    unfolding game_multi_def
-    by (simp add: init_def etm_int_ctxts_game_def map_spmf_conv_bind_spmf
-        etm_verify_oracle_eq_plus split_def)
-  have single: "game_single f = bind_spmf (pair_spmf key_gen key_gen) (\<lambda>ks.
-      bind_spmf (exec_gpv (etm_enc_oracle M T n ks) (f ()) {}) (\<lambda>p.
-        etm_forgery_eval M T V ks () (snd p) (fst p)))" for f
-    unfolding game_single_def
-    by (simp add: init_def map_spmf_conv_bind_spmf split_def)
-  have lossless_enc: "lossless_spmf (etm_enc_oracle M T n k s x)" for k s x
+lemma etm_cca_ctxt_reduction_eq: "etm_cca_ctxt_reduction n = cca_ctxt_reduction (etm_sel n)"
+  by (intro ext) (simp add: etm_cca_ctxt_reduction_def cca_ctxt_reduction_def
+      etm_cca_ctxts_reduction_def cca_ctxts_reduction_def etm_cca_ctxts_callee_eq)
+
+text \<open>In the instance, the state of the \<^latex>\<open>\texttt{IND-CCA}\<close> oracle is the set of the
+  answers of the encryption oracle. The \<^latex>\<open>\texttt{IND-CPA}\<close> oracle has no state.\<close>
+
+interpretation etm: cca_composition "pair_spmf key_gen key_gen" "etm_enc_oracle M T n"
+    "etm_open M T V" "{}" "etm_sel n" "etm_lr_oracle M T n" "etm_fwd n" "\<lambda>_. ()"
+  for M :: "('iv::finite, block) block_mode" and T V n
+proof
+  show "lossless_spmf (etm_enc_oracle M T n ks L m)" for ks L m
     by (simp add: etm_enc_oracle_def)
-  have lossless_eval: "lossless_spmf (etm_forgery_eval M T V k c s g)" for k c s g
-    by (cases g) (simp add: etm_forgery_eval_def)
-  have "advantage_multi (\<lambda>_. \<A>) \<le> advantage_single (reduction qv (\<lambda>_. \<A>)) * qv"
-    by (rule many_single_reduction) (use assms lossless_enc lossless_eval in auto)
-  thus ?thesis
-    by (simp add: advantage_multi_def advantage_single_def multi single
-        etm_int_ctxts_advantage_def etm_int_ctxt_advantage_def etm_forgery_eval_def
-        map_spmf_conv_bind_spmf split_def mult.commute)
+  show "(if etm_fwd n x then etm_lr_oracle M T n ks b () x else return_spmf (None, ())) =
+      map_spmf (apsnd (\<lambda>_. ())) (case etm_sel n b x of None \<Rightarrow> return_spmf (None, L)
+        | Some m \<Rightarrow> etm_enc_oracle M T n ks L m)" for ks b L x
+    by (cases x) (auto simp add: etm_fwd_def etm_sel_def etm_lr_oracle_def etm_enc_oracle_def
+        spmf.map_comp o_def Let_def)
 qed
 
-text \<open>The next lemma bounds the interaction of the second reduction, as in
-  \<^latex>\<open>Section~\ref{sec:ind-cca}\<close>. It holds for every predicate @{text Q} on truth values. The
-  predicate @{text "Q \<circ> isl"} selects the encryption queries for @{text "Q = id"} and the
-  decryption queries for @{text "Q = Not"}.\<close>
+text \<open>The next two lemmas relate the games of the instance to the games of the theorem. The
+  first lemma is for the \<^latex>\<open>\texttt{IND-CCA}\<close> game of the library. The second lemma is for
+  the \<^latex>\<open>\texttt{INT-CTXT}\<close> game of \<^latex>\<open>Section~\ref{sec:etm}\<close>.\<close>
 
-lemma interaction_bounded_by_etm_cca_ctxts_reduction:
-  assumes "interaction_bounded_by (Q \<circ> isl) \<A> q"
-  shows "interaction_bounded_by (Q \<circ> isl) (etm_cca_ctxts_reduction n \<A>) q"
-  unfolding etm_cca_ctxts_reduction_def
-proof (subst interaction_bounded_by_bind_lift_spmf, intro ballI)
-  fix b :: bool
-  have inl: "interaction_bounded_by (Q \<circ> isl) (inline (etm_cca_ctxts_callee n b) \<A> ()) (q * 1)"
-    by (rule interaction_bounded_by_inline[OF assms])
-      (auto simp add: etm_cca_ctxts_callee_def split: sum.split prod.split)
-  show "interaction_bounded_by (Q \<circ> isl) (inline (etm_cca_ctxts_callee n b) \<A> ()
-      \<bind> (\<lambda>_. Done ())) q"
-    using bounded_bind_Done[OF inl] by simp
+lemma etm_ind_cca_advantage_eq:
+  "ind_cca.advantage (pair_spmf key_gen key_gen) (etm_rand_encrypt M T)
+      (etm_checked_decrypt M T V) (\<lambda>m. length m = n) \<A>
+    = \<bar>spmf (etm.cca_game M T n V \<A>) True - 1 / 2\<bar>"
+proof -
+  have "ind_cca.oracle_encrypt (etm_rand_encrypt M T) (\<lambda>m. length m = n) ks b
+      \<oplus>\<^sub>O ind_cca.oracle_decrypt (etm_checked_decrypt M T V) ks = etm.cca_oracle M T n V ks b"
+    for ks b
+  proof (intro ext)
+    fix L q
+    show "(ind_cca.oracle_encrypt (etm_rand_encrypt M T) (\<lambda>m. length m = n) ks b
+        \<oplus>\<^sub>O ind_cca.oracle_decrypt (etm_checked_decrypt M T V) ks) L q =
+        etm.cca_oracle M T n V ks b L q"
+      by (cases q) (auto simp add: ind_cca.oracle_encrypt_def ind_cca.oracle_decrypt_def
+          etm.cca_oracle_def etm.sel_enc_def etm_sel_def etm_open_def etm_enc_oracle_def
+          etm_rand_encrypt_def spmf.map_comp o_def Let_def map_spmf_conv_bind_spmf)
+  qed
+  thus ?thesis
+    by (simp add: ind_cca.advantage_def ind_cca.game_def etm.cca_game_def eq_commute)
+qed
+
+lemma etm_int_ctxt_advantage_eq:
+  "etm_int_ctxt_advantage M T V n \<A> = spmf (etm.ctxt_game M T n V \<A>) True"
+proof -
+  have "(case c of (iv, c', tag) \<Rightarrow> V (iv, c') \<and> (iv, c', tag) \<notin> L \<and>
+      etm_decrypt M T ks (iv, c', tag) \<noteq> None) = (etm_open M T V ks L c \<noteq> None)" for ks L c
+    by (cases c) (simp add: etm_open_def etm_checked_decrypt_def)
+  thus ?thesis
+    by (simp add: etm_int_ctxt_advantage_def etm.ctxt_game_def split_def)
 qed
 
 text \<open>Let the adversary terminate and make at most @{text "q\<^sub>v"} decryption queries. Then its
@@ -870,18 +533,9 @@ theorem etm_ind_cca:
       (etm_checked_decrypt M T V) (\<lambda>m. length m = n) \<A>
     \<le> etm_ind_cpa_advantage M T n (etm_cca_cpa_reduction n \<A>)
       + qv * etm_int_ctxt_advantage M T V n (etm_cca_ctxt_reduction n qv \<A>)"
-proof -
-  have step1: "ind_cca.advantage (pair_spmf key_gen key_gen) (etm_rand_encrypt M T)
-      (etm_checked_decrypt M T V) (\<lambda>m. length m = n) \<A>
-    \<le> etm_ind_cpa_advantage M T n (etm_cca_cpa_reduction n \<A>)
-      + etm_int_ctxts_advantage M T V n (etm_cca_ctxts_reduction n \<A>)"
-    by (rule etm_ind_cca_le_cpa_ctxts[OF assms(2)])
-  have step2: "etm_int_ctxts_advantage M T V n (etm_cca_ctxts_reduction n \<A>)
-    \<le> qv * etm_int_ctxt_advantage M T V n (etm_cca_ctxt_reduction n qv \<A>)"
-    unfolding etm_cca_ctxt_reduction_def
-    by (rule etm_int_ctxts_le_ctxt[OF interaction_bounded_by_etm_cca_ctxts_reduction[OF assms(1)]])
-  from step1 step2 show ?thesis by linarith
-qed
+  using etm.cca_le_cpa_ctxt[OF assms, of M T n V]
+  unfolding etm_ind_cca_advantage_eq etm_int_ctxt_advantage_eq etm_cca_cpa_reduction_eq
+    etm_cca_ctxt_reduction_eq etm_ind_cpa_advantage_def etm.cpa_game_def .
 
 text \<open>Theorems @{text etm_ind_cpa} and @{text etm_int_ctxt} of \<^latex>\<open>Section~\ref{sec:etm}\<close> bound
   these two values by advantages against the components. The result is a bound in terms of the
@@ -922,60 +576,28 @@ text \<open>The two adversaries in the bound of @{text etm_ind_cca_upf} are comp
   The third reduction chooses one of the @{text "q\<^sub>v"} decryption queries at random. Therefore its
   termination needs @{text "0 < q\<^sub>v"}. With the lemmas of \<^latex>\<open>Section~\ref{sec:etm}\<close>, a theorem for
   the mode applies to the first adversary of the bound. A theorem for a MAC on pairs of an initial
-  value and a ciphertext applies to the second adversary.\<close>
+  value and a ciphertext applies to the second adversary. \<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close>
+  does this for \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CMAC}\<close>.\<close>
 
 lemma interaction_bounded_by_etm_cca_cpa_reduction:
   assumes "interaction_bounded_by isl \<A> q"
   shows "interaction_any_bounded_by (etm_cca_cpa_reduction n \<A>) q"
-  unfolding etm_cca_cpa_reduction_def
-proof -
-  have "interaction_any_bounded_by (inline (etm_cca_cpa_callee n) \<A> ()) (q * 1)"
-    by (rule interaction_bounded_by_inline[OF assms])
-      (auto simp add: etm_cca_cpa_callee_def split: sum.split prod.split if_splits)
-  thus "interaction_any_bounded_by (map_gpv fst id (inline (etm_cca_cpa_callee n) \<A> ())) q"
-    by (simp add: interaction_bounded_by_map_gpv_id)
-qed
+  unfolding etm_cca_cpa_reduction_eq by (rule bounded_cca_cpa_reduction[OF assms])
 
 lemma lossless_etm_cca_cpa_reduction:
   assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
   shows "lossless_gpv \<I>_full (etm_cca_cpa_reduction n \<A>)"
-  unfolding etm_cca_cpa_reduction_def
-proof -
-  have "lossless_gpv \<I>_full (inline (etm_cca_cpa_callee n) \<A> ())"
-    by (rule lossless_inline[where \<I> = "\<I>_full \<oplus>\<^sub>\<I> \<I>_full" and \<I>' = \<I>_full, OF assms])
-      (auto simp add: etm_cca_cpa_callee_def split: sum.split prod.split if_splits)
-  thus "lossless_gpv \<I>_full (map_gpv fst id (inline (etm_cca_cpa_callee n) \<A> ()))"
-    by simp
-qed
-
-lemma lossless_etm_cca_ctxts_reduction:
-  assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
-  shows "lossless_gpv \<I>_full (etm_cca_ctxts_reduction n \<A>)"
-  unfolding etm_cca_ctxts_reduction_def
-proof (rule gen_lossless_bind_gpvI)
-  show "lossless_gpv \<I>_full (lift_spmf coin_spmf)" by simp
-next
-  fix b :: bool
-  have inl: "lossless_gpv \<I>_full (inline (etm_cca_ctxts_callee n b) \<A> ())"
-    by (rule lossless_inline[where \<I> = "\<I>_full \<oplus>\<^sub>\<I> \<I>_full" and \<I>' = \<I>_full, OF assms])
-      (auto simp add: etm_cca_ctxts_callee_def split: sum.split prod.split if_splits)
-  show "lossless_gpv \<I>_full (inline (etm_cca_ctxts_callee n b) \<A> () \<bind> (\<lambda>_. Done ()))"
-    by (rule gen_lossless_bind_gpvI[OF inl]) simp
-qed
+  unfolding etm_cca_cpa_reduction_eq by (rule lossless_cca_cpa[OF assms])
 
 lemma interaction_bounded_by_etm_cca_ctxt_reduction:
   assumes "interaction_bounded_by isl \<A> q"
   shows "interaction_any_bounded_by (etm_cca_ctxt_reduction n qv \<A>) q"
-  unfolding etm_cca_ctxt_reduction_def
-  by (rule interaction_bounded_by_many_one_reduction
-      [OF interaction_bounded_by_etm_cca_ctxts_reduction[where Q = id, simplified, OF assms]])
+  unfolding etm_cca_ctxt_reduction_eq by (rule bounded_cca_ctxt_reduction[OF assms])
 
 lemma lossless_etm_cca_ctxt_reduction:
   assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>" and "0 < qv"
   shows "lossless_gpv \<I>_full (etm_cca_ctxt_reduction n qv \<A>)"
-  unfolding etm_cca_ctxt_reduction_def
-  by (rule lossless_many_one_reduction
-      [OF lossless_gpv_full_plus[OF lossless_etm_cca_ctxts_reduction[OF assms(1)]] assms(2)])
+  unfolding etm_cca_ctxt_reduction_eq by (rule lossless_cca_ctxt[OF assms])
 
 end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 

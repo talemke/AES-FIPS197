@@ -232,6 +232,27 @@ definition aes_decrypt :: "'k::len word \<Rightarrow> block \<Rightarrow> block"
       in step (aes_inv_final_round (k 0))
            (fold (\<lambda>j. step (aes_inv_round (k j))) (rev [1..<nr]) (step (add_round_key (k nr)) b)))"
 
+text \<open>The following abbreviations name the three instances of FIPS 197. Each abbreviation fixes
+  the type of the key. Isabelle accepts them as input and does not use them in its output.\<close>
+
+abbreviation (input) aes128_encrypt :: "128 word \<Rightarrow> block \<Rightarrow> block" where
+  "aes128_encrypt \<equiv> aes_encrypt"
+
+abbreviation (input) aes192_encrypt :: "192 word \<Rightarrow> block \<Rightarrow> block" where
+  "aes192_encrypt \<equiv> aes_encrypt"
+
+abbreviation (input) aes256_encrypt :: "256 word \<Rightarrow> block \<Rightarrow> block" where
+  "aes256_encrypt \<equiv> aes_encrypt"
+
+abbreviation (input) aes128_decrypt :: "128 word \<Rightarrow> block \<Rightarrow> block" where
+  "aes128_decrypt \<equiv> aes_decrypt"
+
+abbreviation (input) aes192_decrypt :: "192 word \<Rightarrow> block \<Rightarrow> block" where
+  "aes192_decrypt \<equiv> aes_decrypt"
+
+abbreviation (input) aes256_decrypt :: "256 word \<Rightarrow> block \<Rightarrow> block" where
+  "aes256_decrypt \<equiv> aes_decrypt"
+
 
 section \<open>Properties of the Cipher\<close>
 
@@ -613,6 +634,33 @@ lemma inv_sub_bytes_sub_bytes [simp]: "inv_sub_bytes (sub_bytes s) = s"
 
 lemma sub_bytes_inv_sub_bytes [simp]: "sub_bytes (inv_sub_bytes s) = s"
   by (simp add: fun_eq_iff inv_sub_bytes_def sub_bytes_def)
+
+
+subsection \<open>Tables for the Evaluation of the S-Box\<close>
+
+text \<open>By its definition, @{const gf_inv} takes 254 multiplications in @{text "GF(2\<^sup>8)"}. One
+  encryption of a block evaluates the S-box several hundred times. The next two definitions are
+  tables of the S-box and of its inverse for all 256 bytes. The definitions of the standard give
+  the entries of the tables.
+
+  The lemmas @{text sub_byte_code} and @{text inv_sub_byte_code} are equations for the code
+  generator. With these equations, an evaluation computes each table once and then reads the values
+  from it. The equations are theorems. Therefore they do not change the meaning of an evaluation.\<close>
+
+definition sbox_table :: "byte list" where
+  "sbox_table = map (\<lambda>b. sbox_linear (gf_inv b) XOR 0x63) (map of_nat [0..<256])"
+
+definition inv_sbox_table :: "byte list" where
+  "inv_sbox_table = map (\<lambda>b. gf_inv (inv_sbox_linear b XOR 0x05)) (map of_nat [0..<256])"
+
+lemma unat_byte_less: "unat (b :: byte) < 256"
+  using unsigned_less[of b] by simp
+
+lemma sub_byte_code [code]: "sub_byte b = sbox_table ! unat b"
+  using unat_byte_less[of b] by (simp add: sbox_table_def sub_byte_def)
+
+lemma inv_sub_byte_code [code]: "inv_sub_byte b = inv_sbox_table ! unat b"
+  using unat_byte_less[of b] by (simp add: inv_sbox_table_def inv_sub_byte_def)
 
 
 subsection \<open>Blocks and States\<close>

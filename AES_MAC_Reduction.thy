@@ -1,13 +1,14 @@
 subsection \<open>Reduction for MACs as Pseudo-Random Functions\<close>
 
-text \<open>\<^latex>\<open>\label{sec:mac-red}\<close>This subsection contains the part that the
-  \<^latex>\<open>\texttt{PRF}\<close> proofs for \<^latex>\<open>\texttt{CBC-MAC}\<close> and
-  \<^latex>\<open>\texttt{CMAC}\<close> have in common. This part has the steps (R) and (I) of
-  \<^latex>\<open>Section~\ref{sec:method}\<close>. The last lemma is the common end of the two proofs. It
-  combines the steps (B) and (C).\<close>
+text \<open>\<^latex>\<open>\label{sec:mac-red}\<close>This subsection contains the general part of the
+  \<^latex>\<open>\texttt{PRF}\<close> proofs for the MACs. This part has the steps (R) and (I) of
+  \<^latex>\<open>Section~\ref{sec:method}\<close> for the reduction @{text mac_reduction}, which the proof
+  for \<^latex>\<open>\texttt{CBC-MAC}\<close> uses. The reduction for \<^latex>\<open>\texttt{CMAC}\<close> has a state,
+  and \<^latex>\<open>Section~\ref{sec:cmac}\<close> proves these two steps for it. The last lemma of this
+  subsection is the common end of the two proofs. It combines the steps (B) and (C).\<close>
 
 theory AES_MAC_Reduction
-  imports AES_CPA_Reduction
+  imports AES_Security
 begin \<comment> \<open>begin-theory \<open>AES_MAC_Reduction\<close>\<close>
 
 text \<open>With the cipher as oracle, the reduction @{const mac_reduction} plays the real game of
