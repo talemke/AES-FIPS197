@@ -1,28 +1,29 @@
-theory AES
-  imports "HOL-Library.Word"
-begin
-
-unbundle bit_operations_syntax
-
 section \<open>AES Block Cipher\<close>
 
 text \<open>\<^latex>\<open>\label{sec:aes}\<close>AES \<^citep>\<open>FIPS197\<close> is the block cipher Rijndael of
-  \<^citet>\<open>DR02\<close>, restricted to blocks of 128 bits; \<^citet>\<open>\<open>Section 7.5.5\<close> in Eck18\<close> gives
+  \<^citet>\<open>DR02\<close>, restricted to blocks of 128 bits. \<^citet>\<open>\<open>Section 7.5.5\<close> in Eck18\<close> gives
   a textbook account. It encrypts a 128-bit block under a key of @{text "Nk = 4, 6, 8"}
   32-bit words (128, 192 or 256 bits) in @{text "Nr = 10, 12, 14"} rounds.
 
     \<^item> The block is held in the \<^emph>\<open>state\<close>, a 4\<open>\<times>\<close>4 array of bytes
-      @{text "s\<^sub>r\<^sub>,\<^sub>c"}; input byte @{text "in[r + 4c]"} becomes @{text "s\<^sub>r\<^sub>,\<^sub>c"}
-      and the output is read back in the same order.
+      @{text "s\<^sub>r\<^sub>,\<^sub>c"}. Input byte @{text "in[r + 4c]"} becomes @{text "s\<^sub>r\<^sub>,\<^sub>c"}.
+      The output is read back in the same order.
     \<^item> Key expansion turns the key into @{text "Nr + 1"} round keys of 128 bits each.
     \<^item> The cipher applies @{text AddRoundKey} with the first round key, then @{text "Nr - 1"}
       rounds of @{text SubBytes}, @{text ShiftRows}, @{text MixColumns} and @{text AddRoundKey},
       and a final round without @{text MixColumns}.
 
-  Here the state is a function from row and column, both of type @{typ index}, to bytes.
-  An index is a 2-bit word: there are exactly four of them, and row and column arithmetic is
-  modulo 4. Every state, column and round key therefore has the right size by its type.
+  Here the state is a function from row and column, both of type @{text index}, to bytes.
+  An index is a 2-bit word. There are exactly four indices, and row and column arithmetic is
+  modulo 4. Every state, column and round key therefore has the right size by its type.\<close>
 
+theory AES
+  imports "HOL-Library.Word"
+begin \<comment> \<open>begin-theory \<open>AES\<close>\<close>
+
+unbundle bit_operations_syntax
+
+text \<open>
   References of the form FIPS 197 Section 5.1 point to the sections of the standard in its
   edition of 2023 \<^citep>\<open>FIPS197\<close>.\<close>
 
@@ -30,11 +31,10 @@ type_synonym byte = "8 word"
 type_synonym index = "2 word"
 type_synonym state = "index \<Rightarrow> index \<Rightarrow> byte"   \<comment> \<open>row \<open>\<Rightarrow>\<close> column \<open>\<Rightarrow>\<close> byte\<close>
 
-
 subsection \<open>Field Arithmetic\<close>
 
 text \<open>Bytes are elements of @{text "GF(2\<^sup>8)"} modulo @{text "x\<^sup>8 + x\<^sup>4 + x\<^sup>3 + x + 1"}
-  (FIPS 197 Section 4): addition is XOR, @{text xtime} multiplies by @{text x}.\<close>
+  (FIPS 197 Section 4). Addition is XOR, and @{text xtime} multiplies by @{text x}.\<close>
 
 definition xtime :: "byte \<Rightarrow> byte" where
   "xtime b = push_bit 1 b XOR (if bit b 7 then 0x1B else 0)"
@@ -42,7 +42,8 @@ definition xtime :: "byte \<Rightarrow> byte" where
 definition gf_mul :: "byte \<Rightarrow> byte \<Rightarrow> byte" where
   "gf_mul a b = foldr (XOR) [(xtime ^^ i) b. i \<leftarrow> [0..<8], bit a i] 0"
 
-text \<open>The multiplicative inverse is @{text "b\<^sup>2\<^sup>5\<^sup>4"}; it maps @{text 0} to itself.\<close>
+text \<open>For @{text "b \<noteq> 0"}, the multiplicative inverse is @{text "b\<^sup>2\<^sup>5\<^sup>4"} (FIPS 197 Section 4.4).
+  The definition maps @{text 0} to itself, as Equation 5.2 of the standard requires.\<close>
 
 definition gf_inv :: "byte \<Rightarrow> byte" where
   "gf_inv b = (gf_mul b ^^ 254) 1"
@@ -50,10 +51,12 @@ definition gf_inv :: "byte \<Rightarrow> byte" where
 
 subsection \<open>SubBytes\<close>
 
-text \<open>The S-box (FIPS 197 Section 5.1.1): the inverse in @{text "GF(2\<^sup>8)"}, followed by the
+text \<open>The S-box (FIPS 197 Section 5.1.1) is the inverse in @{text "GF(2\<^sup>8)"}, followed by the
   affine map @{text "b'\<^sub>i = b\<^sub>i \<oplus> b\<^sub>i\<^sub>+\<^sub>4 \<oplus> b\<^sub>i\<^sub>+\<^sub>5 \<oplus> b\<^sub>i\<^sub>+\<^sub>6 \<oplus> b\<^sub>i\<^sub>+\<^sub>7 \<oplus> c\<^sub>i"}
   (indices modulo 8) with @{text "c = 0x63"}. Bit @{text i} of @{text "word_rotr k b"} is
-  @{text "b\<^sub>i\<^sub>+\<^sub>k"}, so the linear part is a sum of rotations.\<close>
+  @{text "b\<^sub>i\<^sub>+\<^sub>k"}. Therefore the linear part is a sum of rotations. With the constant
+  @{text c}, the S-box has no fixed point and no opposite fixed point.
+  \<^latex>\<open>Section~\ref{sec:sbox-fixed}\<close> checks both properties by evaluation.\<close>
 
 definition sbox_linear :: "byte \<Rightarrow> byte" where
   "sbox_linear b = b XOR word_rotr 4 b XOR word_rotr 5 b XOR word_rotr 6 b XOR word_rotr 7 b"
@@ -64,9 +67,12 @@ definition sub_byte :: "byte \<Rightarrow> byte" where
 definition sub_bytes :: "state \<Rightarrow> state" where
   "sub_bytes s r c = sub_byte (s r c)"
 
-text \<open>The inverse S-box (FIPS 197 Section 5.3.2) undoes the affine map,
-  @{text "b\<^sub>i = b'\<^sub>i\<^sub>+\<^sub>2 \<oplus> b'\<^sub>i\<^sub>+\<^sub>5 \<oplus> b'\<^sub>i\<^sub>+\<^sub>7 \<oplus> d\<^sub>i"} with @{text "d = 0x05"},
-  and then takes the inverse in @{text "GF(2\<^sup>8)"}.\<close>
+text \<open>The standard defines the inverse S-box as the inverse table of the S-box (FIPS 197 Section
+  5.3.2). Here it is the inverse of the affine map, followed by the inverse in @{text "GF(2\<^sup>8)"}.
+  The inverse of the affine map is
+  @{text "b\<^sub>i = b'\<^sub>i\<^sub>+\<^sub>2 \<oplus> b'\<^sub>i\<^sub>+\<^sub>5 \<oplus> b'\<^sub>i\<^sub>+\<^sub>7 \<oplus> d\<^sub>i"} with @{text "d = 0x05"}.
+  \<^latex>\<open>Section~\ref{sec:aes-props}\<close> proves that this function is the inverse function of the
+  S-box (lemmas @{text inv_sub_byte_sub_byte} and @{text sub_byte_inv_sub_byte}).\<close>
 
 definition inv_sbox_linear :: "byte \<Rightarrow> byte" where
   "inv_sbox_linear b = word_rotr 2 b XOR word_rotr 5 b XOR word_rotr 7 b"
@@ -80,7 +86,7 @@ definition inv_sub_bytes :: "state \<Rightarrow> state" where
 
 subsection \<open>ShiftRows\<close>
 
-text \<open>Row @{text r} is rotated left by @{text r} cells (FIPS 197 Section 5.1.2).\<close>
+text \<open>Row @{text r} is rotated left by @{text r} positions (FIPS 197 Section 5.1.2).\<close>
 
 definition shift_rows :: "state \<Rightarrow> state" where
   "shift_rows s r c = s r (c + r)"
@@ -117,7 +123,7 @@ definition add_round_key :: "state \<Rightarrow> state \<Rightarrow> state" wher
 
 subsection \<open>Blocks and Words\<close>
 
-text \<open>Blocks, keys and key schedule words are bit vectors whose bytes are numbered from the
+text \<open>Blocks, keys and key schedule words are bit vectors. Their bytes are numbered from the
   most significant one, as in the FIPS 197 input array.\<close>
 
 type_synonym block = "128 word"
@@ -137,9 +143,21 @@ definition block_of :: "state \<Rightarrow> block" where
 
 subsection \<open>Key Expansion\<close>
 
-text \<open>FIPS 197 Section 5.2. A key of @{text "Nk = LENGTH('k) div 32"} words, where
-  @{text "LENGTH('k)"} is 128, 192 or 256, expands to @{text "4 (Nr + 1)"} words with
-  @{text "Nr = Nk + 6"}.\<close>
+text \<open>Key expansion (FIPS 197 Section 5.2) turns a key of @{text "Nk = LENGTH('k) div 32"} words
+  into @{text "4 (Nr + 1)"} words with @{text "Nr = Nk + 6"}. For the keys of the standard, the
+  length @{text "LENGTH('k)"} is 128, 192 or 256. The definition follows Algorithm 2 of the
+  standard.
+
+    \<^item> @{text RotWord} rotates the four bytes of a word left by one position. Byte 0 is the most
+      significant byte. Therefore @{text rot_word} rotates the word left by 8 bits.
+    \<^item> @{text SubWord} applies the S-box to each byte of a word.
+    \<^item> The round constant @{text "rcon j"} has the byte @{text "x\<^sup>j\<^sup>-\<^sup>1"} in its first position.
+      It is used only for @{text "j \<ge> 1"}.
+    \<^item> The list @{text ws} holds the words @{text "w[0]"} to @{text "w[i - 1]"}, where @{text i} is
+      its length. One step of the iteration appends the word @{text "w[i] = w[i - Nk] \<oplus> t'"}. The
+      word @{text t'} is computed from @{text "t = w[i - 1]"}.
+    \<^item> Among the keys of the standard, the condition @{text "6 < nk \<and> i mod nk = 4"} can hold only
+      for a 256-bit key. It selects the additional @{text SubWord} of AES-256.\<close>
 
 definition sub_word :: "32 word \<Rightarrow> 32 word" where
   "sub_word w = of_bytes (map (sub_byte \<circ> byte_at w) [0..<4])"
@@ -172,12 +190,18 @@ definition round_key :: "32 word list \<Rightarrow> nat \<Rightarrow> state" whe
 
 subsection \<open>Cipher\<close>
 
-text \<open>One round, the final round without @{text MixColumns}, and the encryption of a
-  single block (FIPS 197 Section 5.1), without padding or a mode of operation.
+text \<open>The next definitions give one round, the final round without @{text MixColumns}, and the
+  encryption of a single block (FIPS 197 Section 5.1). They use no padding and no mode of
+  operation.
 
-  The state is stored as a block after every step. As a function, each round would
-  re-evaluate the previous state for every byte it reads (four per byte in
-  @{text MixColumns}), and the cost would grow exponentially in the number of rounds.\<close>
+  The definitions store the state as a block after the first @{text AddRoundKey} and after every
+  round. A state is a function. Without this step, each round would evaluate the previous state
+  again for every byte that it reads (four per byte in @{text MixColumns}). The cost would then
+  grow exponentially in the number of rounds.
+
+  The definitions are polymorphic in the length of the key. FIPS 197 specifies only the instances
+  with keys of 128, 192 and 256 bits. The theorems of \<^latex>\<open>Section~\ref{sec:aes-props}\<close> hold
+  for every key length, because their proofs do not depend on the round keys.\<close>
 
 definition aes_round :: "state \<Rightarrow> state \<Rightarrow> state" where
   "aes_round k s = add_round_key k (mix_columns (shift_rows (sub_bytes s)))"
@@ -192,8 +216,8 @@ definition aes_encrypt :: "'k::len word \<Rightarrow> block \<Rightarrow> block"
       in step (aes_final_round (k nr))
            (fold (\<lambda>j. step (aes_round (k j))) [1..<nr] (step (add_round_key (k 0)) b)))"
 
-text \<open>Decryption (FIPS 197 Section 5.3) applies the inverse steps in reverse order, with
-  the round keys from last to first.\<close>
+text \<open>Decryption (FIPS 197 Section 5.3) applies the inverse transformations in reverse order,
+  with the round keys from last to first.\<close>
 
 definition aes_inv_round :: "state \<Rightarrow> state \<Rightarrow> state" where
   "aes_inv_round k s = inv_mix_columns (add_round_key k (inv_sub_bytes (inv_shift_rows s)))"
@@ -211,14 +235,15 @@ definition aes_decrypt :: "'k::len word \<Rightarrow> block \<Rightarrow> block"
 
 section \<open>Properties of the Cipher\<close>
 
-text \<open>\<^latex>\<open>\label{sec:aes-props}\<close>This section proves that every step of the cipher is
-  undone by the corresponding step of the inverse cipher, and concludes that decryption
-  inverts encryption for every key of each length (theorem @{text aes_decrypt_encrypt}).
-  Hence encryption under a fixed key is a permutation of the blocks (theorem
-  @{text bij_aes_encrypt}). This is the only property of AES that the modes of operation and
-  the security proofs rely on.\<close>
+text \<open>\<^latex>\<open>\label{sec:aes-props}\<close>This section proves that every transformation of the cipher
+  is undone by the corresponding transformation of the inverse cipher. It also proves that
+  decryption inverts encryption for every key of each length (theorem
+  @{text aes_decrypt_encrypt}).
+  Therefore encryption under a fixed key is a permutation of the blocks (theorem
+  @{text bij_aes_encrypt}). The modes of operation and the security proofs rely on these two
+  facts and on no other proved property of AES.\<close>
 
-subsection \<open>Inverse Steps\<close>
+subsection \<open>Inverse Transformations\<close>
 
 lemma inv_shift_rows_shift_rows [simp]: "inv_shift_rows (shift_rows s) = s"
   by (simp add: fun_eq_iff inv_shift_rows_def shift_rows_def)
@@ -229,17 +254,18 @@ lemma shift_rows_inv_shift_rows [simp]: "shift_rows (inv_shift_rows s) = s"
 lemma add_round_key_add_round_key [simp]: "add_round_key k (add_round_key k s) = s"
   by (simp add: fun_eq_iff add_round_key_def xor.assoc)
 
-text \<open>Shifted row indices of a column, which arise as sums of two shifts. In
-  @{typ index}, @{text "4 = 0"}.\<close>
+text \<open>The sum of two row offsets of at most 3 can be 4, 5 or 6. In the type @{text index} of
+  2-bit words, @{text "4 = 0"}. Therefore these sums reduce to 0, 1 and 2.\<close>
 
 lemma index_add_simps [simp]:
   fixes r :: index
-  shows "r + 4 = r" "r + 5 = r + 1" "r + 6 = r + 2"
+  shows "r + 4 = r" and "r + 5 = r + 1" and "r + 6 = r + 2"
   by simp_all
 
-text \<open>Multiplication by a constant is linear, so both matrix products reduce to sums of
-  @{text "xtime\<^sup>i"} terms that cancel pairwise: the products have degree below 8, and no
-  reduction modulo the field polynomial is needed.\<close>
+text \<open>Multiplication by a constant is linear. Therefore the two compositions of
+  @{const mix_columns} and @{const inv_mix_columns} reduce to sums of @{text "xtime\<^sup>i"} terms
+  that cancel pairwise. The products have degree below 8, so no reduction modulo the field
+  polynomial is needed.\<close>
 
 lemma xtime_xor: "xtime (a XOR b) = xtime a XOR xtime b"
   by (simp add: xtime_def bit_xor_iff ac_simps)
@@ -256,9 +282,10 @@ lemma mix_columns_inv_mix_columns [simp]: "mix_columns (inv_mix_columns s) = s"
 subsection \<open>Structure of the S-Box\<close>
 
 text \<open>The S-box is an affine map applied to the inverse in @{text "GF(2\<^sup>8)"}. Its linear
-  part is linear over @{text "GF(2)"} and invertible, with inverse @{const inv_sbox_linear}:
-  as polynomials, @{text "(1 + x\<^sup>4 + x\<^sup>5 + x\<^sup>6 + x\<^sup>7)(x\<^sup>2 + x\<^sup>5 + x\<^sup>7) = 1"} modulo
-  @{text "x\<^sup>8 + 1"}. Both facts are proved by rotation algebra, without enumerating bytes.\<close>
+  part is linear over @{text "GF(2)"} and invertible, with inverse @{const inv_sbox_linear}.
+  Let @{text R} be the rotation to the right by one position, so that @{text "R\<^sup>8 = 1"}. Then
+  @{text "(1 + R\<^sup>4 + R\<^sup>5 + R\<^sup>6 + R\<^sup>7)(R\<^sup>2 + R\<^sup>5 + R\<^sup>7) = 1"}. Both facts are proved by rotation
+  algebra, without enumerating bytes.\<close>
 
 lemma word_rotr_0 [simp]: "word_rotr 0 w = w"
   by (rule bit_word_eqI) (simp add: bit_word_rotr_iff)
@@ -268,9 +295,10 @@ lemma word_rotr_mod: "word_rotr (n mod LENGTH('a)) w = word_rotr n (w :: 'a::len
 
 lemma word_rotr_byte_mod [simp]:
   fixes b :: byte
-  shows "word_rotr 8 b = b" "word_rotr 9 b = word_rotr 1 b" "word_rotr 10 b = word_rotr 2 b"
-    "word_rotr 11 b = word_rotr 3 b" "word_rotr 12 b = word_rotr 4 b"
-    "word_rotr 13 b = word_rotr 5 b" "word_rotr 14 b = word_rotr 6 b"
+  shows "word_rotr 8 b = b" and "word_rotr 9 b = word_rotr 1 b"
+    and "word_rotr 10 b = word_rotr 2 b" and "word_rotr 11 b = word_rotr 3 b"
+    and "word_rotr 12 b = word_rotr 4 b" and "word_rotr 13 b = word_rotr 5 b"
+    and "word_rotr 14 b = word_rotr 6 b"
   using word_rotr_mod[of 8 b] word_rotr_mod[of 9 b] word_rotr_mod[of 10 b] word_rotr_mod[of 11 b]
     word_rotr_mod[of 12 b] word_rotr_mod[of 13 b] word_rotr_mod[of 14 b]
   by simp_all
@@ -305,16 +333,17 @@ subsection \<open>Multiplicative Inverse\<close>
 text \<open>The inverse @{const gf_inv} is defined as a power. That it is an inverse and an
   involution follows from the structure of @{text "GF(2\<^sup>8)"}, without a check of all bytes.
 
-    \<^item> Multiplication is linear in each argument and commutes with @{const xtime}. Hence it
+    \<^item> Multiplication is linear in each argument and commutes with @{const xtime}. Therefore it
       is commutative and associative, with unit @{text 1}.
-    \<^item> In characteristic 2 squaring is linear. The eighth iterated square therefore fixes
-      every byte as soon as it fixes @{text 2}, which a chain of eight squarings confirms. So
-      @{text "b\<^sup>2\<^sup>5\<^sup>6 = b"} for every byte @{text b}.
-    \<^item> Then @{text "b\<^sup>2\<^sup>5\<^sup>5"} is idempotent. Since squaring is linear, an
-      idempotent byte solves a linear system in its bits, whose only solutions are @{text 0}
-      and @{text 1}. For @{text "b \<noteq> 0"} this leaves @{text "b\<^sup>2\<^sup>5\<^sup>5 = 1"}.
+    \<^item> In characteristic 2, squaring is linear and multiplicative. Every byte is a sum of powers
+      of @{text 2}. Therefore the eighth iterated square fixes every byte if it fixes @{text 2}.
+      A chain of eight squarings shows that it fixes @{text 2}. Therefore
+      @{text "b\<^sup>2\<^sup>5\<^sup>6 = b"} holds for every byte @{text b}.
+    \<^item> Therefore @{text "b\<^sup>2\<^sup>5\<^sup>5"} is idempotent. Squaring is linear. Therefore an
+      idempotent byte solves a linear system in its bits. The only solutions of this system are
+      @{text 0} and @{text 1}. For @{text "b \<noteq> 0"} this leaves @{text "b\<^sup>2\<^sup>5\<^sup>5 = 1"}.
 
-  Each numeric step is a single multiplication of two constant bytes.\<close>
+  The lemmas up to @{text gf_mul_xor_left} prove the first item.\<close>
 
 lemma xtime_0 [simp]: "xtime 0 = 0"
   by (simp add: xtime_def)
@@ -447,6 +476,9 @@ lemma gf_frobenius_0 [simp]: "((\<lambda>x. gf_mul x x) ^^ k) 0 = 0"
 lemma gf_frobenius_1 [simp]: "((\<lambda>x. gf_mul x x) ^^ k) 1 = 1"
   by (induct k) simp_all
 
+text \<open>The next lemma is the chain of eight squarings of the byte @{text 2}. Each squaring in
+  the chain is one multiplication of two constant bytes.\<close>
+
 lemma gf_frobenius_2: "((\<lambda>x. gf_mul x x) ^^ 8) 2 = 2"
 proof -
   have "gf_mul 2 2 = 4" "gf_mul 4 4 = 0x10" "gf_mul 0x10 0x10 = 0x1B"
@@ -481,7 +513,7 @@ lemma gf_pow_256: "(gf_mul b ^^ 256) 1 = b"
 lemma gf_pow_cycle: "(gf_mul b ^^ (Suc n + 255)) 1 = (gf_mul b ^^ Suc n) 1"
   using gf_pow_add[where b = b and m = 256 and n = n] by (simp add: gf_pow_256)
 
-text \<open>A byte is the sum of its bits; the only idempotent bytes are @{text 0} and @{text 1}.\<close>
+text \<open>A byte is the sum of its bits. The only idempotent bytes are @{text 0} and @{text 1}.\<close>
 
 lemma bit_if_else_0: "bit (if c then x else 0) n \<longleftrightarrow> c \<and> bit x n"
   by simp
@@ -568,37 +600,6 @@ proof -
 qed
 
 
-subsection \<open>Fixed Points of the S-Box\<close>
-
-text \<open>\<^latex>\<open>\label{sec:sbox-fixed}\<close>The S-box has no fixed point and no opposite fixed point. The
-  constant of its affine map was chosen for this purpose \<^citep>\<open>\<open>Chapter 3\<close> in DR02\<close>. This is checked for
-  all 256 bytes by evaluation, so it relies on the code generator \<^citep>\<open>HN10\<close>. It is recorded as
-  documentation of this design criterion; no other proof uses it. The fact says that a quadratic
-  equation in the bits of a byte has no solution, and it is not derived algebraically here. A check
-  by the kernel is possible but costly: evaluating @{const gf_inv} with @{method code_simp} takes
-  254 multiplications per byte and is not practical, whereas with the inverse laws above the check
-  reduces to two multiplications per nonzero byte, 510 in all.\<close>
-
-lemma all_bytes:
-  assumes "list_all P (map of_nat [0..<256])"
-  shows "P (b :: byte)"
-proof -
-  have "b = of_nat (unat b)" "unat b < 256"
-    using unsigned_less[of b] by simp_all
-  then have "b \<in> set (map of_nat [0..<256] :: byte list)"
-    unfolding set_map set_upt by (intro image_eqI[of b of_nat "unat b"]) simp_all
-  with assms show ?thesis
-    by (auto simp: list_all_iff)
-qed
-
-lemma byte_facts:
-  "list_all (\<lambda>b :: byte. sub_byte b \<noteq> b \<and> sub_byte b \<noteq> NOT b) (map of_nat [0..<256])"
-  by eval
-
-lemma sub_byte_no_fixed_point: "sub_byte b \<noteq> b" "sub_byte b \<noteq> NOT b"
-  using all_bytes[OF byte_facts, of b] by simp_all
-
-
 subsection \<open>Inverse of SubBytes\<close>
 
 lemma inv_sub_byte_sub_byte [simp]: "inv_sub_byte (sub_byte b) = b"
@@ -615,6 +616,12 @@ lemma sub_bytes_inv_sub_bytes [simp]: "sub_bytes (inv_sub_bytes s) = s"
 
 
 subsection \<open>Blocks and States\<close>
+
+text \<open>The first two lemmas give the bits of @{const of_bytes} and of @{const byte_at}. The next
+  two lemmas show that a word and the list of its bytes determine each other. The last two
+  lemmas show that @{const block_of} and @{const state_of} are inverse to each other. The next
+  subsections use this fact, because the definitions store the state as a block between
+  rounds.\<close>
 
 lemma bit_of_bytes:
   "bit (of_bytes bs :: 'a::len word) n \<longleftrightarrow>
@@ -699,6 +706,9 @@ qed
 
 subsection \<open>Key Expansion\<close>
 
+text \<open>The key schedule has @{text "4 (Nr + 1)"} words. Therefore every round key is read within
+  the list.\<close>
+
 lemma length_funpow_snoc: "length (((\<lambda>ws. ws @ [f ws]) ^^ n) xs) = length xs + n"
   by (induct n) simp_all
 
@@ -708,7 +718,7 @@ lemma length_key_expansion: "length (key_expansion (key :: 'k::len word)) = 4 * 
 
 subsection \<open>Correctness of Decryption\<close>
 
-text \<open>Storing the state as a block between steps does not change the result.\<close>
+text \<open>The result does not change if the state is stored as a block between rounds.\<close>
 
 lemma fold_block_of:
   "fold (\<lambda>j b. block_of (f j (state_of b))) js (block_of s) = block_of (fold f js s)"
@@ -732,9 +742,9 @@ lemma aes_decrypt_state:
   by (simp add: aes_decrypt_def Let_def
       fold_block_of[where f = "\<lambda>j. aes_inv_round (round_key (key_expansion key) j)"])
 
-text \<open>The inverse rounds undo the rounds in reverse order. They are offset by one step:
-  @{const aes_inv_round} begins with @{const inv_shift_rows} and @{const inv_sub_bytes}, which
-  undo the first two steps of the following round.\<close>
+text \<open>The inverse rounds undo the rounds in reverse order, but their boundaries are shifted.
+  @{const aes_inv_round} begins with @{const inv_shift_rows} and @{const inv_sub_bytes}. These
+  undo the first two transformations of the next round of the cipher.\<close>
 
 lemma fold_aes_inv_round:
   "fold (\<lambda>j. aes_inv_round (k j)) (rev js)
@@ -745,7 +755,7 @@ proof (induct js arbitrary: s)
     by (simp add: aes_round_def aes_inv_round_def)
 qed simp
 
-text \<open>Decryption inverts encryption for every key length, since the proof does not depend
+text \<open>Decryption inverts encryption for every key length, because the proof does not depend
   on the round keys.\<close>
 
 theorem aes_decrypt_encrypt [simp]: "aes_decrypt key (aes_encrypt key b) = b"
@@ -771,4 +781,4 @@ qed
 theorem inv_aes_encrypt: "inv (aes_encrypt key) = aes_decrypt key"
   by (rule inv_equality) simp_all
 
-end
+end \<comment> \<open>end-theory \<open>AES\<close>\<close>

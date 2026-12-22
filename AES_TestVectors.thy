@@ -1,26 +1,137 @@
+section \<open>Test Vectors\<close>
+
+text \<open>\<^latex>\<open>\label{sec:vectors}\<close>This appendix checks the specification against the tables and
+  the examples of FIPS 197. It takes these items from the edition of 2023 \<^citep>\<open>FIPS197\<close>:
+    \<^item> the examples for the arithmetic on bytes (FIPS 197 Sections 4.1 and 4.2);
+    \<^item> the S-box of Table 4, the inverse S-box of Table 6 and the example of FIPS 197 Section
+      5.1.1;
+    \<^item> the key expansions of FIPS 197 Appendix A and the cipher example of FIPS 197 Appendix B.
+
+  It also takes the example vectors of Appendix C of the original edition of 2001
+  \<^citep>\<open>"FIPS197-2001"\<close>. The edition of 2023 replaced that appendix by a reference to the
+  example values of NIST.
+
+  Each check is by evaluation \<^citep>\<open>HN10\<close>. For the vectors of Appendix C, the round-by-round
+  values of the cipher and of the inverse cipher are checked. The trace of the equivalent inverse
+  cipher is not checked, because this document does not define that variant.
+
+  The appendix also checks one design criterion of the S-box by evaluation: the S-box has no
+  fixed point and no opposite fixed point (\<^latex>\<open>Section~\ref{sec:sbox-fixed}\<close>). No theorem
+  outside this appendix trusts the code generator.
+
+  A state is written as the block that holds it, column by column, as in FIPS 197. In the text of
+  this appendix, Appendix A.1 or Appendix C.2 is an appendix of FIPS 197. Section A.1 or
+  Section A.2 is a part of this document.\<close>
+
 theory AES_TestVectors
   imports AES
-begin
+begin \<comment> \<open>begin-theory \<open>AES_TestVectors\<close>\<close>
 
 unbundle bit_operations_syntax
 
-section \<open>Test Vectors\<close>
 
-text \<open>\<^latex>\<open>\label{sec:vectors}\<close>This appendix checks the specification against every example of FIPS
-  197: the key expansions of Appendix A and the cipher example of Appendix B, from the 2023
-  edition \<^citep>\<open>FIPS197\<close>, and the example vectors of Appendix C of the original 2001 edition, which
-  the update replaced by a reference to NIST's example values. Each check is by evaluation
-  \<^citep>\<open>HN10\<close>. For Appendix C the round-by-round values of the cipher and of the inverse cipher are
-  checked; the trace of the equivalent inverse cipher is not, since this theory does not define
-  that variant.
+subsection \<open>Field Arithmetic and S-Box (FIPS 197, Sections 4 and 5.1.1)\<close>
 
-  A state is written as the block that holds it, column by column, as in FIPS 197.\<close>
+text \<open>The standard gives three examples for the arithmetic on bytes. They are one sum (FIPS 197
+  Section 4.1), the repeated multiplication by @{text x} (Equation 4.6) and one product
+  (Equation 4.7).\<close>
+
+lemma fips197_gf_add: "(0x57 :: byte) XOR 0x83 = 0xD4"
+  by eval
+
+lemma fips197_xtime:
+  "xtime 0x57 = 0xAE" and "xtime 0xAE = 0x47" and "xtime 0x47 = 0x8E" and "xtime 0x8E = 0x07"
+  and "xtime 0x07 = 0x0E" and "xtime 0x0E = 0x1C" and "xtime 0x1C = 0x38"
+  by eval+
+
+lemma fips197_gf_mul: "gf_mul 0x57 0x13 = 0xFE"
+  by eval
+
+text \<open>The S-box is equal to Table 4 of the standard. The inverse S-box is equal to Table 6. Row
+  @{text x} of a table holds the values for the bytes @{text "x0"} to @{text "xf"}. The example
+  of FIPS 197 Section 5.1.1 is the entry for the byte @{text "53"}.\<close>
+
+lemma fips197_sbox_table:
+  "map sub_byte (map of_nat [0..<256]) =
+    [0x63, 0x7C, 0x77, 0x7B, 0xF2, 0x6B, 0x6F, 0xC5, 0x30, 0x01, 0x67, 0x2B, 0xFE, 0xD7, 0xAB, 0x76,
+     0xCA, 0x82, 0xC9, 0x7D, 0xFA, 0x59, 0x47, 0xF0, 0xAD, 0xD4, 0xA2, 0xAF, 0x9C, 0xA4, 0x72, 0xC0,
+     0xB7, 0xFD, 0x93, 0x26, 0x36, 0x3F, 0xF7, 0xCC, 0x34, 0xA5, 0xE5, 0xF1, 0x71, 0xD8, 0x31, 0x15,
+     0x04, 0xC7, 0x23, 0xC3, 0x18, 0x96, 0x05, 0x9A, 0x07, 0x12, 0x80, 0xE2, 0xEB, 0x27, 0xB2, 0x75,
+     0x09, 0x83, 0x2C, 0x1A, 0x1B, 0x6E, 0x5A, 0xA0, 0x52, 0x3B, 0xD6, 0xB3, 0x29, 0xE3, 0x2F, 0x84,
+     0x53, 0xD1, 0x00, 0xED, 0x20, 0xFC, 0xB1, 0x5B, 0x6A, 0xCB, 0xBE, 0x39, 0x4A, 0x4C, 0x58, 0xCF,
+     0xD0, 0xEF, 0xAA, 0xFB, 0x43, 0x4D, 0x33, 0x85, 0x45, 0xF9, 0x02, 0x7F, 0x50, 0x3C, 0x9F, 0xA8,
+     0x51, 0xA3, 0x40, 0x8F, 0x92, 0x9D, 0x38, 0xF5, 0xBC, 0xB6, 0xDA, 0x21, 0x10, 0xFF, 0xF3, 0xD2,
+     0xCD, 0x0C, 0x13, 0xEC, 0x5F, 0x97, 0x44, 0x17, 0xC4, 0xA7, 0x7E, 0x3D, 0x64, 0x5D, 0x19, 0x73,
+     0x60, 0x81, 0x4F, 0xDC, 0x22, 0x2A, 0x90, 0x88, 0x46, 0xEE, 0xB8, 0x14, 0xDE, 0x5E, 0x0B, 0xDB,
+     0xE0, 0x32, 0x3A, 0x0A, 0x49, 0x06, 0x24, 0x5C, 0xC2, 0xD3, 0xAC, 0x62, 0x91, 0x95, 0xE4, 0x79,
+     0xE7, 0xC8, 0x37, 0x6D, 0x8D, 0xD5, 0x4E, 0xA9, 0x6C, 0x56, 0xF4, 0xEA, 0x65, 0x7A, 0xAE, 0x08,
+     0xBA, 0x78, 0x25, 0x2E, 0x1C, 0xA6, 0xB4, 0xC6, 0xE8, 0xDD, 0x74, 0x1F, 0x4B, 0xBD, 0x8B, 0x8A,
+     0x70, 0x3E, 0xB5, 0x66, 0x48, 0x03, 0xF6, 0x0E, 0x61, 0x35, 0x57, 0xB9, 0x86, 0xC1, 0x1D, 0x9E,
+     0xE1, 0xF8, 0x98, 0x11, 0x69, 0xD9, 0x8E, 0x94, 0x9B, 0x1E, 0x87, 0xE9, 0xCE, 0x55, 0x28, 0xDF,
+     0x8C, 0xA1, 0x89, 0x0D, 0xBF, 0xE6, 0x42, 0x68, 0x41, 0x99, 0x2D, 0x0F, 0xB0, 0x54, 0xBB,
+     0x16]"
+  by eval
+
+lemma fips197_inv_sbox_table:
+  "map inv_sub_byte (map of_nat [0..<256]) =
+    [0x52, 0x09, 0x6A, 0xD5, 0x30, 0x36, 0xA5, 0x38, 0xBF, 0x40, 0xA3, 0x9E, 0x81, 0xF3, 0xD7, 0xFB,
+     0x7C, 0xE3, 0x39, 0x82, 0x9B, 0x2F, 0xFF, 0x87, 0x34, 0x8E, 0x43, 0x44, 0xC4, 0xDE, 0xE9, 0xCB,
+     0x54, 0x7B, 0x94, 0x32, 0xA6, 0xC2, 0x23, 0x3D, 0xEE, 0x4C, 0x95, 0x0B, 0x42, 0xFA, 0xC3, 0x4E,
+     0x08, 0x2E, 0xA1, 0x66, 0x28, 0xD9, 0x24, 0xB2, 0x76, 0x5B, 0xA2, 0x49, 0x6D, 0x8B, 0xD1, 0x25,
+     0x72, 0xF8, 0xF6, 0x64, 0x86, 0x68, 0x98, 0x16, 0xD4, 0xA4, 0x5C, 0xCC, 0x5D, 0x65, 0xB6, 0x92,
+     0x6C, 0x70, 0x48, 0x50, 0xFD, 0xED, 0xB9, 0xDA, 0x5E, 0x15, 0x46, 0x57, 0xA7, 0x8D, 0x9D, 0x84,
+     0x90, 0xD8, 0xAB, 0x00, 0x8C, 0xBC, 0xD3, 0x0A, 0xF7, 0xE4, 0x58, 0x05, 0xB8, 0xB3, 0x45, 0x06,
+     0xD0, 0x2C, 0x1E, 0x8F, 0xCA, 0x3F, 0x0F, 0x02, 0xC1, 0xAF, 0xBD, 0x03, 0x01, 0x13, 0x8A, 0x6B,
+     0x3A, 0x91, 0x11, 0x41, 0x4F, 0x67, 0xDC, 0xEA, 0x97, 0xF2, 0xCF, 0xCE, 0xF0, 0xB4, 0xE6, 0x73,
+     0x96, 0xAC, 0x74, 0x22, 0xE7, 0xAD, 0x35, 0x85, 0xE2, 0xF9, 0x37, 0xE8, 0x1C, 0x75, 0xDF, 0x6E,
+     0x47, 0xF1, 0x1A, 0x71, 0x1D, 0x29, 0xC5, 0x89, 0x6F, 0xB7, 0x62, 0x0E, 0xAA, 0x18, 0xBE, 0x1B,
+     0xFC, 0x56, 0x3E, 0x4B, 0xC6, 0xD2, 0x79, 0x20, 0x9A, 0xDB, 0xC0, 0xFE, 0x78, 0xCD, 0x5A, 0xF4,
+     0x1F, 0xDD, 0xA8, 0x33, 0x88, 0x07, 0xC7, 0x31, 0xB1, 0x12, 0x10, 0x59, 0x27, 0x80, 0xEC, 0x5F,
+     0x60, 0x51, 0x7F, 0xA9, 0x19, 0xB5, 0x4A, 0x0D, 0x2D, 0xE5, 0x7A, 0x9F, 0x93, 0xC9, 0x9C, 0xEF,
+     0xA0, 0xE0, 0x3B, 0x4D, 0xAE, 0x2A, 0xF5, 0xB0, 0xC8, 0xEB, 0xBB, 0x3C, 0x83, 0x53, 0x99, 0x61,
+     0x17, 0x2B, 0x04, 0x7E, 0xBA, 0x77, 0xD6, 0x26, 0xE1, 0x69, 0x14, 0x63, 0x55, 0x21, 0x0C,
+     0x7D]"
+  by eval
+
+lemma fips197_sbox_example: "sub_byte 0x53 = 0xED"
+  by eval
+
+
+subsection \<open>Fixed Points of the S-Box\<close>
+
+text \<open>\<^latex>\<open>\label{sec:sbox-fixed}\<close>A fixed point of the S-box is a byte that the S-box maps to
+  itself. An opposite fixed point is a byte that the S-box maps to its bitwise complement. The
+  S-box has no fixed point and no opposite fixed point. The constant of its affine map was chosen
+  for this purpose \<^citep>\<open>DR02\<close>.
+
+  The property is checked for all 256 bytes by evaluation (lemma @{text byte_facts}), so it
+  relies on the code generator \<^citep>\<open>HN10\<close>. It is not derived algebraically. It documents
+  this design criterion, and no other proof uses it.\<close>
+
+lemma all_bytes:
+  assumes "list_all P (map of_nat [0..<256])"
+  shows "P (b :: byte)"
+proof -
+  have "b = of_nat (unat b)" "unat b < 256"
+    using unsigned_less[of b] by simp_all
+  then have "b \<in> set (map of_nat [0..<256] :: byte list)"
+    unfolding set_map set_upt by (intro image_eqI[of b of_nat "unat b"]) simp_all
+  with assms show ?thesis
+    by (auto simp: list_all_iff)
+qed
+
+lemma byte_facts:
+  "list_all (\<lambda>b :: byte. sub_byte b \<noteq> b \<and> sub_byte b \<noteq> NOT b) (map of_nat [0..<256])"
+  by eval
+
+lemma sub_byte_no_fixed_point: "sub_byte b \<noteq> b" and "sub_byte b \<noteq> NOT b"
+  using all_bytes[OF byte_facts, of b] by simp_all
 
 
 subsection \<open>Key Expansion (FIPS 197, Appendix A)\<close>
 
 
-text \<open>A.1: a 128-bit key.\<close>
+text \<open>FIPS 197 Appendix A.1 expands a 128-bit key.\<close>
 
 definition fips197_A1_key :: "128 word" where
   "fips197_A1_key = 0x2B7E151628AED2A6ABF7158809CF4F3C"
@@ -36,9 +147,9 @@ lemma fips197_A1_key_expansion:
       0xE13F0CC8, 0xB6630CA6]"
   by eval
 
-text \<open>The rows with @{text "i mod Nk = 0"}: @{text "temp"}, @{text RotWord},
-  @{text SubWord}, @{text Rcon}, the XOR with @{text Rcon}, @{text "w[i - Nk]"} and
-  @{text "w[i]"}.\<close>
+text \<open>The next lemma checks the rows with @{text "i mod Nk = 0"}. A row holds @{text i},
+  @{text temp}, the results of @{text RotWord} and @{text SubWord}, and @{text Rcon}. It also
+  holds the XOR with @{text Rcon}, @{text "w[i - Nk]"} and @{text "w[i]"}.\<close>
 
 lemma fips197_A1_rcon_rows:
   "list_all (\<lambda>(i, t, r, s, c, x, v, w). rot_word t = r \<and> sub_word r = s \<and>
@@ -55,29 +166,13 @@ lemma fips197_A1_rcon_rows:
       (40, 0x575C006E, 0x5C006E57, 0x4A639F5B, 0x36000000, 0x7C639F5B, 0xAC7766F3, 0xD014F9A8)]"
   by eval
 
-text \<open>The remaining rows: @{text "temp"}, @{text "w[i - Nk]"} and @{text "w[i]"}.\<close>
-
-lemma fips197_A1_plain_rows:
-  "list_all (\<lambda>(t :: 32 word, v, w). t XOR v = w)
-     [(0xA0FAFE17, 0x28AED2A6, 0x88542CB1), (0x88542CB1, 0xABF71588, 0x23A33939),
-      (0x23A33939, 0x09CF4F3C, 0x2A6C7605), (0xF2C295F2, 0x88542CB1, 0x7A96B943),
-      (0x7A96B943, 0x23A33939, 0x5935807A), (0x5935807A, 0x2A6C7605, 0x7359F67F),
-      (0x3D80477D, 0x7A96B943, 0x4716FE3E), (0x4716FE3E, 0x5935807A, 0x1E237E44),
-      (0x1E237E44, 0x7359F67F, 0x6D7A883B), (0xEF44A541, 0x4716FE3E, 0xA8525B7F),
-      (0xA8525B7F, 0x1E237E44, 0xB671253B), (0xB671253B, 0x6D7A883B, 0xDB0BAD00),
-      (0xD4D1C6F8, 0xA8525B7F, 0x7C839D87), (0x7C839D87, 0xB671253B, 0xCAF2B8BC),
-      (0xCAF2B8BC, 0xDB0BAD00, 0x11F915BC), (0x6D88A37A, 0x7C839D87, 0x110B3EFD),
-      (0x110B3EFD, 0xCAF2B8BC, 0xDBF98641), (0xDBF98641, 0x11F915BC, 0xCA0093FD),
-      (0x4E54F70E, 0x110B3EFD, 0x5F5FC9F3), (0x5F5FC9F3, 0xDBF98641, 0x84A64FB2),
-      (0x84A64FB2, 0xCA0093FD, 0x4EA6DC4F), (0xEAD27321, 0x5F5FC9F3, 0xB58DBAD2),
-      (0xB58DBAD2, 0x84A64FB2, 0x312BF560), (0x312BF560, 0x4EA6DC4F, 0x7F8D292F),
-      (0xAC7766F3, 0xB58DBAD2, 0x19FADC21), (0x19FADC21, 0x312BF560, 0x28D12941),
-      (0x28D12941, 0x7F8D292F, 0x575C006E), (0xD014F9A8, 0x19FADC21, 0xC9EE2589),
-      (0xC9EE2589, 0x28D12941, 0xE13F0CC8), (0xE13F0CC8, 0x575C006E, 0xB6630CA6)]"
-  by eval
+text \<open>The remaining rows hold @{text temp}, @{text "w[i - Nk]"} and @{text "w[i]"}. They
+  contain only the XOR of constants. Therefore they test no definition, and this appendix does
+  not list them. Lemma @{text fips197_A1_key_expansion} above still compares the words
+  @{text "w[i]"} of all rows with @{const key_expansion}.\<close>
 
 
-text \<open>A.2: a 192-bit key.\<close>
+text \<open>FIPS 197 Appendix A.2 expands a 192-bit key.\<close>
 
 definition fips197_A2_key :: "192 word" where
   "fips197_A2_key = 0x8E73B0F7DA0E6452C810F32B809079E562F8EAD2522C6B7B"
@@ -94,9 +189,8 @@ lemma fips197_A2_key_expansion:
       0x448C773C, 0x8ECC7204, 0x01002202]"
   by eval
 
-text \<open>The rows with @{text "i mod Nk = 0"}: @{text "temp"}, @{text RotWord},
-  @{text SubWord}, @{text Rcon}, the XOR with @{text Rcon}, @{text "w[i - Nk]"} and
-  @{text "w[i]"}.\<close>
+text \<open>The next lemma checks the rows with @{text "i mod Nk = 0"}. The rows have the same form as
+  for the 128-bit key.\<close>
 
 lemma fips197_A2_rcon_rows:
   "list_all (\<lambda>(i, t, r, s, c, x, v, w). rot_word t = r \<and> sub_word r = s \<and>
@@ -111,33 +205,10 @@ lemma fips197_A2_rcon_rows:
       (48, 0xBC3CE7B5, 0x3CE7B5BC, 0xEB94D565, 0x80000000, 0x6B94D565, 0x821F750A, 0xE98BA06F)]"
   by eval
 
-text \<open>The remaining rows: @{text "temp"}, @{text "w[i - Nk]"} and @{text "w[i]"}.\<close>
-
-lemma fips197_A2_plain_rows:
-  "list_all (\<lambda>(t :: 32 word, v, w). t XOR v = w)
-     [(0xFE0C91F7, 0xDA0E6452, 0x2402F5A5), (0x2402F5A5, 0xC810F32B, 0xEC12068E),
-      (0xEC12068E, 0x809079E5, 0x6C827F6B), (0x6C827F6B, 0x62F8EAD2, 0x0E7A95B9),
-      (0x0E7A95B9, 0x522C6B7B, 0x5C56FEC2), (0x4DB7B4BD, 0x2402F5A5, 0x69B54118),
-      (0x69B54118, 0xEC12068E, 0x85A74796), (0x85A74796, 0x6C827F6B, 0xE92538FD),
-      (0xE92538FD, 0x0E7A95B9, 0xE75FAD44), (0xE75FAD44, 0x5C56FEC2, 0xBB095386),
-      (0x485AF057, 0x69B54118, 0x21EFB14F), (0x21EFB14F, 0x85A74796, 0xA448F6D9),
-      (0xA448F6D9, 0xE92538FD, 0x4D6DCE24), (0x4D6DCE24, 0xE75FAD44, 0xAA326360),
-      (0xAA326360, 0xBB095386, 0x113B30E6), (0xA25E7ED5, 0x21EFB14F, 0x83B1CF9A),
-      (0x83B1CF9A, 0xA448F6D9, 0x27F93943), (0x27F93943, 0x4D6DCE24, 0x6A94F767),
-      (0x6A94F767, 0xAA326360, 0xC0A69407), (0xC0A69407, 0x113B30E6, 0xD19DA4E1),
-      (0xEC1786EB, 0x83B1CF9A, 0x6FA64971), (0x6FA64971, 0x27F93943, 0x485F7032),
-      (0x485F7032, 0x6A94F767, 0x22CB8755), (0x22CB8755, 0xC0A69407, 0xE26D1352),
-      (0xE26D1352, 0xD19DA4E1, 0x33F0B7B3), (0x40BEEB28, 0x6FA64971, 0x2F18A259),
-      (0x2F18A259, 0x485F7032, 0x6747D26B), (0x6747D26B, 0x22CB8755, 0x458C553E),
-      (0x458C553E, 0xE26D1352, 0xA7E1466C), (0xA7E1466C, 0x33F0B7B3, 0x9411F1DF),
-      (0x821F750A, 0x2F18A259, 0xAD07D753), (0xAD07D753, 0x6747D26B, 0xCA400538),
-      (0xCA400538, 0x458C553E, 0x8FCC5006), (0x8FCC5006, 0xA7E1466C, 0x282D166A),
-      (0x282D166A, 0x9411F1DF, 0xBC3CE7B5), (0xE98BA06F, 0xAD07D753, 0x448C773C),
-      (0x448C773C, 0xCA400538, 0x8ECC7204), (0x8ECC7204, 0x8FCC5006, 0x01002202)]"
-  by eval
+text \<open>The remaining rows contain only the XOR of constants, as for the 128-bit key.\<close>
 
 
-text \<open>A.3: a 256-bit key.\<close>
+text \<open>FIPS 197 Appendix A.3 expands a 256-bit key.\<close>
 
 definition fips197_A3_key :: "256 word" where
   "fips197_A3_key = 0x603DEB1015CA71BE2B73AEF0857D77811F352C073B6108D72D9810A30914DFF4"
@@ -155,9 +226,8 @@ lemma fips197_A3_key_expansion:
       0xFE4890D1, 0xE6188D0B, 0x046DF344, 0x706C631E]"
   by eval
 
-text \<open>The rows with @{text "i mod Nk = 0"}: @{text "temp"}, @{text RotWord},
-  @{text SubWord}, @{text Rcon}, the XOR with @{text Rcon}, @{text "w[i - Nk]"} and
-  @{text "w[i]"}.\<close>
+text \<open>The next lemma checks the rows with @{text "i mod Nk = 0"}. The rows have the same form as
+  for the 128-bit key.\<close>
 
 lemma fips197_A3_rcon_rows:
   "list_all (\<lambda>(i, t, r, s, c, x, v, w). rot_word t = r \<and> sub_word r = s \<and>
@@ -171,7 +241,7 @@ lemma fips197_A3_rcon_rows:
       (56, 0xBD10190D, 0x10190DBD, 0xCAD4D77A, 0x40000000, 0x8AD4D77A, 0x749C47AB, 0xFE4890D1)]"
   by eval
 
-text \<open>The rows with @{text "i mod Nk = 4"}: @{text "temp"}, @{text SubWord},
+text \<open>The rows with @{text "i mod Nk = 4"} hold @{text temp}, the result of @{text SubWord},
   @{text "w[i - Nk]"} and @{text "w[i]"}.\<close>
 
 lemma fips197_A3_subword_rows:
@@ -184,39 +254,21 @@ lemma fips197_A3_subword_rows:
       (0x7401905A, 0x927C60BE, 0x5886CA5D, 0xCAFAAAE3)]"
   by eval
 
-text \<open>The remaining rows: @{text "temp"}, @{text "w[i - Nk]"} and @{text "w[i]"}.\<close>
-
-lemma fips197_A3_plain_rows:
-  "list_all (\<lambda>(t :: 32 word, v, w). t XOR v = w)
-     [(0x9BA35411, 0x15CA71BE, 0x8E6925AF), (0x8E6925AF, 0x2B73AEF0, 0xA51A8B5F),
-      (0xA51A8B5F, 0x857D7781, 0x2067FCDE), (0xA8B09C1A, 0x3B6108D7, 0x93D194CD),
-      (0x93D194CD, 0x2D9810A3, 0xBE49846E), (0xBE49846E, 0x0914DFF4, 0xB75D5B9A),
-      (0xD59AECB8, 0x8E6925AF, 0x5BF3C917), (0x5BF3C917, 0xA51A8B5F, 0xFEE94248),
-      (0xFEE94248, 0x2067FCDE, 0xDE8EBE96), (0xB5A9328A, 0x93D194CD, 0x2678A647),
-      (0x2678A647, 0xBE49846E, 0x98312229), (0x98312229, 0xB75D5B9A, 0x2F6C79B3),
-      (0x812C81AD, 0x5BF3C917, 0xDADF48BA), (0xDADF48BA, 0xFEE94248, 0x24360AF2),
-      (0x24360AF2, 0xDE8EBE96, 0xFAB8B464), (0x98C5BFC9, 0x2678A647, 0xBEBD198E),
-      (0xBEBD198E, 0x98312229, 0x268C3BA7), (0x268C3BA7, 0x2F6C79B3, 0x09E04214),
-      (0x68007BAC, 0xDADF48BA, 0xB2DF3316), (0xB2DF3316, 0x24360AF2, 0x96E939E4),
-      (0x96E939E4, 0xFAB8B464, 0x6C518D80), (0xC814E204, 0xBEBD198E, 0x76A9FB8A),
-      (0x76A9FB8A, 0x268C3BA7, 0x5025C02D), (0x5025C02D, 0x09E04214, 0x59C58239),
-      (0xDE136967, 0xB2DF3316, 0x6CCC5A71), (0x6CCC5A71, 0x96E939E4, 0xFA256395),
-      (0xFA256395, 0x6C518D80, 0x9674EE15), (0x5886CA5D, 0x76A9FB8A, 0x2E2F31D7),
-      (0x2E2F31D7, 0x5025C02D, 0x7E0AF1FA), (0x7E0AF1FA, 0x59C58239, 0x27CF73C3),
-      (0x749C47AB, 0x6CCC5A71, 0x18501DDA), (0x18501DDA, 0xFA256395, 0xE2757E4F),
-      (0xE2757E4F, 0x9674EE15, 0x7401905A), (0xCAFAAAE3, 0x2E2F31D7, 0xE4D59B34),
-      (0xE4D59B34, 0x7E0AF1FA, 0x9ADF6ACE), (0x9ADF6ACE, 0x27CF73C3, 0xBD10190D),
-      (0xFE4890D1, 0x18501DDA, 0xE6188D0B), (0xE6188D0B, 0xE2757E4F, 0x046DF344),
-      (0x046DF344, 0x7401905A, 0x706C631E)]"
-  by eval
+text \<open>The remaining rows contain only the XOR of constants, as for the 128-bit key.\<close>
 
 
 subsection \<open>Cipher Example (FIPS 197, Appendix B)\<close>
 
 
-text \<open>AES-128 with the key of Appendix A.1, step by step. Each row of the round lemma
-  holds the round number, the state at the start of the round, after @{text SubBytes},
-  @{text ShiftRows} and @{text MixColumns}, the round key, and the start of the next round.\<close>
+text \<open>FIPS 197 Appendix B encrypts one block with AES-128 under the key of FIPS 197 Appendix A.1.
+  The
+  lemmas follow the example round by round. Each row of the lemma on the rounds holds these
+  items:
+    \<^item> the round number;
+    \<^item> the state at the start of the round;
+    \<^item> the state after @{text SubBytes}, after @{text ShiftRows} and after @{text MixColumns};
+    \<^item> the round key;
+    \<^item> the state at the start of the next round.\<close>
 
 definition fips197_B_input :: block where
   "fips197_B_input = 0x3243F6A8885A308D313198A2E0370734"
@@ -285,10 +337,10 @@ lemma fips197_B_decrypt: "aes_decrypt fips197_A1_key fips197_B_output = fips197_
   by eval
 
 
-subsection \<open>Example Vectors (FIPS 197 of 2001, Appendix C)\<close>
+subsection \<open>Example Vectors (FIPS 197, 2001 Edition, Appendix C)\<close>
 
 
-text \<open>C.1: AES-128 (@{text "Nk = 4"}, @{text "Nr = 10"}).\<close>
+text \<open>FIPS 197 Appendix C.1 is for AES-128 (@{text "Nk = 4"}, @{text "Nr = 10"}).\<close>
 
 definition fips197_C1_key :: "128 word" where
   "fips197_C1_key = 0x000102030405060708090A0B0C0D0E0F"
@@ -305,7 +357,8 @@ lemma fips197_C1_encrypt: "aes_encrypt fips197_C1_key fips197_C1_plaintext = fip
 lemma fips197_C1_decrypt: "aes_decrypt fips197_C1_key fips197_C1_ciphertext = fips197_C1_plaintext"
   by eval
 
-text \<open>The cipher, round by round.\<close>
+text \<open>The next lemmas check the cipher round by round. The rows have the same form as in the
+  cipher example above.\<close>
 
 lemma fips197_C1_cipher_initial:
   "let inp = 0x00112233445566778899AABBCCDDEEFF;
@@ -361,8 +414,11 @@ lemma fips197_C1_cipher_final_round:
       block_of (add_round_key (state_of k) (state_of sr)) = out"
   by eval
 
-text \<open>The inverse cipher, round by round. Its round @{text i} uses round key
-  @{text "Nr - i"}; the rows give that key number first.\<close>
+text \<open>The next lemmas check the inverse cipher round by round. Round @{text i} of the inverse
+  cipher uses round key @{text "Nr - i"}. Each row holds the number of that key and the state at
+  the start of the round. It also holds the state after @{text InvShiftRows} and after
+  @{text InvSubBytes}, the round key and the state after @{text AddRoundKey}. The last item is
+  the state at the start of the next round.\<close>
 
 lemma fips197_C1_inverse_initial:
   "let inp = 0x69C4E0D86A7B0430D8CDB78070B4C55A;
@@ -421,7 +477,7 @@ lemma fips197_C1_inverse_final_round:
   by eval
 
 
-text \<open>C.2: AES-192 (@{text "Nk = 6"}, @{text "Nr = 12"}).\<close>
+text \<open>FIPS 197 Appendix C.2 is for AES-192 (@{text "Nk = 6"}, @{text "Nr = 12"}).\<close>
 
 definition fips197_C2_key :: "192 word" where
   "fips197_C2_key = 0x000102030405060708090A0B0C0D0E0F1011121314151617"
@@ -438,7 +494,8 @@ lemma fips197_C2_encrypt: "aes_encrypt fips197_C2_key fips197_C2_plaintext = fip
 lemma fips197_C2_decrypt: "aes_decrypt fips197_C2_key fips197_C2_ciphertext = fips197_C2_plaintext"
   by eval
 
-text \<open>The cipher, round by round.\<close>
+text \<open>The next lemmas check the cipher round by round. The rows have the same form as in the
+  cipher example above.\<close>
 
 lemma fips197_C2_cipher_initial:
   "let inp = 0x00112233445566778899AABBCCDDEEFF;
@@ -500,8 +557,8 @@ lemma fips197_C2_cipher_final_round:
       block_of (add_round_key (state_of k) (state_of sr)) = out"
   by eval
 
-text \<open>The inverse cipher, round by round. Its round @{text i} uses round key
-  @{text "Nr - i"}; the rows give that key number first.\<close>
+text \<open>The next lemmas check the inverse cipher round by round. The rows have the same form as
+  for AES-128.\<close>
 
 lemma fips197_C2_inverse_initial:
   "let inp = 0xDDA97CA4864CDFE06EAF70A0EC0D7191;
@@ -566,7 +623,7 @@ lemma fips197_C2_inverse_final_round:
   by eval
 
 
-text \<open>C.3: AES-256 (@{text "Nk = 8"}, @{text "Nr = 14"}).\<close>
+text \<open>FIPS 197 Appendix C.3 is for AES-256 (@{text "Nk = 8"}, @{text "Nr = 14"}).\<close>
 
 definition fips197_C3_key :: "256 word" where
   "fips197_C3_key = 0x000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F"
@@ -583,7 +640,8 @@ lemma fips197_C3_encrypt: "aes_encrypt fips197_C3_key fips197_C3_plaintext = fip
 lemma fips197_C3_decrypt: "aes_decrypt fips197_C3_key fips197_C3_ciphertext = fips197_C3_plaintext"
   by eval
 
-text \<open>The cipher, round by round.\<close>
+text \<open>The next lemmas check the cipher round by round. The rows have the same form as in the
+  cipher example above.\<close>
 
 lemma fips197_C3_cipher_initial:
   "let inp = 0x00112233445566778899AABBCCDDEEFF;
@@ -651,8 +709,8 @@ lemma fips197_C3_cipher_final_round:
       block_of (add_round_key (state_of k) (state_of sr)) = out"
   by eval
 
-text \<open>The inverse cipher, round by round. Its round @{text i} uses round key
-  @{text "Nr - i"}; the rows give that key number first.\<close>
+text \<open>The next lemmas check the inverse cipher round by round. The rows have the same form as
+  for AES-128.\<close>
 
 lemma fips197_C3_inverse_initial:
   "let inp = 0x8EA2B7CA516745BFEAFC49904B496089;
@@ -723,4 +781,4 @@ lemma fips197_C3_inverse_final_round:
   by eval
 
 
-end
+end \<comment> \<open>end-theory \<open>AES_TestVectors\<close>\<close>

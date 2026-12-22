@@ -9,6 +9,17 @@
   doi         = {10.6028/NIST.FIPS.197-upd1}
 }
 
+@techreport{FIPS197-2001,
+  author      = {{National Institute of Standards and Technology}},
+  title       = {Advanced Encryption Standard ({AES})},
+  institution = {National Institute of Standards and Technology},
+  type        = {Federal Information Processing Standards Publication},
+  number      = {197},
+  year        = {2001},
+  note        = {Original edition of November 26, 2001},
+  doi         = {10.6028/NIST.FIPS.197}
+}
+
 @techreport{SP800-38A,
   author      = {Morris Dworkin},
   title       = {Recommendation for Block Cipher Modes of Operation: Methods and Techniques},
@@ -43,6 +54,17 @@
   doi         = {10.6028/NIST.SP.800-38C}
 }
 
+@techreport{SP800-38D,
+  author      = {Morris Dworkin},
+  title       = {Recommendation for Block Cipher Modes of Operation: {Galois/Counter} Mode
+                 ({GCM}) and {GMAC}},
+  institution = {National Institute of Standards and Technology},
+  type        = {{NIST} Special Publication},
+  number      = {800-38D},
+  year        = {2007},
+  doi         = {10.6028/NIST.SP.800-38D}
+}
+
 @inproceedings{BDJR97,
   author    = {Mihir Bellare and Anand Desai and Eron Jokipii and Phillip Rogaway},
   title     = {A Concrete Security Treatment of Symmetric Encryption},
@@ -51,7 +73,8 @@
   pages     = {394--403},
   publisher = {IEEE},
   year      = {1997},
-  doi       = {10.1109/SFCS.1997.646128}
+  doi       = {10.1109/SFCS.1997.646128},
+  note      = {The theorem numbers cited here are those of the full version of the paper}
 }
 
 @article{BKR00,
@@ -96,7 +119,8 @@
   pages     = {527--545},
   publisher = {Springer},
   year      = {2005},
-  doi       = {10.1007/11535218_32}
+  doi       = {10.1007/11535218_32},
+  note      = {The theorem number cited here is that of the full version of the paper}
 }
 
 @article{BN00,
@@ -108,9 +132,19 @@
   number  = {4},
   pages   = {469--491},
   year    = {2008},
-  note    = {Extended abstract in Advances in Cryptology -- ASIACRYPT 2000, Lecture Notes in
-             Computer Science 1976, pp.~531--545},
+  note    = {Extended abstract in Advances in Cryptology -- ASIACRYPT 2000 (Lecture Notes in
+             Computer Science, Vol.~1976, pp.~531--545)},
   doi     = {10.1007/s00145-008-9026-x}
+}
+
+@misc{BR04,
+  author       = {Mihir Bellare and Phillip Rogaway},
+  title        = {The Game-Playing Technique},
+  howpublished = {Manuscript, draft 0.4 of December 11, 2004},
+  year         = {2004},
+  note         = {Early version of Bellare and Rogaway (2006). The theorem numbers cited here are
+                  those of this draft},
+  url          = {https://web.cs.ucdavis.edu/~rogaway/papers/games.pdf}
 }
 
 @inproceedings{BR06,
@@ -123,7 +157,6 @@
   pages     = {409--426},
   publisher = {Springer},
   year      = {2006},
-  note      = {Full version: Cryptology ePrint Archive, Paper 2004/331},
   doi       = {10.1007/11761679_25}
 }
 
@@ -201,12 +234,20 @@
   url     = {https://www.isa-afp.org/entries/Game_Based_Crypto.html}
 }
 
+@article{Whi23,
+  author  = {Aubin Whitley},
+  title   = {Cryptographic Standards},
+  journal = {Archive of Formal Proofs},
+  year    = {2023},
+  note    = {Entry Crypto\_Standards},
+  url     = {https://www.isa-afp.org/entries/Crypto_Standards.html}
+}
+
 @book{Eck18,
   author    = {Claudia Eckert},
   title     = {{IT-Sicherheit}: {K}onzepte -- {V}erfahren -- {P}rotokolle},
   edition   = {10},
   publisher = {De Gruyter Oldenbourg},
-  address   = {Berlin, Boston},
   year      = {2018},
   doi       = {10.1515/9783110563900}
 }
@@ -248,8 +289,8 @@
   institution = {International Organization for Standardization},
   type        = {International Standard},
   number      = {{ISO/IEC} 9797-1:2011},
-  address     = {Geneva, Switzerland},
-  year        = {2011}
+  year        = {2011},
+  url         = {https://www.iso.org/standard/50375.html}
 }
 
 @techreport{WHF03,
@@ -337,6 +378,7 @@
   title     = {Nonce-Based Symmetric Encryption},
   booktitle = {Fast Software Encryption ({FSE} 2004)},
   series    = {Lecture Notes in Computer Science},
+  volume    = {3017},
   pages     = {348--358},
   publisher = {Springer},
   year      = {2004},
@@ -351,17 +393,6 @@
   publisher = {Springer},
   year      = {2002},
   doi       = {10.1007/3-540-45949-9}
-}
-
-@inproceedings{Wen99,
-  author    = {Markus Wenzel},
-  title     = {Isar -- A Generic Interpretative Approach to Readable Formal Proof Documents},
-  booktitle = {Theorem Proving in Higher Order Logics ({TPHOLs} 1999)},
-  series    = {Lecture Notes in Computer Science},
-  pages     = {167--183},
-  publisher = {Springer},
-  year      = {1999},
-  doi       = {10.1007/3-540-48256-3_12}
 }
 
 @inproceedings{HN10,
@@ -392,6 +423,7 @@
   title     = {A Formalized Hierarchy of Probabilistic System Types: Proof Pearl},
   booktitle = {Interactive Theorem Proving ({ITP} 2015)},
   series    = {Lecture Notes in Computer Science},
+  volume    = {9236},
   pages     = {203--220},
   publisher = {Springer},
   year      = {2015},
@@ -403,6 +435,7 @@
   title     = {Probabilistic Functions and Cryptographic Oracles in Higher Order Logic},
   booktitle = {Programming Languages and Systems ({ESOP} 2016)},
   series    = {Lecture Notes in Computer Science},
+  volume    = {9632},
   pages     = {503--531},
   publisher = {Springer},
   year      = {2016},
@@ -415,6 +448,7 @@
   title     = {Functional Correctness Proofs of Encryption Algorithms},
   booktitle = {Logic for Programming, Artificial Intelligence, and Reasoning ({LPAR} 2005)},
   series    = {Lecture Notes in Computer Science},
+  volume    = {3835},
   pages     = {519--533},
   publisher = {Springer},
   year      = {2005},
@@ -438,6 +472,7 @@
   title     = {Computer-Aided Security Proofs for the Working Cryptographer},
   booktitle = {Advances in Cryptology -- {CRYPTO} 2011},
   series    = {Lecture Notes in Computer Science},
+  volume    = {6841},
   pages     = {71--90},
   publisher = {Springer},
   year      = {2011},
@@ -449,6 +484,7 @@
   title     = {The Foundational Cryptography Framework},
   booktitle = {Principles of Security and Trust ({POST} 2015)},
   series    = {Lecture Notes in Computer Science},
+  volume    = {9036},
   pages     = {53--72},
   publisher = {Springer},
   year      = {2015},
@@ -495,7 +531,8 @@
   booktitle = {26th {USENIX} Security Symposium},
   pages     = {917--934},
   publisher = {{USENIX} Association},
-  year      = {2017}
+  year      = {2017},
+  url       = {https://www.usenix.org/conference/usenixsecurity17/technical-sessions/presentation/bond}
 }
 
 @article{FGHPRS19,
@@ -506,7 +543,8 @@
   volume  = {3},
   number  = {POPL},
   note    = {Article 63},
-  year    = {2019}
+  year    = {2019},
+  doi     = {10.1145/3290376}
 }
 
 @inproceedings{ZBPB17,
@@ -527,7 +565,8 @@
   booktitle = {24th {USENIX} Security Symposium},
   pages     = {207--221},
   publisher = {{USENIX} Association},
-  year      = {2015}
+  year      = {2015},
+  url       = {https://www.usenix.org/conference/usenixsecurity15/technical-sessions/presentation/beringer}
 }
 
 @inproceedings{YGSBPA17,
@@ -546,10 +585,21 @@
   author    = {Mridul Nandi},
   title     = {A Simple and Unified Method of Proving Indistinguishability},
   booktitle = {Progress in Cryptology -- {INDOCRYPT} 2006},
-  editor    = {Rana Barua and Tanja Lange},
   series    = {Lecture Notes in Computer Science},
   volume    = {4329},
   pages     = {317--334},
   publisher = {Springer},
-  year      = {2006}
+  year      = {2006},
+  doi       = {10.1007/11941378_23}
+}
+
+@article{KP19,
+  author  = {Ond{\v{r}}ej Kun{\v{c}}ar and Andrei Popescu},
+  title   = {From Types to Sets by Local Type Definition in Higher-Order Logic},
+  journal = {Journal of Automated Reasoning},
+  volume  = {62},
+  number  = {2},
+  pages   = {237--260},
+  year    = {2019},
+  doi     = {10.1007/s10817-018-9464-6}
 }

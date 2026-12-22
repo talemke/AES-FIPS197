@@ -1,28 +1,35 @@
 subsection \<open>CTR with a Random IV is IND-CPA\<close>
 
+text \<open>\<^latex>\<open>\label{sec:ctr}\<close>This subsection proves that \<^latex>\<open>\texttt{CTR}\<close> with a uniformly random
+  IV is \<^latex>\<open>\texttt{IND-CPA}\<close>. The IV of \<^latex>\<open>\texttt{CTR}\<close> is the first counter block. Let
+  the adversary make at most @{text q} queries of at most @{text len} blocks each. Then its
+  advantage is at most the \<^latex>\<open>\texttt{PRF}\<close> advantage of the reduction plus
+  \<^latex>\<open>\mbox{\<close>@{text "2 \<cdot> len \<cdot> q\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close> (theorem @{text ctr_ind_cpa}).
+  \<^citet>\<open>\<open>Theorem 11\<close> in BDJR97\<close> prove a bound of this form for counter mode with a random
+  start value. The collision term bounds the probability that the counter blocks of two queries
+  overlap.
+
+  The theorem assumes that a message is not longer than the number of counter values. The
+  analysis of counter blocks that are formed from a nonce is part of \<^latex>\<open>\texttt{CCM}\<close>
+  (\<^latex>\<open>Section~\ref{sec:ccm}\<close>).
+
+  The proof follows the steps of \<^latex>\<open>Section~\ref{sec:method}\<close> with three games:
+    \<^item> The game @{text cpa_rf_game} of the reduction with a random function.
+    \<^item> The same game with the runs of counter blocks and a flag for an overlap as additional
+      state.
+    \<^item> A game that answers with uniform blocks.
+
+  The last two games agree until the flag is set. In the last game, the answers do not depend on
+  the hidden bit.\<close>
+
 theory AES_CTR_IND_CPA
   imports AES_CPA_Reduction
-begin
+begin \<comment> \<open>begin-theory \<open>AES_CTR_IND_CPA\<close>\<close>
 
 unbundle bit_operations_syntax
 
-text \<open>\<^latex>\<open>\label{sec:ctr}\<close>This subsection proves that \<^latex>\<open>\texttt{CTR}\<close> with a uniformly random
-  initial counter block is \<^latex>\<open>\texttt{IND-CPA}\<close> against adversaries that make at most @{text q}
-  queries of at most @{text len} blocks each (theorem @{text ctr_ind_cpa}), a result of
-  \<^citet>\<open>BDJR97\<close>. The collision term bounds the probability that the counter blocks of two queries
-  overlap. A message must not be longer than the number of counter values. The initial counter
-  block is uniformly random for every message, as in the randomized \<^latex>\<open>\texttt{CTR}\<close> of
-  \<^citet>\<open>BDJR97\<close>; counter blocks that are formed from a nonce are analysed as part of
-  \<^latex>\<open>\texttt{CCM}\<close> (\<^latex>\<open>Section~\ref{sec:ccm}\<close>).
-
-  The proof follows the steps of \<^latex>\<open>Section~\ref{sec:method}\<close> with three games: the
-  game @{text cpa_rf_game} of the reduction with a random function, the same game with
-  the runs of counter blocks and a flag for an overlap as additional state, and a game that
-  answers with uniform blocks. The last two agree until the flag is set, and in the last one
-  the answers do not depend on the hidden bit.\<close>
-
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
 text \<open>A run of \<^latex>\<open>\texttt{CTR}\<close> starts at the counter block @{text c0} and uses @{text n} counter
   blocks. Two runs overlap if they share a counter block.\<close>
@@ -53,15 +60,16 @@ definition ctr_ot_oracle :: "nat \<Rightarrow> (block list \<times> block list, 
          bad \<or> (\<exists>r \<in> R. ctr_overlap iv (length m0) r))
      } else return_spmf (None, R, bad))"
 
-text \<open>(R): with the cipher as oracle, @{const ctr_gpv} computes \<^latex>\<open>\texttt{CTR}\<close>.\<close>
+text \<open>The next lemma is for step (R). If the cipher is the oracle, @{const ctr_gpv} computes
+  \<^latex>\<open>\texttt{CTR}\<close>.\<close>
 
 lemma exec_prf_ctr_gpv:
   "exec_gpv (cipher_prf.prf_oracle k) (ctr_gpv c0 xs) () =
       return_spmf (ctr_crypt (cipher k) c0 xs, ())"
   by (induct xs arbitrary: c0) (simp_all add: exec_gpv_bind cipher_prf.prf_oracle_def)
 
-text \<open>On fresh counter blocks the random function gives uniform ciphertext blocks, and its
-  table grows by exactly these counter blocks. The counter blocks of one run are distinct since
+text \<open>On fresh counter blocks, the random function gives uniform ciphertext blocks. Its
+  table grows by exactly these counter blocks. The counter blocks of one run are distinct because
   the message has at most @{text "2\<^sup>1\<^sup>2\<^sup>8"} blocks.\<close>
 
 lemma exec_rf_ctr_gpv:
@@ -116,7 +124,9 @@ next
 qed
 
 text \<open>A run of @{text n} blocks overlaps a fixed run of @{text n'} blocks for at most
-  @{text "n + n'"} initial counter blocks.\<close>
+  @{text "n + n'"} values of its IV. Therefore a run of at most @{text len} blocks overlaps the
+  runs of a set @{text R} for at most @{text "2 \<cdot> len \<cdot> |R|"} values of its IV. This is the
+  origin of the factor 2 in the collision term.\<close>
 
 lemma card_ctr_overlap: "card {c0. ctr_overlap c0 n r} \<le> n + snd r"
 proof -
@@ -162,7 +172,8 @@ proof -
     by (simp add: mult.commute)
 qed
 
-text \<open>(I): the game with a random function, with the additional state.\<close>
+text \<open>The next lemma rewrites the game of step (I). The new form uses the oracle
+  @{text ctr_rf_oracle}, which has the set of the runs and the flag as additional state.\<close>
 
 lemma ctr_rf_game_eq:
   "cpa_rf_game ctr_gpv len \<A> = coin_spmf \<bind> (\<lambda>b.
@@ -173,11 +184,8 @@ lemma ctr_rf_game_eq:
     (auto simp: cpa_rf_oracle_def ctr_rf_oracle_def map_spmf_conv_bind_spmf split_def
       intro!: rel_spmf_bind_reflI)
 
-lemma lossless_ctr_gpv: "lossless_gpv \<I>_full (ctr_gpv c0 xs)"
-  by (induct xs arbitrary: c0) (auto intro!: lossless_bind_gpvI)
-
 lemma lossless_exec_rf_ctr: "lossless_spmf (exec_gpv cipher_prf.random_oracle (ctr_gpv c0 xs) \<sigma>)"
-  by (rule lossless_exec_gpv[where \<I> = \<I>_full]) (simp_all add: lossless_ctr_gpv)
+  by (rule lossless_exec_gpv[where \<I> = \<I>_full]) (simp_all add: ctr_gpv_lossless)
 
 lemma lossless_ctr_rf_oracle: "lossless_spmf (ctr_rf_oracle len b s x)"
   by (cases s; cases x) (auto simp: ctr_rf_oracle_def lossless_exec_rf_ctr split_def)
@@ -185,8 +193,8 @@ lemma lossless_ctr_rf_oracle: "lossless_spmf (ctr_rf_oracle len b s x)"
 lemma lossless_ctr_ot_oracle: "lossless_spmf (ctr_ot_oracle len s x)"
   by (cases s; cases x) (auto simp: ctr_ot_oracle_def lossless_uniform_blocks)
 
-text \<open>(B): the two oracles agree until the flag is set. The table of the random function is
-  defined exactly on the counter blocks of the runs.\<close>
+text \<open>The next lemma is step (B). The two oracles agree until the flag is set. The table of the
+  random function is defined on exactly the counter blocks of the runs.\<close>
 
 definition ctr_rel ::
     "(block \<rightharpoonup> block) \<times> (block \<times> nat) set \<times> bool \<Rightarrow> (block \<times> nat) set \<times> bool \<Rightarrow> bool" where
@@ -260,8 +268,9 @@ proof -
   qed
 qed
 
-text \<open>(C): every query sets the flag with probability at most
-  @{text "2 len q/2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
+text \<open>The next lemma is step (C). Each query sets the flag with probability at most
+  @{text "2 \<cdot> len \<cdot> q / 2\<^sup>1\<^sup>2\<^sup>8"}. This bound uses the number @{text q} for every query, so
+  the constant of the collision term is not the best possible.\<close>
 
 lemma ctr_ot_bad:
   assumes "interaction_any_bounded_by \<A> q"
@@ -316,9 +325,9 @@ proof -
     by (simp add: field_simps)
 qed
 
-text \<open>The game hops of @{thm [source] cpa_rf_flag_bound} with the oracles
-  @{text ctr_rf_oracle} and @{text ctr_ot_oracle}, whose answers do not depend on the hidden
-  bit.\<close>
+text \<open>The proof of the theorem applies @{thm [source] cpa_rf_flag_bound} to the oracles
+  @{text ctr_rf_oracle} and @{text ctr_ot_oracle}. The answers of @{text ctr_ot_oracle} do not
+  depend on the hidden bit.\<close>
 
 theorem ctr_ind_cpa:
   assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>" and "len \<le> 2 ^ 128"
@@ -352,6 +361,6 @@ proof (rule ind_cpa_advantage_le_rf)
     by (simp add: power2_eq_square)
 qed
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
-end
+end \<comment> \<open>end-theory \<open>AES_CTR_IND_CPA\<close>\<close>

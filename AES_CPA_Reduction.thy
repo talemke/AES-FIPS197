@@ -1,18 +1,22 @@
 subsection \<open>Reduction for IND-CPA\<close>
 
+text \<open>\<^latex>\<open>\label{sec:cpa-red}\<close>This subsection contains the part that the \<^latex>\<open>\texttt{IND-CPA}\<close> proofs
+  for \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CBC}\<close> have in common. This part has the steps
+  (R) and (I) of \<^latex>\<open>Section~\ref{sec:method}\<close>. It also has the general form of the steps (B),
+  (C) and (H). These are the coupling of two oracles until a flag is set, the union bound for the
+  flag, and the argument for one half.\<close>
+
 theory AES_CPA_Reduction
   imports AES_Security
-begin
+begin \<comment> \<open>begin-theory \<open>AES_CPA_Reduction\<close>\<close>
 
-text \<open>\<^latex>\<open>\label{sec:cpa-red}\<close>This subsection contains the part that the \<^latex>\<open>\texttt{IND-CPA}\<close> proofs
-  for \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CBC}\<close> have in common: the steps (R) and (I) of
-  \<^latex>\<open>Section~\ref{sec:method}\<close> and the argument for step (H). The reduction
-  @{const cpa_reduction} runs the adversary with the oracle version of a mode. With the cipher
-  as oracle it plays the left-or-right game of the mode; with a random function it plays a game
-  whose oracle runs the mode on the lazily sampled table.\<close>
+text \<open>The reduction @{const cpa_reduction} runs the adversary with the oracle version of a mode.
+  If the cipher is the oracle, the reduction plays the left-or-right game of the mode. If a
+  random function is the oracle, the reduction plays a game whose oracle runs the mode on the
+  lazily sampled table.\<close>
 
-text \<open>XOR on blocks: cancellation, and the one-time pad on one block, which maps the
-  uniform distribution to itself.\<close>
+text \<open>The next lemmas are about XOR on blocks. XOR with a fixed block can be canceled. The
+  one-time pad on one block maps the uniform distribution to itself.\<close>
 
 lemma xor_left_cancel_block: "((x :: block) XOR a = x XOR b) \<longleftrightarrow> a = b"
   by (auto simp: bit_eq_iff bit_xor_iff)
@@ -31,8 +35,16 @@ proof -
     by simp
 qed
 
+text \<open>If one event implies another event on the support of a distribution, then the first event
+  is at most as probable as the second event.\<close>
+
+lemma measure_spmf_mono_support:
+  "(\<And>x. x \<in> set_spmf p \<Longrightarrow> P x \<Longrightarrow> Q x) \<Longrightarrow>
+    measure (measure_spmf p) {x. P x} \<le> measure (measure_spmf p) {x. Q x}"
+  by (rule measure_spmf.finite_measure_mono_AE) auto
+
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
 definition cpa_rf_oracle :: "('iv::finite \<Rightarrow> block list \<Rightarrow> block list bc_gpv) \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow>
     (block list \<times> block list, ('iv \<times> block list) option, block \<rightharpoonup> block) callee" where
@@ -51,8 +63,8 @@ definition cpa_rf_game :: "('iv::finite \<Rightarrow> block list \<Rightarrow> b
      return_spmf (b' = b)
    }"
 
-text \<open>(R): if the oracle version of the mode computes the mode when the cipher is the
-  oracle, the reduction plays the left-or-right game.\<close>
+text \<open>The next lemma is step (R). If the oracle version of the mode computes the mode when the
+  cipher is the oracle, the reduction plays the left-or-right game.\<close>
 
 lemma cpa_reduction_game_0:
   assumes "\<And>k iv m. exec_gpv (cipher_prf.prf_oracle k) (enc iv m) () =
@@ -66,8 +78,8 @@ lemma cpa_reduction_game_0:
       rel_spmf_mono[OF exec_gpv_oracle_bisim'[where X = "\<lambda>_ _. True"]],
       auto simp: lr_oracle_def map_spmf_conv_bind_spmf intro!: rel_spmf_bind_reflI)
 
-text \<open>(I): with a random function as oracle, the reduction plays the game
-  @{text cpa_rf_game}.\<close>
+text \<open>The next lemma is step (I). If a random function is the oracle, the reduction plays the
+  game @{text cpa_rf_game}.\<close>
 
 lemma cpa_reduction_game_1:
   "cipher_prf.game_1 (cpa_reduction enc len \<A>) = cpa_rf_game enc len \<A>"
@@ -79,8 +91,8 @@ lemma cpa_reduction_game_1:
       rel_spmf_mono[OF exec_gpv_oracle_bisim'[where X = "\<lambda>s1 s2. snd s1 = s2"]],
       auto simp: cpa_rf_oracle_def map_spmf_conv_bind_spmf split_def intro!: rel_spmf_bind_reflI)
 
-text \<open>(H): a game whose oracle does not depend on the hidden bit is won with probability one
-  half by a terminating adversary.\<close>
+text \<open>The next lemma is step (H). A terminating adversary wins a game with probability one half
+  if the oracle of the game does not depend on the hidden bit.\<close>
 
 lemma coin_game_half:
   fixes p :: "bool spmf"
@@ -98,8 +110,9 @@ proof -
     by simp
 qed
 
-text \<open>Tools for the games with uniform answers: a list of @{text n} uniform blocks and a
-  coupling of two terminating distributions that relates every pair of outcomes.\<close>
+text \<open>The games with uniform answers need two tools. The first tool is a list of @{text n}
+  uniform blocks. The second tool is a coupling of two terminating distributions that relates every
+  pair of outcomes.\<close>
 
 primrec uniform_blocks :: "nat \<Rightarrow> block list spmf" where
   "uniform_blocks 0 = return_spmf []"
@@ -123,8 +136,9 @@ proof -
     using assms(1,2) by (simp add: lossless_weight_spmfD)
 qed
 
-text \<open>By (R) and (I), the advantage against the mode is at most the advantage of the
-  reduction plus the distance of the game with a random function from one half.\<close>
+text \<open>By (R) and (I), the advantage against the mode is at most the sum of two values. The
+  first value is the advantage of the reduction. The second value is the distance of the game
+  with a random function from one half.\<close>
 
 lemma ind_cpa_advantage_le_rf:
   assumes "\<And>k iv m. exec_gpv (cipher_prf.prf_oracle k) (enc iv m) () =
@@ -140,12 +154,26 @@ proof -
 qed
 
 text \<open>The proofs for \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CBC}\<close> bound the distance of
-  @{text cpa_rf_game} from one half by the same game hops. The game with a random function is
-  played with an oracle @{text "O\<^sub>1"} that has a flag as additional state, and a second oracle
-  @{text "O\<^sub>2"} answers with uniform blocks. The two agree until their flags are set (B). The
-  answers of @{text "O\<^sub>2"} do not depend on the hidden bit, so its game is won with probability
-  one half (H). The flag of @{text "O\<^sub>2"} is bounded by counting queries (C). The fundamental
-  lemma then bounds the distance by the probability of the flag.\<close>
+  @{text cpa_rf_game} from one half by the same game hops. Each proof rewrites the game with a
+  random function with an oracle @{text "O\<^sub>1"}, which has a flag as additional state. A second
+  oracle @{text "O\<^sub>2"} answers with uniform blocks. The two oracles agree until their flags are
+  set (B). In the instances, the suffix @{text rf} marks @{text "O\<^sub>1"}, and the suffix
+  @{text ot} (one-time pad) marks @{text "O\<^sub>2"}.
+
+  The answers of @{text "O\<^sub>2"} do not depend on the hidden bit, so the game of
+  @{text "O\<^sub>2"} is won with probability one half (H). Counting queries bounds the flag of
+  @{text "O\<^sub>2"} (C). Therefore the fundamental lemma bounds the distance by the probability of
+  the flag.
+
+  Lemma @{text flag_count_bound} is the union bound of step (C). One answer of the oracle
+  increases the function @{text cnt} by at most one. The invariant @{text I} holds for every
+  reachable state. The number @{text p} bounds the probability that one query sets the flag
+  while @{text cnt} is less than its initial value plus @{text q}.
+
+  Lemma @{text cpa_rf_flag_bound} combines the steps (B) and (H). It takes the bound of step (C)
+  as the assumption @{text bad}. The relation @{text X} relates the states of @{text "O\<^sub>1"} and
+  @{text "O\<^sub>2"}. The assumption @{text indep} states that the result of the adversary with
+  @{text "O\<^sub>2"} does not depend on the hidden bit.\<close>
 
 lemma flag_count_bound:
   assumes inv: "callee_invariant oracle I" and I0: "I s0" and nb0: "\<not> bad s0"
@@ -231,6 +259,6 @@ proof -
     using fundamental_lemma[OF rel] by (simp add: rf ot)
 qed
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
-end
+end \<comment> \<open>end-theory \<open>AES_CPA_Reduction\<close>\<close>

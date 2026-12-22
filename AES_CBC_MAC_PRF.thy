@@ -1,62 +1,92 @@
 subsection \<open>CBC-MAC is a PRF on Prefix-Free Messages\<close>
 
+text \<open>\<^latex>\<open>\label{sec:cbc-mac}\<close>This subsection proves that \<^latex>\<open>\texttt{CBC-MAC}\<close> is a
+  pseudo-random function on every prefix-free set of nonempty messages of at most @{text len}
+  blocks (theorem @{text cbc_mac_prf}). It also derives its unforgeability on every such set
+  (theorem @{text cbc_mac_upf}). The corollaries @{text cbc_mac_prf_fixed} and
+  @{text cbc_mac_upf_fixed} state both results for the messages of exactly @{text len} blocks.
+
+  The result for a fixed length is due to \<^citet>\<open>BKR00\<close>. The idea of its extension to prefix-free
+  sets is due to \<^citet>\<open>PR00\<close>, and \<^citet>\<open>BPR05\<close> give a concrete bound. The proof here is a
+  game-playing proof with a table that is indexed by message prefixes, as in the proof of
+  \<^citet>\<open>\<open>Theorem 9\<close> in BR04\<close>. It bounds the probability of a collision by an average over
+  shifts of the hidden chaining values.
+
+  Earlier proofs also use one core observation. The chaining values of prefixes that are not
+  messages are never revealed. As long as no two cipher inputs collide, they are independent and
+  uniform. A weaker form of this observation, with an almost uniform distribution, appears in
+  \<^citet>\<open>\<open>Lemma 3.6 and Lemma 3.7\<close> in BKR00\<close>. The observation also appears in the proof of
+  \<^citet>\<open>BR04\<close> and in \<^citet>\<open>\<open>Sections 3 and 4\<close> in Nan06\<close>, where the proof counts the tables
+  for which two cipher inputs collide. That proof also treats the block @{text "E(0)"} of
+  \<^latex>\<open>\texttt{OMAC}\<close> as an additional hidden node \<^citep>\<open>\<open>Appendix B\<close> in Nan06\<close>.
+
+  These proofs handle the adaptivity of the adversary in one of three ways. They condition on its
+  view, they fix its coins, or they bound the probability of each view. They also count the
+  collisions. Here the observation is stated as the invariance of the game under shifts of the
+  hidden values. The collision probability is averaged over the shifts.
+
+  The adversary asks at most @{text q} queries. The admissible messages are the messages that
+  satisfy the predicate @{text V} of the theorem. They are nonempty, and they have at most
+  @{text len} blocks. No admissible message is a proper prefix of another admissible message.
+
+  The admissible messages that the adversary asks are the paths of a tree. The nodes of the tree are
+  their nonempty prefixes. A node is an inner node if it is not an admissible message. The table
+  @{text Y} gives the chaining value after each node. The cipher input of a node is its last block
+  XOR the chaining value of its parent. The proof has three parts.
+    \<^item> With a random function under \<^latex>\<open>\texttt{CBC-MAC}\<close>, the chaining values are the answers of the
+      random function. As long as no two nodes have the same cipher input, they are independent
+      and uniform. This is the tree world, which samples a fresh value for every new node.
+    \<^item> In the tree world, the answers are the values of the admissible messages. No admissible
+      message is a proper prefix of another. Therefore the value of an admissible message is never a
+      chaining value, and the tree world is a random function on the admissible messages.
+    \<^item> The adversary never sees the values of the inner nodes. A shift @{text d} maps every node to
+      a block, and it adds the block @{text "d(u)"} to the value of each inner node @{text u}.
+      Therefore the tree world is unchanged under every shift. The probability that two cipher
+      inputs collide is an average over the shifts of a finite set. For a fixed table, two
+      different nodes collide for at most a fraction @{text "1/2\<^sup>1\<^sup>2\<^sup>8"} of these shifts.
+
+  The game with the random function also records the tree. This additional state is called
+  ghost state. It does not change the answers of the oracle (lemma @{text mac_rf_ro_tree}).\<close>
+
 theory AES_CBC_MAC_PRF
   imports AES_MAC_Reduction
-begin
+begin \<comment> \<open>begin-theory \<open>AES_CBC_MAC_PRF\<close>\<close>
 
 unbundle bit_operations_syntax
 
-text \<open>\<^latex>\<open>\label{sec:cbc-mac}\<close>This subsection proves that \<^latex>\<open>\texttt{CBC-MAC}\<close> is a pseudo-random
-  function on every prefix-free set of messages (theorem @{text cbc_mac_prf}) and derives its
-  unforgeability on messages of one fixed length (theorem @{text cbc_mac_upf}). The result for a
-  fixed length is due to \<^citet>\<open>BKR00\<close>, and its extension to prefix-free sets to \<^citet>\<open>PR00\<close>. The proof is
-  organised as a game-playing proof with a table that is indexed by message prefixes, as in the full
-  version of \<^citet>\<open>BR06\<close>. It bounds the probability of a collision by an average over shifts of the
-  hidden chaining values. The underlying observation, that the chaining values of prefixes that are
-  not messages are never revealed and are independent and uniform, is also the core of earlier
-  proofs, for example in \<^citet>\<open>\<open>Lemma 3.7\<close> in BKR00\<close>, in the full version of \<^citet>\<open>BR06\<close> and, by counting
-  the tables for which two cipher inputs collide, in \<^citet>\<open>\<open>Sections 3 and 4\<close> in Nan06\<close>, which also
-  treats the mask @{text "E(0)"} of \<^latex>\<open>\texttt{OMAC}\<close> as an additional hidden node
-  \<^citep>\<open>\<open>Appendix B\<close> in Nan06\<close>. These proofs handle the adaptivity of the adversary by conditioning on
-  its view, by fixing its coins or by bounding the probability of each view, and they count the
-  collisions. Here the observation is stated as the invariance of the game under shifts of the
-  hidden values, and the collision probability is averaged over the shifts.
+text \<open>In formulas, let the final tree be the table at the end of the game, and let it have
+  @{text n} nodes. Then @{text "n \<le> q \<cdot> len"}. Let @{text "x\<^sub>u = Y(p(u)) \<oplus> b\<^sub>u"} be the cipher input
+  of a node @{text u} with parent @{text "p(u)"} and last block @{text "b\<^sub>u"}. The chaining value
+  of the root is 0.
 
-  The messages that the adversary asks are the paths of a tree whose nodes are their nonempty
-  prefixes. The table @{text Y} gives the chaining value after each node, and the cipher input
-  of a node is its last block XOR the chaining value of its parent. The proof has three parts.
-    \<^item> With a random function under \<^latex>\<open>\texttt{CBC-MAC}\<close>, the chaining values are the answers of
-      the random function. As long as no two nodes have the same cipher input, they are
-      independent and uniform: this is the tree world, which samples a fresh value for every new
-      node.
-    \<^item> In the tree world, the answers are the values of the allowed messages. Since no allowed
-      message is a proper prefix of another, they are never chaining values, and the tree world
-      is a random function on the allowed messages.
-    \<^item> The adversary never sees the values of the inner nodes. So the tree world is unchanged if
-      they are shifted by any fixed function @{text d}, and the probability that two cipher inputs
-      collide is an average over @{text d}. For a fixed table, two different nodes collide for a
-      fraction @{text "1/2\<^sup>1\<^sup>2\<^sup>8"} of the shifts.
+  The admissible messages are prefix-free. Therefore each parent is an inner node or the root. Let
+  @{text "u \<noteq> v"} be two nodes. There are two cases. In the first case,
+  @{text "p(u) = p(v)"}. Then @{text "b\<^sub>u \<noteq> b\<^sub>v"}, and therefore @{text "x\<^sub>u \<noteq> x\<^sub>v"}.
 
-  In formulas: let the final tree have @{text n} nodes, so @{text "n \<le> q \<cdot> m"}, and write
-  @{text "x\<^sub>u = Y(p(u)) \<oplus> b\<^sub>u"} for the cipher input of a node @{text u} with parent
-  @{text "p(u)"} and last block @{text "b\<^sub>u"}, where the chaining value of the root is 0. The
-  parents are inner nodes or the root, never allowed messages, by prefix-freeness. Let
-  @{text "u \<noteq> v"} be two nodes. If @{text "p(u) = p(v)"}, then @{text "b\<^sub>u \<noteq> b\<^sub>v"} and
-  @{text "x\<^sub>u \<noteq> x\<^sub>v"}. Otherwise at least one parent is an inner node, and the shift by
-  @{text d} changes @{text "x\<^sub>u \<oplus> x\<^sub>v"} by @{text "d(p(u)) \<oplus> d(p(v))"}, which takes every
-  value equally often as @{text d} ranges over all shifts. Hence @{text "x\<^sub>u = x\<^sub>v"} holds for
-  exactly a fraction @{text "1/2\<^sup>1\<^sup>2\<^sup>8"} of the shifts. Since the distribution of the
-  tree world is invariant under every shift, the probability of a collision equals its average
-  over the shifts, and a union bound over the at most @{text "n\<^sup>2"} pairs of nodes gives
-  @{text "(q \<cdot> m)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.
+  In the second case, at least one parent is an inner node that is not the parent of the other
+  node. Then the shift by @{text d} changes @{text "x\<^sub>u \<oplus> x\<^sub>v"} by @{text "d(p(u)) \<oplus> d(p(v))"}.
+  A parent that is the root contributes 0 to this change, because a shift does not change the
+  chaining value of the root. Let @{text d} range over the finite set of shifts that the proof
+  uses (@{text shifts}). Then the change takes every value equally often. Therefore
+  @{text "x\<^sub>u = x\<^sub>v"} holds for exactly a fraction @{text "1/2\<^sup>1\<^sup>2\<^sup>8"} of these shifts.
+
+  The distribution of the tree world is invariant under every shift. Therefore the probability of
+  a collision equals its average over the shifts. A union bound over the at most @{text "n\<^sup>2"}
+  ordered pairs of nodes gives \<^latex>\<open>\mbox{\<close>@{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close>. A count of
+  the unordered pairs gives half of this term. Therefore the constant is not the best possible.
 
   The tree, its walks, the coupling with the random function and the shifts are defined for nodes
-  whose labels have any type. A function @{text lv} gives the block that a label contributes to the
-  cipher input, and it may read the table. For \<^latex>\<open>\texttt{CBC-MAC}\<close> a label is a block and
-  contributes itself; the proof for \<^latex>\<open>\texttt{CMAC}\<close> in \<^latex>\<open>Section~\ref{sec:cmac}\<close> uses the same
+  whose labels have any type. A function @{text lv} gives the block that a label contributes to
+  the cipher input. It may read the table. For \<^latex>\<open>\texttt{CBC-MAC}\<close> a label is a block and
+  contributes itself. The proof for \<^latex>\<open>\texttt{CMAC}\<close> in \<^latex>\<open>Section~\ref{sec:cmac}\<close> uses the same
   development with masked labels.\<close>
 
 subsubsection \<open>Tree World\<close>
+
+text \<open>The function @{text chain_val} gives the chaining value after a node. It is 0 for the root.
+  The function @{text node_in} gives the cipher input of a node. A table is closed if the parent
+  of each of its nodes is a node or the root (@{text tree_closed}). Two nodes collide if they are
+  different and have the same cipher input (@{text node_coll}).\<close>
 
 definition chain_val :: "('l list \<rightharpoonup> block) \<Rightarrow> 'l list \<Rightarrow> block" where
   "chain_val Y P = (if P = [] then 0 else case Y P of None \<Rightarrow> 0 | Some v \<Rightarrow> v)"
@@ -72,15 +102,16 @@ definition node_coll :: "(('l list \<rightharpoonup> block) \<Rightarrow> 'l \<R
     where
   "node_coll lv Y \<longleftrightarrow> (\<exists>Q \<in> dom Y. \<exists>Q' \<in> dom Y. Q \<noteq> Q' \<and> node_in lv Y Q = node_in lv Y Q')"
 
-text \<open>The values of the labels do not change when a node is added to the table or to any
-  larger table.\<close>
+text \<open>The predicate @{text label_stable} is a condition on the values of the labels. They do not
+  change when a node is added to the table or to any larger table.\<close>
 
 definition label_stable :: "(('l list \<rightharpoonup> block) \<Rightarrow> 'l \<Rightarrow> block) \<Rightarrow> ('l list \<rightharpoonup> block) \<Rightarrow>
     bool" where
   "label_stable lv Y \<longleftrightarrow> (\<forall>Y' Q v. Y \<subseteq>\<^sub>m Y' \<longrightarrow> Q \<notin> dom Y' \<longrightarrow> lv (Y'(Q \<mapsto> v)) = lv Y')"
 
-text \<open>Walk down the path @{text as} from the node @{text P}. A new node gets a fresh value, and
-  the flag is set if its cipher input is the input of a known node.\<close>
+text \<open>The function @{text node_walk} walks down the path @{text as} from the node @{text P}. A
+  new node gets a fresh value. The flag is set if the cipher input of a new node is the cipher
+  input of a known node.\<close>
 
 primrec node_walk :: "(('l list \<rightharpoonup> block) \<Rightarrow> 'l \<Rightarrow> block) \<Rightarrow> 'l list \<Rightarrow> 'l list \<Rightarrow>
     ('l list \<rightharpoonup> block) \<Rightarrow> bool \<Rightarrow> (('l list \<rightharpoonup> block) \<times> bool) spmf" where
@@ -89,14 +120,16 @@ primrec node_walk :: "(('l list \<rightharpoonup> block) \<Rightarrow> 'l \<Righ
      else bind_spmf (spmf_of_set UNIV) (\<lambda>v. node_walk lv (P @ [a]) as (Y(P @ [a] \<mapsto> v))
        (b \<or> lv Y a XOR chain_val Y P \<in> node_in lv Y ` dom Y)))"
 
-text \<open>Shifting the values of the nodes that satisfy @{text S} by @{text d}.\<close>
+text \<open>The function @{text node_shift} shifts the values of the nodes that satisfy @{text S} by
+  @{text d}.\<close>
 
 definition node_shift :: "('l list \<Rightarrow> bool) \<Rightarrow> ('l list \<Rightarrow> block) \<Rightarrow> ('l list \<rightharpoonup> block) \<Rightarrow>
     ('l list \<rightharpoonup> block)" where
   "node_shift S d Y = (\<lambda>Q. map_option (\<lambda>v. if S Q then v XOR d Q else v) (Y Q))"
 
-text \<open>The tree of \<^latex>\<open>\texttt{CBC-MAC}\<close>: the labels are blocks, and the nodes that are not allowed
-  messages are shifted.\<close>
+text \<open>In the tree of \<^latex>\<open>\texttt{CBC-MAC}\<close>, the labels are blocks. The shift changes the nodes
+  that are not admissible messages. The oracle @{text tree_oracle} of the tree world answers an
+  admissible message with the value of its last node. It also counts the admissible queries.\<close>
 
 abbreviation chain_in :: "(block list \<rightharpoonup> block) \<Rightarrow> block list \<Rightarrow> block" where
   "chain_in \<equiv> node_in (\<lambda>_ a. a)"
@@ -119,10 +152,11 @@ definition tree_oracle :: "(block list \<Rightarrow> bool) \<Rightarrow>
      else return_spmf (None, Y, k, b))"
 
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
-text \<open>The random function on the walk, with the tree as ghost state and the same flag. The
-  label @{text a} contributes @{text "f a"} to the cipher input.\<close>
+text \<open>The function @{text node_ro_walk} evaluates the random function along the walk. It has the
+  tree as ghost state, and it sets the same flag. The label @{text a} contributes @{text "f a"}
+  to the cipher input.\<close>
 
 primrec node_ro_walk :: "(('l list \<rightharpoonup> block) \<Rightarrow> 'l \<Rightarrow> block) \<Rightarrow> ('l \<Rightarrow> block) \<Rightarrow> 'l list \<Rightarrow>
     'l list \<Rightarrow> (block \<rightharpoonup> block) \<Rightarrow> ('l list \<rightharpoonup> block) \<Rightarrow> bool \<Rightarrow>
@@ -133,7 +167,9 @@ primrec node_ro_walk :: "(('l list \<rightharpoonup> block) \<Rightarrow> 'l \<R
      (\<lambda>(v, \<sigma>'). node_ro_walk lv f (P @ [a]) as \<sigma>' (Y(P @ [a] \<mapsto> v))
        (b \<or> (P @ [a] \<notin> dom Y \<and> f a XOR chain_val Y P \<in> node_in lv Y ` dom Y)))"
 
-text \<open>The random function under \<^latex>\<open>\texttt{CBC-MAC}\<close>.\<close>
+text \<open>The function @{text ro_walk} is the instance for \<^latex>\<open>\texttt{CBC-MAC}\<close>. The oracle
+  @{text ro_tree_oracle} is the random function under \<^latex>\<open>\texttt{CBC-MAC}\<close> with this ghost
+  state.\<close>
 
 abbreviation ro_walk :: "block list \<Rightarrow> block list \<Rightarrow> (block \<rightharpoonup> block) \<Rightarrow>
     (block list \<rightharpoonup> block) \<Rightarrow> bool \<Rightarrow> ((block \<rightharpoonup> block) \<times> (block list \<rightharpoonup> block) \<times> bool) spmf"
@@ -146,9 +182,12 @@ definition ro_tree_oracle :: "(block list \<Rightarrow> bool) \<Rightarrow>
      bind_spmf (ro_walk [] x \<sigma> Y b) (\<lambda>(\<sigma>', Y', b'). return_spmf (Some (chain_val Y' x), \<sigma>', Y', b'))
      else return_spmf (None, \<sigma>, Y, b))"
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
 subsubsection \<open>Chaining Values and the Shape of the Tree\<close>
+
+text \<open>The next lemmas give the chaining values of a table that grows by one node, and the cipher
+  input of a node.\<close>
 
 lemma chain_val_Nil [simp]: "chain_val Y [] = 0"
   by (simp add: chain_val_def)
@@ -158,9 +197,6 @@ lemma chain_val_upd_same [simp]: "Q \<noteq> [] \<Longrightarrow> chain_val (Y(Q
 
 lemma chain_val_upd_other: "P \<noteq> Q \<Longrightarrow> chain_val (Y(Q \<mapsto> v)) P = chain_val Y P"
   by (simp add: chain_val_def)
-
-lemma chain_val_dom: "P \<in> dom Y \<Longrightarrow> P \<noteq> [] \<Longrightarrow> Y P = Some (chain_val Y P)"
-  by (auto simp: chain_val_def)
 
 lemma node_in_snoc [simp]: "node_in lv Y (P @ [a]) = lv Y a XOR chain_val Y P"
   by (simp add: node_in_def)
@@ -243,7 +279,7 @@ lemma node_in_upd_new:
 subsubsection \<open>Cipher and the Random Function under CBC-MAC\<close>
 
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
 lemma exec_prf_cbc_chain_gpv:
   "exec_gpv (cipher_prf.prf_oracle k) (cbc_chain_gpv y ms) () =
@@ -300,12 +336,8 @@ proof -
       by (simp add: s mac_rf_oracle_def ro_tree_oracle_def e map_spmf_conv_bind_spmf split_def)
         (intro impI rel_spmf_bind_reflI, simp)
   qed
-  have "rel_spmf (\<lambda>(a, s1) (a', s2). a = a' \<and> s1 = fst s2)
-      (exec_gpv (mac_rf_oracle cbc_mac_gpv V) \<A> Map.empty)
-          (exec_gpv (ro_tree_oracle V) \<A> (Map.empty, Map.empty, False))"
-    by (rule exec_gpv_oracle_bisim'[where X = "\<lambda>\<sigma> s. \<sigma> = fst s"]) (auto intro: step)
-  then show ?thesis
-    unfolding spmf_rel_eq[symmetric] spmf_rel_map by (rule rel_spmf_mono) auto
+  show ?thesis
+    by (rule run_gpv_oracle_bisim[where X = "\<lambda>\<sigma> s. \<sigma> = fst s"]) (auto intro: step)
 qed
 
 lemma lossless_node_ro_walk [simp]: "lossless_spmf (node_ro_walk lv f P as \<sigma> Y b)"
@@ -314,7 +346,7 @@ lemma lossless_node_ro_walk [simp]: "lossless_spmf (node_ro_walk lv f P as \<sig
 lemma node_ro_walk_flag: "(\<sigma>', Y', b') \<in> set_spmf (node_ro_walk lv f P as \<sigma> Y b) \<Longrightarrow> b \<Longrightarrow> b'"
   by (induct as arbitrary: P \<sigma> Y b) auto
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
 lemma lossless_node_walk [simp]: "lossless_spmf (node_walk lv P as Y b)"
   by (induct as arbitrary: P Y b) auto
@@ -382,11 +414,11 @@ proof -
 qed
 
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
-text \<open>A known node is looked up on both sides; a new node with a new input gets the same fresh
-  value on both sides; a new node whose input is known sets the flag on both sides. The labels
-  of the path must contribute the same blocks on both sides.\<close>
+text \<open>A known node is looked up on both sides. A new node with a new input gets the same
+  fresh value on both sides. A new node whose input is known sets the flag on both sides. The
+  labels of the path must contribute the same blocks on both sides.\<close>
 
 lemma node_ro_tree_walk:
   assumes "node_rel lv \<sigma> Y" and "P = [] \<or> P \<in> dom Y" and "label_stable lv Y"
@@ -487,6 +519,9 @@ proof -
   qed
 qed
 
+text \<open>The game with the random function and the tree world agree until the flag is set. This is
+  the first part of the proof.\<close>
+
 lemma ro_tree_coupling:
   assumes "lossless_gpv \<I>_full \<A>"
   shows "rel_spmf (\<lambda>(a, s1) (a', s2). snd (snd s1) = snd (snd s2) \<and> (\<not> snd (snd s2) \<longrightarrow> a = a'))
@@ -518,9 +553,9 @@ proof (rule exec_gpv_oracle_bisim_bad_full[where X = ro_tree_rel and ?bad1.0 = "
     by (rule ro_tree_step)
 qed (simp_all add: assms lossless_ro_tree_oracle lossless_tree_oracle)
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
-subsubsection \<open>Tree World is a Random Function on the Allowed Messages\<close>
+subsubsection \<open>Tree World is a Random Function on the Admissible Messages\<close>
 
 lemma node_walk_known:
   "tree_closed Y \<Longrightarrow> P @ as \<in> dom Y \<Longrightarrow> node_walk lv P as Y b = return_spmf (Y, b)"
@@ -536,10 +571,10 @@ next
     using Cons.hyps[OF Cons.prems(1), of "P @ [a]"] Cons.prems(2) by simp
 qed
 
-text \<open>The allowed messages @{text x} have the paths @{text "p x"}, none of which is a proper
-  prefix of another. A new allowed message gets a fresh value at its last node. Its other new
-  nodes are proper prefixes of its path, hence not the paths of allowed messages, and their
-  values are not answers.\<close>
+text \<open>The admissible messages @{text x} have the paths @{text "p x"}. None of these paths is a
+  proper prefix of another. A new admissible message gets a fresh value at its last node. Its other
+  new nodes are proper prefixes of its path. Therefore they are not the paths of admissible
+  messages, and their values are not answers.\<close>
 
 lemma node_walk_new:
   assumes closed: "tree_closed Y" and P: "P = [] \<or> P \<in> dom Y"
@@ -612,6 +647,9 @@ next
   qed
 qed
 
+text \<open>The tree world is a random function on the admissible messages. This is the second part of
+  the proof.\<close>
+
 lemma tree_rf:
   assumes ne: "\<And>x. V x \<Longrightarrow> x \<noteq> []"
     and pf: "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
@@ -660,14 +698,11 @@ proof -
         using X by (simp add: s tree_oracle_def rf_oracle_def)
     qed
   qed
-  have "rel_spmf (\<lambda>(a, s) (a', T). a = a' \<and> ?X s T)
-      (exec_gpv (tree_oracle V) \<A> (Map.empty, 0, False)) (exec_gpv (rf_oracle V) \<A> Map.empty)"
-  proof (rule exec_gpv_oracle_bisim'[where X = ?X])
+  show ?thesis
+  proof (rule run_gpv_oracle_bisim[where X = ?X])
     show "?X (Map.empty, 0, False) Map.empty"
       by (simp add: tree_closed_def)
   qed (rule step)
-  then show ?thesis
-    unfolding spmf_rel_eq[symmetric] spmf_rel_map by (rule rel_spmf_mono) auto
 qed
 
 subsubsection \<open>Flag implies a Collision in the Final Tree\<close>
@@ -706,8 +741,8 @@ proof -
   qed
 qed
 
-text \<open>A walk keeps the tree closed, adds the nodes of its path that are missing and no others,
-  and sets the flag only together with a collision.\<close>
+text \<open>A walk keeps the tree closed. It adds the nodes of its path that are missing and no
+  other nodes. It sets the flag only together with a collision.\<close>
 
 lemma node_walk_inv:
   assumes "(Y', b') \<in> set_spmf (node_walk lv P as Y b)" and "tree_closed Y"
@@ -774,27 +809,27 @@ next
   qed
 qed
 
-text \<open>The invariant of the tree world: the tree is closed, has at most @{text "m k"} nodes after
-  @{text k} allowed queries, every node is a nonempty prefix of an allowed message, and the flag
-  implies a collision.\<close>
+text \<open>The invariant of the tree world has four parts. The tree is closed. It has at most
+  @{text "len \<cdot> k"} nodes after @{text k} admissible queries. Every node is a nonempty prefix of an
+  admissible message. The flag implies a collision.\<close>
 
 definition tree_inv :: "(block list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow> (block list \<rightharpoonup> block) \<times> nat \<times> bool \<Rightarrow> bool" where
-  "tree_inv V m s \<longleftrightarrow> tree_closed (fst s) \<and> finite (dom (fst s)) \<and> card (dom (fst s)) \<le> m * fst
+  "tree_inv V len s \<longleftrightarrow> tree_closed (fst s) \<and> finite (dom (fst s)) \<and> card (dom (fst s)) \<le> len * fst
       (snd s) \<and>
     (\<forall>Q \<in> dom (fst s). Q \<noteq> [] \<and> (\<exists>x. V x \<and> prefix Q x)) \<and> (snd (snd s) \<longrightarrow> tree_coll (fst s))"
 
 lemma tree_inv_oracle:
-  assumes V: "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> m"
-  shows "callee_invariant (tree_oracle V) (tree_inv V m)"
+  assumes V: "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> len"
+  shows "callee_invariant (tree_oracle V) (tree_inv V len)"
 proof unfold_locales
   fix s x y s'
-  assume step: "(y, s') \<in> set_spmf (tree_oracle V s x)" and inv: "tree_inv V m s"
+  assume step: "(y, s') \<in> set_spmf (tree_oracle V s x)" and inv: "tree_inv V len s"
   obtain Y k b where s: "s = (Y, k, b)"
     by (cases s)
-  have closed: "tree_closed Y" and fin: "finite (dom Y)" and card: "card (dom Y) \<le> m * k"
+  have closed: "tree_closed Y" and fin: "finite (dom Y)" and card: "card (dom Y) \<le> len * k"
     and nodes: "\<forall>Q \<in> dom Y. Q \<noteq> [] \<and> (\<exists>x. V x \<and> prefix Q x)" and coll: "b \<longrightarrow> tree_coll Y"
     using inv by (simp_all add: s tree_inv_def)
-  show "tree_inv V m s'"
+  show "tree_inv V len s'"
   proof (cases "V x")
     case True
     then obtain Y' b' where w: "(Y', b') \<in> set_spmf (tree_walk [] x Y b)" and s':
@@ -812,9 +847,9 @@ proof unfold_locales
       using I fin finN by (intro card_mono) auto
     also have "\<dots> \<le> card (dom Y) + card ?N"
       by (rule card_Un_le)
-    also have "\<dots> \<le> m * Suc k"
+    also have "\<dots> \<le> len * Suc k"
       using card cardN V[OF True] by simp
-    finally have card': "card (dom Y') \<le> m * Suc k" .
+    finally have card': "card (dom Y') \<le> len * Suc k" .
     have nodes': "Q \<noteq> [] \<and> (\<exists>x. V x \<and> prefix Q x)" if "Q \<in> dom Y'" for Q
     proof -
       have "Q \<in> dom Y \<or> Q \<in> ?N"
@@ -892,8 +927,8 @@ next
   qed
 qed
 
-text \<open>The answers are the values of allowed messages, which are not shifted. So the final tree
-  and the shifted final tree have the same distribution.\<close>
+text \<open>The answers are the values of admissible messages, which are not shifted. Therefore a
+  collision has the same probability in the final tree and in the shifted final tree.\<close>
 
 lemma tree_oracle_shift:
   "map_spmf (\<lambda>s. tree_coll (tree_shift V d (fst (snd s))))
@@ -920,15 +955,9 @@ proof -
         by (simp add: s1 s2 tree_oracle_def)
     qed
   qed
-  have "rel_spmf (\<lambda>(a, s1) (a', s2). a = a' \<and> ?X s1 s2)
-      (exec_gpv (tree_oracle V) \<A> (Map.empty, 0, False))
-          (exec_gpv (tree_oracle V) \<A> (Map.empty, 0, False))"
-  proof (rule exec_gpv_oracle_bisim'[where X = ?X])
-    show "?X (Map.empty, 0, False) (Map.empty, 0, False)"
-      by simp
-  qed (rule step)
-  then show ?thesis
-    unfolding spmf_rel_eq[symmetric] spmf_rel_map by (rule rel_spmf_mono) auto
+  show ?thesis
+    unfolding spmf_rel_eq[symmetric] spmf_rel_map
+    by (rule rel_spmf_mono[OF exec_gpv_oracle_bisim'[where X = ?X, OF _ step]]) auto
 qed
 
 subsubsection \<open>Counting the Shifts that make Two Nodes collide\<close>
@@ -941,9 +970,10 @@ lemma chain_val_shift_inner:
   "P \<in> dom Y \<Longrightarrow> P \<noteq> [] \<Longrightarrow> S P \<Longrightarrow> chain_val (node_shift S d Y) P = chain_val Y P XOR d P"
   by (auto simp: chain_val_def node_shift_def)
 
-text \<open>If an event fixes the coordinate @{text P} of the shift given the other coordinates, it
-  has probability at most @{text "1 / 2\<^sup>1\<^sup>2\<^sup>8"} over a set of shifts that is closed under
-  changing that coordinate.\<close>
+text \<open>Let @{text D} be a finite set of shifts that is closed under changes of the value at the
+  node @{text P}. Let @{text F} be an event with this property: if @{text F} holds, the shift at
+  all other nodes determines the shift at @{text P}. Then at most a fraction
+  @{text "1/2\<^sup>1\<^sup>2\<^sup>8"} of the shifts in @{text D} satisfies @{text F}.\<close>
 
 lemma card_fix_coord:
   fixes D :: "('a \<Rightarrow> block) set"
@@ -980,7 +1010,7 @@ proof -
     by (simp add: card_cartesian_product card_word)
 qed
 
-text \<open>Union bound over the ordered pairs of distinct nodes.\<close>
+text \<open>The next lemma is the union bound over the ordered pairs of distinct nodes.\<close>
 
 lemma node_coll_card:
   assumes finD: "finite D" and fin: "finite (dom Y)"
@@ -1028,8 +1058,8 @@ proof -
   finally show ?thesis .
 qed
 
-text \<open>If the parent @{text P} of @{text Q} is an inner node and not the parent of @{text Q'},
-  the collision fixes the shift at @{text P} given the shift elsewhere.\<close>
+text \<open>Let the parent @{text P} of @{text Q} be an inner node that is not the parent of
+  @{text Q'}. Then the collision fixes the shift at @{text P} given the shift elsewhere.\<close>
 
 lemma shift_pair_card:
   assumes finD: "finite D" and D: "\<And>d e. d \<in> D \<Longrightarrow> d(P := e) \<in> D"
@@ -1051,17 +1081,18 @@ proof (rule card_fix_coord[OF finD D])
     by (simp only: xor_left_cancel_block)
 qed
 
-text \<open>Two nodes with the same parent have different inputs. Otherwise one of the two has a
-  parent that is an inner node and not the parent of the other.\<close>
+text \<open>Two different nodes with the same parent have different last blocks, and therefore
+  different inputs. If the parents differ, then one parent is an inner node that is not the
+  parent of the other node.\<close>
 
 lemma shift_coll_card:
-  assumes finD: "finite D" and D: "\<And>d P e. d \<in> D \<Longrightarrow> length P < m \<Longrightarrow> d(P := e) \<in> D"
+  assumes finD: "finite D" and D: "\<And>d P e. d \<in> D \<Longrightarrow> length P < len \<Longrightarrow> d(P := e) \<in> D"
     and closed: "tree_closed Y" and fin: "finite (dom Y)"
     and nodes: "\<forall>Q \<in> dom Y. Q \<noteq> [] \<and> (\<exists>x. V x \<and> prefix Q x)"
-    and Vlen: "\<And>x. V x \<Longrightarrow> length x \<le> m" and pf: "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
+    and Vlen: "\<And>x. V x \<Longrightarrow> length x \<le> len" and pf: "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
   shows "card {d \<in> D. tree_coll (tree_shift V d Y)} * 2 ^ 128 \<le> card (dom Y) ^ 2 * card D"
 proof (rule node_coll_card[OF finD fin])
-  have parent: "butlast Q \<in> dom Y \<and> \<not> V (butlast Q) \<and> length (butlast Q) < m"
+  have parent: "butlast Q \<in> dom Y \<and> \<not> V (butlast Q) \<and> length (butlast Q) < len"
     if Q: "Q \<in> dom Y" "butlast Q \<noteq> []" for Q
   proof -
     obtain x where x: "V x" "prefix Q x" and ne: "Q \<noteq> []"
@@ -1088,7 +1119,7 @@ proof (rule node_coll_card[OF finD fin])
   have pair: "card {d \<in> D. chain_in (tree_shift V d Y) Q = chain_in (tree_shift V d Y) Q'} *
       2 ^ 128 \<le> card D" if Q: "Q \<in> dom Y" "butlast Q \<noteq> []" "butlast Q \<noteq> butlast Q'" for Q Q'
   proof -
-    have par: "butlast Q \<in> dom Y \<and> \<not> V (butlast Q) \<and> length (butlast Q) < m"
+    have par: "butlast Q \<in> dom Y \<and> \<not> V (butlast Q) \<and> length (butlast Q) < len"
       using parent Q by blast
     show ?thesis
       by (rule shift_pair_card[OF finD, of "butlast Q"]) (use D par Q in auto)
@@ -1136,37 +1167,39 @@ proof (rule node_coll_card[OF finD fin])
   qed
 qed
 
-text \<open>The shifts: functions that vanish on lists of length @{text m} or more. Every inner node
-  is shorter, so the shift at it is uniform.\<close>
+text \<open>The set @{text "shifts len"} contains the functions that vanish on lists of length
+  @{text len} or more. It is finite (lemma @{text finite_shifts}). Every inner node is shorter
+  than @{text len}. Therefore the shift at an inner node is uniform.\<close>
 
 definition shifts :: "nat \<Rightarrow> ('l list \<Rightarrow> block) set" where
-  "shifts m = {d. \<forall>Q. m \<le> length Q \<longrightarrow> d Q = 0}"
+  "shifts len = {d. \<forall>Q. len \<le> length Q \<longrightarrow> d Q = 0}"
 
-lemma finite_shifts: "finite (shifts m :: ('l::finite list \<Rightarrow> block) set)"
+lemma finite_shifts: "finite (shifts len :: ('l::finite list \<Rightarrow> block) set)"
 proof -
-  have "finite {xs :: 'l list. set xs \<subseteq> UNIV \<and> length xs \<le> m}"
+  have "finite {xs :: 'l list. set xs \<subseteq> UNIV \<and> length xs \<le> len}"
     by (rule finite_lists_length_le) simp
-  then have A: "finite {Q :: 'l list. length Q < m}"
+  then have A: "finite {Q :: 'l list. length Q < len}"
     by (rule finite_subset[rotated]) auto
-  have "(shifts m :: ('l list \<Rightarrow> block) set) =
-      {f. \<forall>x. (x \<in> {Q. length Q < m} \<longrightarrow> f x \<in> UNIV) \<and> (x \<notin> {Q. length Q < m} \<longrightarrow> f x = 0)}"
+  have "(shifts len :: ('l list \<Rightarrow> block) set) =
+      {f. \<forall>x. (x \<in> {Q. length Q < len} \<longrightarrow> f x \<in> UNIV) \<and> (x \<notin> {Q. length Q < len} \<longrightarrow> f x = 0)}"
     by (auto simp: shifts_def not_less)
   moreover have "finite {f :: 'l list \<Rightarrow>
-      block. \<forall>x. (x \<in> {Q. length Q < m} \<longrightarrow> f x \<in> UNIV) \<and> (x \<notin> {Q. length Q < m} \<longrightarrow> f x = 0)}"
+      block. \<forall>x. (x \<in> {Q. length Q < len} \<longrightarrow> f x \<in> UNIV) \<and> (x \<notin> {Q. length Q < len} \<longrightarrow> f x = 0)}"
     by (rule finite_set_of_finite_funs[OF A]) simp
   ultimately show ?thesis
     by simp
 qed
 
-lemma shifts_nonempty: "shifts m \<noteq> {}"
+lemma shifts_nonempty: "shifts len \<noteq> {}"
   by (auto simp: shifts_def intro!: exI[of _ "\<lambda>_. 0"])
 
-lemma shifts_upd: "d \<in> shifts m \<Longrightarrow> length P < m \<Longrightarrow> d(P := e) \<in> shifts m"
+lemma shifts_upd: "d \<in> shifts len \<Longrightarrow> length P < len \<Longrightarrow> d(P := e) \<in> shifts len"
   by (auto simp: shifts_def)
 
-text \<open>Average over the shifts: if a shift @{text d} does not change the distribution of an
-  event, its probability is the average over the shifts, which is bounded for each outcome of the
-  game by counting the shifts.\<close>
+text \<open>Let @{text D} be a finite nonempty set of shifts. Let the shifted event @{text "E d"} have
+  the same distribution as the event @{text "E\<^sub>0"} for every shift @{text d}. For each outcome
+  of the game, let at most the fraction @{text "n\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} of the shifts in @{text D} satisfy
+  the shifted event. Then the probability of @{text "E\<^sub>0"} is at most @{text "n\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
 
 lemma shift_average_bound:
   assumes finD: "finite D" and neD: "D \<noteq> {}"
@@ -1196,28 +1229,28 @@ proof -
 qed
 
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
-text \<open>For the tree of \<^latex>\<open>\texttt{CBC-MAC}\<close>: if the collision event is invariant under shifting the
-  inner nodes, its probability is at most @{text "n\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} for tables of at most @{text n}
-  nodes on a prefix-free set of paths.\<close>
+text \<open>For the tree of \<^latex>\<open>\texttt{CBC-MAC}\<close>, let the collision event be invariant under a shift
+  of the inner nodes. Then its probability is at most @{text "n\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} for tables of at most
+  @{text n} nodes on a prefix-free set of paths.\<close>
 
 lemma coll_bound_shift:
   assumes shift:
       "\<And>d. map_spmf (\<lambda>x. tree_coll (tree_shift V d (Yf x))) G = map_spmf (\<lambda>x. tree_coll (Yf x)) G"
     and reach: "\<And>x. x \<in> set_spmf G \<Longrightarrow> tree_closed (Yf x) \<and> finite (dom (Yf x)) \<and> card
         (dom (Yf x)) \<le> n \<and> (\<forall>Q \<in> dom (Yf x). Q \<noteq> [] \<and> (\<exists>y. V y \<and> prefix Q y))"
-    and Vlen: "\<And>y. V y \<Longrightarrow> length y \<le> m" and pf: "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
+    and Vlen: "\<And>y. V y \<Longrightarrow> length y \<le> len" and pf: "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
   shows "spmf (map_spmf (\<lambda>x. tree_coll (Yf x)) G) True \<le> real n ^ 2 / 2 ^ 128"
 proof (rule shift_average_bound[OF finite_shifts shifts_nonempty shift])
   fix x
   assume x: "x \<in> set_spmf G"
   note R = reach[OF x]
-  let ?D = "shifts m :: (block list \<Rightarrow> block) set"
+  let ?D = "shifts len :: (block list \<Rightarrow> block) set"
   have "card {d \<in> ?D. tree_coll (tree_shift V d (Yf x))} * 2 ^ 128 \<le>
       card (dom (Yf x)) ^ 2 * card ?D"
   proof (rule shift_coll_card[OF finite_shifts])
-    show "d \<in> ?D \<Longrightarrow> length P < m \<Longrightarrow> d(P := e) \<in> ?D" for d P e
+    show "d \<in> ?D \<Longrightarrow> length P < len \<Longrightarrow> d(P := e) \<in> ?D" for d P e
       by (rule shifts_upd)
   qed (use R Vlen pf in auto)
   also have "\<dots> \<le> n ^ 2 * card ?D"
@@ -1225,28 +1258,31 @@ proof (rule shift_average_bound[OF finite_shifts shifts_nonempty shift])
   finally show "card {d \<in> ?D. tree_coll (tree_shift V d (Yf x))} * 2 ^ 128 \<le> n ^ 2 * card ?D" .
 qed
 
+text \<open>The next lemma bounds the probability of a collision in the tree world. This is the third
+  part of the proof.\<close>
+
 lemma tree_coll_bound:
-  assumes V: "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> m"
+  assumes V: "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> len"
     and pf: "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
     and bound: "interaction_any_bounded_by \<A> q"
   shows "spmf
       (map_spmf (\<lambda>s. tree_coll (fst (snd s))) (exec_gpv (tree_oracle V) \<A> (Map.empty, 0, False)))
       True
-    \<le> (real q * real m) ^ 2 / 2 ^ 128"
+    \<le> (real q * real len) ^ 2 / 2 ^ 128"
 proof -
   let ?G = "exec_gpv (tree_oracle V) \<A> (Map.empty, 0, False)"
-  have inv: "callee_invariant (tree_oracle V) (tree_inv V m)"
+  have inv: "callee_invariant (tree_oracle V) (tree_inv V len)"
     using V by (rule tree_inv_oracle)
   have cnt: "fst (snd s') \<le> Suc (fst (snd s))" if "(y, s') \<in> set_spmf (tree_oracle V s x)" for s x
       y s'
     using that by (cases s) (auto simp: tree_oracle_def split: if_splits)
   have reach: "tree_closed (fst (snd x)) \<and> finite (dom (fst (snd x))) \<and>
-      card (dom (fst (snd x))) \<le> q * m \<and>
+      card (dom (fst (snd x))) \<le> q * len \<and>
       (\<forall>Q \<in> dom (fst (snd x)). Q \<noteq> [] \<and> (\<exists>y. V y \<and> prefix Q y))" if x: "x \<in> set_spmf ?G" for x
   proof -
     obtain a s where xs: "x = (a, s)"
       by (cases x)
-    have I: "tree_inv V m s"
+    have I: "tree_inv V len s"
       using callee_invariant_on.exec_gpv_invariant[OF inv x[unfolded xs]]
       by (simp add: tree_inv_def tree_closed_def)
     have "fst (snd s) \<le> q + fst (snd (Map.empty :: block list \<rightharpoonup> block, 0 :: nat, False))"
@@ -1254,104 +1290,98 @@ proof -
         (auto intro: cnt)
     then have k: "fst (snd s) \<le> q"
       by simp
-    have "card (dom (fst s)) \<le> m * fst (snd s)"
+    have "card (dom (fst s)) \<le> len * fst (snd s)"
       using I by (simp add: tree_inv_def)
-    also have "\<dots> \<le> q * m"
+    also have "\<dots> \<le> q * len"
       using k by simp
     finally show ?thesis
       using I by (simp add: xs tree_inv_def)
   qed
-  have "spmf (map_spmf (\<lambda>s. tree_coll (fst (snd s))) ?G) True \<le> real (q * m) ^ 2 / 2 ^ 128"
+  have "spmf (map_spmf (\<lambda>s. tree_coll (fst (snd s))) ?G) True \<le> real (q * len) ^ 2 / 2 ^ 128"
     by (rule coll_bound_shift[OF tree_oracle_shift reach]) (use V pf in auto)
   then show ?thesis
     by simp
 qed
 
-subsubsection \<open>Theorem\<close>
+subsubsection \<open>CBC-MAC is a PRF\<close>
+
+text \<open>The bound of the theorem has two terms. The first term is the advantage of the reduction of
+  \<^latex>\<open>Section~\ref{sec:mac-red}\<close> against the cipher as a pseudo-random function. This reduction
+  makes at most @{text "q \<cdot> len"} queries to the cipher
+  (@{thm [source] cbc_mac_reduction_bounded}). The second term bounds the probability that two
+  cipher inputs collide (@{thm [source] tree_coll_bound}).\<close>
 
 theorem cbc_mac_prf:
-  assumes "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> m"
+  assumes "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> len"
     and "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
     and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
   shows "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A>
-    \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv V \<A>) + (q * m)\<^sup>2 / 2 ^ 128"
+    \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv V \<A>) + (q * len)\<^sup>2 / 2 ^ 128"
 proof (rule mac_prf_advantage_le_rf)
   show "exec_gpv (cipher_prf.prf_oracle k) (cbc_mac_gpv x) () =
       return_spmf (mac_tag \<C>\<B>\<C>\<M>\<A>\<C> (cipher k) x, ())" for k x
     by (rule exec_prf_cbc_mac_gpv)
-  let ?P = "exec_gpv (ro_tree_oracle V) \<A> (Map.empty, Map.empty, False)"
-  let ?Q = "exec_gpv (tree_oracle V) \<A> (Map.empty, 0, False)"
-  have ne: "\<And>x. V x \<Longrightarrow> x \<noteq> []" and len: "\<And>x. V x \<Longrightarrow> length x \<le> m"
+  have ne: "\<And>x. V x \<Longrightarrow> x \<noteq> []"
     using assms(1) by simp_all
-  have rel: "rel_spmf
-      (\<lambda>x y. snd (snd (snd x)) = snd (snd (snd y)) \<and> (\<not> snd (snd (snd y)) \<longrightarrow> fst x = fst y)) ?P ?Q"
-    by (rule rel_spmf_mono[OF ro_tree_coupling[OF assms(4)]]) auto
-  have run1: "spmf (run_gpv (mac_rf_oracle cbc_mac_gpv V) \<A> Map.empty) True =
-      measure (measure_spmf ?P) {x. fst x}"
-    by (simp add: mac_rf_ro_tree spmf_conv_measure_spmf measure_map_spmf vimage_def)
-  have run2: "spmf (run_gpv (rf_oracle V) \<A> Map.empty) True = measure (measure_spmf ?Q) {y. fst y}"
-    by (simp add: tree_rf[OF ne assms(2), symmetric] spmf_conv_measure_spmf measure_map_spmf
-        vimage_def)
-  have inv: "callee_invariant (tree_oracle V) (tree_inv V m)"
-    using assms(1) by (rule tree_inv_oracle)
-  have init: "tree_inv V m (Map.empty, 0, False)"
+  have init: "tree_inv V len (Map.empty, 0, False)"
     by (simp add: tree_inv_def tree_closed_def)
-  have flag: "snd (snd s) \<longrightarrow> tree_coll (fst s)" if "(a, s) \<in> set_spmf ?Q" for a s
-  proof -
-    have "tree_inv V m s"
-      by (rule callee_invariant_on.exec_gpv_invariant[OF inv that init]) simp
-    then show ?thesis
-      by (simp add: tree_inv_def)
-  qed
-  have mono: "measure (measure_spmf ?Q) {y. snd (snd (snd y))} \<le>
-      measure (measure_spmf ?Q) {y. tree_coll (fst (snd y))}"
-  proof (rule measure_spmf.finite_measure_mono_AE)
-    show "AE y in measure_spmf ?Q. y \<in> {y. snd (snd (snd y))} \<longrightarrow> y \<in> {y. tree_coll (fst (snd y))}"
-      unfolding AE_measure_spmf_iff using flag by auto
-  qed simp
-  have coll:
-      "measure (measure_spmf ?Q) {y. tree_coll (fst (snd y))} \<le> (real q * real m) ^ 2 / 2 ^ 128"
-    using tree_coll_bound[OF assms(1,2,3)] by
-        (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
-  have bad: "measure (measure_spmf ?P) {x. snd (snd (snd x))} \<le> (real q * real m) ^ 2 / 2 ^ 128"
-    using fundamental_lemma_bad[OF rel] mono coll by linarith
-  show "\<bar>spmf (run_gpv (mac_rf_oracle cbc_mac_gpv V) \<A> Map.empty) True - spmf
+  have "\<bar>spmf (run_gpv (ro_tree_oracle V) \<A> (Map.empty, Map.empty, False)) True
+      - spmf (run_gpv (tree_oracle V) \<A> (Map.empty, 0, False)) True\<bar>
+      \<le> (real q * real len)\<^sup>2 / 2 ^ 128"
+    by (rule flag_coll_distance[where coll = "\<lambda>s. tree_coll (fst s)",
+          OF ro_tree_coupling[OF assms(4)] tree_inv_oracle[OF assms(1)] init _
+            tree_coll_bound[OF assms(1,2,3)]])
+      (auto simp: tree_inv_def)
+  then show "\<bar>spmf (run_gpv (mac_rf_oracle cbc_mac_gpv V) \<A> Map.empty) True - spmf
       (run_gpv (rf_oracle V) \<A> Map.empty) True\<bar>
-      \<le> (real q * real m)\<^sup>2 / 2 ^ 128"
-    unfolding run1 run2 using fundamental_lemma[OF rel] bad by linarith
+      \<le> (real q * real len)\<^sup>2 / 2 ^ 128"
+    by (simp add: mac_rf_ro_tree tree_rf[OF ne assms(2)])
 qed
 
 corollary cbc_mac_prf_fixed:
-  assumes "0 < m" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = m) \<A>
-    \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv (\<lambda>x. length x = m) \<A>) + (q * m)\<^sup>2 / 2 ^ 128"
+  assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
+  shows "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = len) \<A>
+    \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv (\<lambda>x. length x = len) \<A>)
+      + (q * len)\<^sup>2 / 2 ^ 128"
   using assms by (intro cbc_mac_prf) (auto simp: prefix_def)
 
-text \<open>\<^latex>\<open>\texttt{CBC-MAC}\<close> on messages of exactly @{text m} blocks is unpredictable. On messages of
-  different lengths it is not, as the forgery of \<^latex>\<open>Section~\ref{sec:mode-cbc-mac}\<close>
-  shows.\<close>
+text \<open>\<^latex>\<open>\texttt{CBC-MAC}\<close> is unforgeable on a prefix-free set of nonempty messages. The bound
+  follows from the theorems @{text cbc_mac_prf} and @{text prf_imp_upf}
+  (\<^latex>\<open>Section~\ref{sec:mac-notions}\<close>). The reduction @{text upf_reduction} of
+  \<^latex>\<open>Section~\ref{sec:adversaries}\<close> asks one query more than the forger. The term @{text "1/2\<^sup>1\<^sup>2\<^sup>8"}
+  is the probability of a guessed tag. Without the restriction to a prefix-free set,
+  \<^latex>\<open>\texttt{CBC-MAC}\<close> is not unforgeable, as the forgery of \<^latex>\<open>Section~\ref{sec:mode-cbc-mac}\<close> shows.
+  The corollary states the result for messages of exactly @{text len} blocks.\<close>
 
 theorem cbc_mac_upf:
-  assumes "0 < m" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = m) \<A>
-    \<le> cipher_prf.advantage
-          (mac_reduction cbc_mac_gpv (\<lambda>x. length x = m) (upf_reduction (\<lambda>x. length x = m) \<A>))
-      + ((q + 1) * m)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
+  assumes "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> len"
+    and "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
+    and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
+  shows "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A>
+    \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv V (upf_reduction V \<A>))
+      + ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
 proof -
-  let ?V = "\<lambda>x. length x = m"
-  have "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> ?V \<A>
-    \<le> mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> ?V (upf_reduction ?V \<A>) + 1 / card (UNIV :: block set)"
+  have "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A>
+    \<le> mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V (upf_reduction V \<A>) + 1 / card (UNIV :: block set)"
     by (rule prf_imp_upf)
-  moreover have "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> ?V (upf_reduction ?V \<A>)
-    \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv ?V (upf_reduction ?V \<A>))
-      + ((real q + 1) * m)\<^sup>2 / 2 ^ 128"
-    using cbc_mac_prf_fixed[OF assms(1) upf_reduction_bounded[OF assms(2)]
-        upf_reduction_lossless[OF assms(3)]] by (simp add: add.commute)
+  moreover have "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V (upf_reduction V \<A>)
+    \<le> cipher_prf.advantage (mac_reduction cbc_mac_gpv V (upf_reduction V \<A>))
+      + ((real q + 1) * len)\<^sup>2 / 2 ^ 128"
+    using cbc_mac_prf[OF assms(1,2) upf_reduction_bounded[OF assms(3)]
+        upf_reduction_lossless[OF assms(4)]] by (simp add: add.commute)
   moreover have "card (UNIV :: block set) = 2 ^ 128"
     by (simp add: card_word)
   ultimately show ?thesis by simp
 qed
 
-end
+corollary cbc_mac_upf_fixed:
+  assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
+  shows "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = len) \<A>
+    \<le> cipher_prf.advantage
+          (mac_reduction cbc_mac_gpv (\<lambda>x. length x = len) (upf_reduction (\<lambda>x. length x = len) \<A>))
+      + ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
+  using assms by (intro cbc_mac_upf) (auto simp: prefix_def)
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
+
+end \<comment> \<open>end-theory \<open>AES_CBC_MAC_PRF\<close>\<close>

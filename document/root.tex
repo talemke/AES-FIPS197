@@ -3,6 +3,11 @@
 \usepackage[letterpaper,textwidth=43pc,textheight=9.25in,top=0.75in,hcentering,
   headheight=12pt,headsep=18pt,footskip=0.4in]{geometry}
 
+% Unicode maps for the fonts, so that text can be searched and copied from the PDF.
+\ifdefined\pdfgentounicode
+  \input{glyphtounicode}
+  \pdfgentounicode=1
+\fi
 \usepackage[T1]{fontenc}
 \usepackage{isabelle,isabellesym}
 \usepackage{amssymb,amsmath}
@@ -13,6 +18,9 @@
 \usepackage{pdfsetup}
 \urlstyle{rm}
 \isabellestyle{literalunderscore}
+
+% Formal names cannot be hyphenated. The additional stretch lets a line break before such a name.
+\setlength{\emergencystretch}{3em}
 
 % Isabelle runs LaTeX one more time if the index file exists; the table of contents needs
 % this pass to settle. No index is printed.
@@ -34,45 +42,43 @@
 
 \begin{abstract}
 This document presents a formalization of the Advanced Encryption Standard (AES) and of six block
-cipher modes of operation, together with proofs of their security properties.
+cipher modes of operation. It proves the security of the modes relative to the security of the
+block cipher.
 \newline
 
-The first part gives an executable specification of AES for keys of $128$, $192$ and $256$ bits
-that follows FIPS~197, proves that decryption inverts encryption, and validates the specification
-against the test vectors of the standard.
+The first part gives an executable specification of AES for keys of $128$, $192$ and $256$ bits.
+The specification follows FIPS~197. The first part proves that decryption inverts encryption and
+validates the specification against the tables and the examples of the standard.
 \newline
 
 The second part specifies the confidentiality modes \texttt{ECB}, \texttt{CBC} and \texttt{CTR},
 the message authentication codes \texttt{CBC-MAC} and \texttt{CMAC}, and the authenticated
-encryption mode \texttt{CCM}, following the NIST recommendations SP~800-38A, 800-38B and 800-38C,
-and proves each of them functionally correct.
+encryption mode \texttt{CCM}. The specifications follow the NIST recommendations SP~800-38A,
+800-38B and 800-38C, and ISO/IEC~9797-1 for \texttt{CBC-MAC}. The second part proves that
+decryption inverts encryption for \texttt{ECB}, \texttt{CBC}, \texttt{CTR} and \texttt{CCM}.
 \newline
 
-The third part establishes the security of the modes by game-based proofs in the CryptHOL framework:
-\texttt{ECB} is not \texttt{IND-CPA} secure; \texttt{CTR} and \texttt{CBC} with a uniformly random
-initialization vector are \texttt{IND-CPA} secure; \texttt{CBC-MAC} is a pseudo-random function on
-prefix-free sets of messages, and \texttt{CMAC} on messages of variable length; \texttt{CCM} is
-\texttt{IND-CPA} and \texttt{INT-CTXT} secure against nonce-respecting adversaries; and the
-Encrypt-then-MAC composition of a confidentiality mode with a deterministic MAC is as secure as
-its components. A generic theorem shows that \texttt{IND-CPA} and \texttt{INT-CTXT} security
-together imply \texttt{IND-CCA} security, at the cost of a factor in the number of decryption
-queries; hence \texttt{CCM} is \texttt{IND-CCA} secure. The same holds for the Encrypt-then-MAC
-composition in the \texttt{IND-CCA} game of the CryptHOL library, whose find-then-guess
-\texttt{IND-CPA} game is in turn reduced to the left-or-right game used here. All results are
-concrete security bounds. The advantage of an arbitrary adversary against a mode is bounded by the
-advantage of an explicitly constructed adversary against the block cipher as a pseudo-random
-function, plus an explicit collision term in the number and the length of the queries;
-corollaries state the same bounds relative to the block cipher as a pseudo-random permutation.
+The third part establishes the security of the modes with game-based proofs in the CryptHOL
+framework. The proved security properties are the classical results of the literature on these
+modes.
 \newline
 
-The proofs hold for every block cipher on 128-bit blocks and are instantiated for AES with all three
-key lengths. The formalization is intended as a foundation for the verification of implementations.
+The security theorems for the modes are concrete bounds, which hold for every adversary that
+terminates. Each bound contains the advantage of an explicitly constructed adversary against the
+block cipher as a pseudo-random function. It also contains explicit terms in the number and the
+length of the queries. These terms bound the probability of a collision and of a guessed tag.
+Corollaries give the bounds relative to the block cipher as a pseudo-random permutation, with an
+additional term. Generic results, for example on the Encrypt-then-MAC composition, bound an
+advantage by the advantages against the components.
+\newline
+
+The proofs hold for every block cipher on 128-bit blocks. They are instantiated for AES with all
+three key lengths. The formalization is intended as a foundation for the verification of
+implementations.
 \end{abstract}
 \clearpage
 
-% Slightly wider line spacing in the table of contents; at a spread of 1.15, section 5 starts its
-% second page.
-{\linespread{1.15}\selectfont\tableofcontents}
+{\linespread{1.2}\selectfont\tableofcontents}
 \clearpage
 
 \parindent 0pt\parskip 0.5ex
@@ -80,266 +86,485 @@ key lengths. The formalization is intended as a foundation for the verification 
 \section{Introduction}
 
 The Advanced Encryption Standard \citep{FIPS197,DR02} is the block cipher of choice in current
-practice; it is, for instance, the only block cipher that the \citet[Section~3.1]{BSI26} recommends
-for new cryptographic systems. A block cipher by itself encrypts a single block of fixed length, 128
-bits in the case of AES. To protect messages of arbitrary length, it is used in a \emph{mode of
-operation} \citetext{\citealp[Section~6]{SP800-38A}; \citealp[Section~7.5.3]{Eck18}}: a
-confidentiality mode turns the cipher into an encryption scheme, a message authentication code (MAC)
-into a scheme that protects integrity, and a mode for authenticated encryption with associated data
-(AEAD) provides both. The security of the resulting scheme depends on the mode and on the conditions
-of its use, not only on the cipher. The electronic codebook mode \texttt{ECB} reveals which
-plaintext blocks are equal regardless of the strength of the cipher, and counter mode \texttt{CTR}
-loses all confidentiality as soon as a counter value
-is used twice \citep[Chapters~3 and~5]{Rog11}. Recommendations for practice therefore prescribe not
-only the cipher, but also the admissible modes and the conditions under which they may be used
-\citep[Sections~3.1.1 and~3.1.2]{BSI26}.
+practice. For example, it is the only block cipher that the \citet[Section~3.1]{BSI26} recommends
+for new cryptographic systems. A block cipher by itself encrypts a single block of fixed length.
+In the case of AES, a block has $128$ bits.
 
-Such prescriptions rest on security proofs. A proof for a mode is a reduction: it shows that an
-adversary against the mode yields an adversary against the block cipher. These proofs are intricate,
-and published proofs have turned out to be flawed. \citet{BR06} point out an error in the usual
-proofs of the switching lemma between pseudo-random permutations and functions, and \citet{IOM12}
-found and repaired errors in the security proofs of the standardized mode \texttt{GCM}. This
-motivates proofs that are checked by a machine \citep{BBBBCLP21}.
+To protect messages of arbitrary length, the cipher is used in a \emph{mode of operation}
+\citetext{\citealp[Section~6]{SP800-38A}; \citealp[Section~7.5.3]{Eck18}}. There are three kinds of
+modes:
+\begin{itemize}
+\item A confidentiality mode turns the cipher into an encryption scheme.
+\item A message authentication code (MAC) turns the cipher into a scheme that protects integrity.
+\item A mode for authenticated encryption with associated data (AEAD) provides both.
+\end{itemize}
+The security of the resulting scheme depends on the mode and on the conditions of its use. It does
+not depend only on the cipher. The electronic codebook mode \texttt{ECB} reveals which plaintext
+blocks are equal, regardless of the strength of the cipher. Counter mode \texttt{CTR} reveals the
+XOR of two plaintext blocks if one counter value encrypts both
+\citetext{\citealp[Chapters~3 and~5]{Rog11}; \citealp[Appendix~B]{SP800-38A}}.
+Recommendations for practice therefore prescribe the cipher, the admissible modes and the
+conditions under which they can be used \citep[Section~3.1]{BSI26}.
 
-This document formalizes AES, six modes of operation and their security in the proof assistant
-Isabelle/HOL \citep{NPW02}. The security proofs are game-based \citep{Sho04,BR06}: a security
-property is a game between a challenger and an adversary, and a proof is a sequence of games in
-which consecutive games are identical or differ only if an event of bounded probability occurs.
-The games are expressed in CryptHOL \citep{Loc16,BLS20}, and the proofs build on the theories of
-pseudo-random functions and permutations of \citet{LSB17}.
+Such prescriptions rest on security proofs. A proof for a mode is a reduction. It shows that an
+adversary against the mode gives an adversary against the block cipher.
 
-The formalization is also meant as a framework for the verification of actual implementations.
-The specifications of AES and of the modes are executable functions on bytes and blocks, and the
-security theorems are stated for exactly these functions. An implementation, for instance in C,
-can therefore be proved to refine the specification within Isabelle/HOL, with one of the
-frameworks for the verification of C programs. The security theorems then apply to the
-input-output behaviour of the implementation, provided that it generates keys and initialization
-vectors as the games assume and never repeats a nonce.
+These proofs are intricate, and published proofs have turned out to be flawed. \citet{BR06} point
+out an error in the usual proofs of the switching lemma between pseudo-random permutations and
+functions. \citet{IOM12} found and repaired errors in the security proofs of the standardized mode
+\texttt{GCM} \citep{SP800-38D}. This motivates proofs that a machine checks \citep{BBBBCLP21}.
+
+This document formalizes the AES block cipher, six modes of operation and their security
+properties. The security proofs are game-based \citep{Sho04,BR06}. A security property is a game
+between a challenger and an adversary. A proof is a sequence of games. Consecutive games are
+identical, or they differ only if an event of bounded probability occurs. In the step from the
+block cipher to a random function, they differ by the advantage of an adversary against the block
+cipher.
+
+The mode for authenticated encryption is \texttt{CCM}, which uses only the block cipher: it
+combines \texttt{CBC-MAC} with a counter mode. \texttt{GCM} needs in addition a universal hash
+function over the field $\mathrm{GF}(2^{128})$ and is left to future work.
+
+The games are expressed in CryptHOL \citep{Loc16,BLS20}, a framework for cryptographic proofs in
+Isabelle/HOL \citep{NPW02}. The proofs build on the library \texttt{Game\_Based\_Crypto}
+\citep{LSB17}. This library contains the game for pseudo-random functions, a random permutation
+and the switching lemma.
+
+The formalization is also meant as a basis for the verification of implementations.
+The specifications of AES and of the modes are executable functions on bytes and blocks. The
+security theorems are stated for exactly these functions. Assume that an implementation is proved
+to refine these functions. Then the security theorems apply to its input-output behavior, under
+the conditions of Section~\ref{sec:limitations}. Such a refinement proof is not part of this
+document.
 
 \subsection{Contributions}
 
 \begin{itemize}
-\item An executable specification of AES for all three key lengths that follows FIPS~197, with a
-  proof that decryption inverts encryption for every key, and hence that encryption is a
-  permutation (Sections~\ref{sec:aes} and~\ref{sec:aes-props}). The specification is validated
-  by evaluation against all examples of the standard (Appendix~\ref{sec:vectors}).
-\item Specifications of the confidentiality modes \texttt{ECB}, \texttt{CBC} (cipher block chaining)
-  and \texttt{CTR}, the MACs \texttt{CBC-MAC} and \texttt{CMAC} (cipher-based MAC), and the AEAD
-  mode \texttt{CCM} (counter with \texttt{CBC-MAC}) for an arbitrary block cipher, each with a proof
-  of functional correctness, and lemmas that exhibit the known weaknesses of \texttt{ECB},
-  \texttt{CBC},
-  \texttt{CTR} and \texttt{CBC-MAC} as executable attacks (Section~\ref{sec:modes}).
-\item Definitions of the security notions \texttt{PRF} and \texttt{PRP} (pseudo-random function
-  and permutation), \texttt{IND-CPA} (indistinguishability under chosen-plaintext attack),
-  unforgeability (\texttt{UPF}, unpredictable function), \texttt{INT-CTXT} (integrity of
-  ciphertexts) and \texttt{IND-CCA} (indistinguishability under chosen-ciphertext attack) as
-  games, and machine-checked concrete security bounds for the modes
-  (Section~\ref{sec:security}); Table~\ref{tab:results} lists the main theorems.
-\item Generic results. The switching lemma of \citet{LSB17} is restated for the cipher under a
-  random key and combined with proved bounds on the number of queries of every reduction, which
-  gives each theorem also relative to the cipher as a pseudo-random permutation
-  (Section~\ref{sec:prp-bounds}). The implication from pseudo-randomness to unforgeability of a
-  MAC and the security of the Encrypt-then-MAC composition of an arbitrary confidentiality mode
-  with an arbitrary deterministic MAC are proved for the games of this document.
-\item \texttt{IND-CCA} security. A generic theorem derives \texttt{IND-CCA} from \texttt{IND-CPA}
-  and \texttt{INT-CTXT} for AEAD modes, by way of a reduction from several forgery attempts to one,
-  and yields the \texttt{IND-CCA} security of \texttt{CCM} (Section~\ref{sec:ind-cca}). The
-  Encrypt-then-MAC composition is proved \texttt{IND-CCA} secure in the game of the CryptHOL
-  library, whose find-then-guess \texttt{IND-CPA} game is reduced to the left-or-right game of this
-  document (Section~\ref{sec:library-notions}).
+\item An executable specification of AES for all three key lengths that follows FIPS~197. A proof
+  shows that decryption inverts encryption for every key. Therefore encryption is a permutation
+  (Sections~\ref{sec:aes} and~\ref{sec:aes-props}). Evaluation validates the specification against
+  the S-box tables and the examples of the standard (Appendix~\ref{sec:vectors}). The equivalent
+  inverse cipher of the standard is not specified.
+\item Specifications of the following modes as functions of a block cipher
+  (Section~\ref{sec:modes}):
+  \begin{itemize}
+  \item the confidentiality modes \texttt{ECB}, \texttt{CBC} (cipher block chaining) and
+    \texttt{CTR};
+  \item the MACs \texttt{CBC-MAC} and \texttt{CMAC} (cipher-based MAC);
+  \item the AEAD mode \texttt{CCM} (counter with \texttt{CBC-MAC}).
+  \end{itemize}
+  \texttt{CMAC} and \texttt{CCM} are specified for blocks of 128 bits, the other modes for every
+  block length. For \texttt{ECB}, \texttt{CBC}, \texttt{CTR} and \texttt{CCM}, a proof shows that
+  decryption inverts encryption. For \texttt{CCM}, this holds for the valid inputs of SP~800-38C,
+  and decryption returns a payload only for valid parameters. Lemmas state the algebraic core of
+  the known
+  weaknesses of \texttt{ECB}, \texttt{CBC}, \texttt{CTR} and \texttt{CBC-MAC}.
+\item Definitions of the following security notions as games (Section~\ref{sec:security}):
+  \texttt{IND-CPA} (indistinguishability under chosen-plaintext attack), unforgeability
+  (\texttt{UPF}, unpredictable function), \texttt{INT-CTXT} (integrity of ciphertexts) and
+  \texttt{IND-CCA} (indistinguishability under chosen-ciphertext attack). The game for
+  \texttt{PRF} (pseudo-random function) is that of \citet{LSB17}. The advantage for \texttt{PRP}
+  (pseudo-random permutation) compares the cipher with the random permutation of that library.
+\item Security theorems for the modes with concrete bounds (Section~\ref{sec:ecb} and
+  Sections~\ref{sec:cpa-red} to~\ref{sec:ccm}). Table~\ref{tab:results} lists the main theorems.
+  The results are as follows:
+  \begin{itemize}
+  \item \texttt{ECB} is not \texttt{IND-CPA} secure.
+  \item \texttt{CTR} and \texttt{CBC} with a uniformly random initialization vector are
+    \texttt{IND-CPA} secure.
+  \item \texttt{CBC-MAC} is a pseudo-random function on prefix-free sets of messages.
+    \texttt{CMAC} is a pseudo-random function on messages of variable length. Therefore
+    \texttt{CMAC} is unforgeable, and \texttt{CBC-MAC} is unforgeable on prefix-free sets of
+    messages.
+  \item \texttt{CCM} is \texttt{IND-CPA} and \texttt{INT-CTXT} secure against nonce-respecting
+    adversaries.
+  \end{itemize}
+\item A proof technique that \texttt{CBC-MAC}, \texttt{CMAC} and \texttt{CCM} share
+  (Sections~\ref{sec:cbc-mac}, \ref{sec:cmac} and~\ref{sec:ccm}). In a game with a random
+  function, the evaluations of this function form a tree. Each node of the tree is a prefix of a
+  sequence of blocks that the mode processes, and it has a chaining value. The answers to the
+  adversary depend only on the values at the ends of complete sequences, and the other values stay
+  hidden. Therefore the game does not change if a shift adds a block to each hidden value. An
+  average over a finite set of shifts bounds the probability that two cipher inputs are equal.
+\item The switching lemma of \citet{LSB17} is restated for the cipher under a random key. It is
+  combined with proved bounds on the number of queries of every reduction. This gives the
+  security bounds for the modes also relative to the cipher as a pseudo-random permutation
+  (Section~\ref{sec:prp-bounds}).
+\item Two generic results for the games of this document. The first result shows that
+  pseudo-randomness implies the unforgeability of a MAC. The second result shows that the
+  Encrypt-then-MAC composition of a confidentiality mode with a deterministic MAC is as secure as
+  its components. The mode and the MAC use the same block cipher, and their keys are independent.
+\item A theorem derives \texttt{IND-CCA} from \texttt{IND-CPA} and \texttt{INT-CTXT} for AEAD modes.
+  It uses a reduction from several forgery attempts to one. Therefore the number of decryption
+  queries multiplies the \texttt{INT-CTXT} advantage in the bound. The theorem also gives the
+  \texttt{IND-CCA} security of \texttt{CCM} (Section~\ref{sec:ind-cca}).
+\item Results in the games of the library \texttt{Game\_Based\_Crypto}
+  (Section~\ref{sec:library-notions}). The Encrypt-then-MAC composition is proved \texttt{IND-CCA}
+  secure in the game of the library, with a bound in terms of the mode and the MAC. The
+  advantage in the find-then-guess \texttt{IND-CPA} game of
+  the library equals the advantage of a reduction in the left-or-right game of this document.
+  Therefore the bounds for \texttt{CTR} and \texttt{CBC} also hold in that game, for challenge
+  messages of one fixed length.
 \end{itemize}
 
 All security theorems are proved in a locale \citep{Bal14} for an arbitrary block cipher on
 128-bit blocks. AES with each of its key lengths is an interpretation of this locale
-(Section~\ref{sec:aes-inst}), so every theorem holds for AES-128, AES-192 and AES-256.
+(Section~\ref{sec:aes-inst}). Therefore every theorem holds for AES-128, AES-192 and AES-256.
+The games of these instances evaluate the AES instances of the modes
+(Section~\ref{sec:aes-modes}), for example \texttt{aes\_ctr\_encrypt}
+(Section~\ref{sec:mode-ctr}).
 
 \subsection{Concrete Security}
+\label{sec:concrete}
 
-The theorems are stated in the concrete-security framework of \citet{BDJR97}. Instead of an
-asymptotic statement, each theorem bounds the advantage of an arbitrary adversary by an
-expression in its resources. For a mode $\Pi$ over a block cipher $E$ and a security notion
-$\mathsf{x}$, the theorems have the form
+The theorems are stated in the concrete-security framework of \citet{BKR00} and \citet{BDJR97}.
+An asymptotic statement is not used. Instead, each theorem bounds the advantage of an adversary by
+an expression in its resources. Let $\Pi$ be a mode over a block cipher $E$, and let $\mathsf{x}$
+be a security notion. Then the theorems have the form
 \begin{equation}\label{eq:bound}
   \Adv{\mathsf{x}}{\Pi}(\mathcal{A}) \;\le\;
   \Adv{prf}{E}(\mathcal{B}_{\mathcal{A}}) + \varepsilon(q, \ell) .
 \end{equation}
-Here $\mathcal{A}$ is an arbitrary adversary that makes at most $q$ oracle queries, each of
-which causes at most $\ell$ evaluations of the cipher. The first term on the right is the
-advantage of the \emph{reduction} $\mathcal{B}_{\mathcal{A}}$ in distinguishing $E$ under a
-uniformly random key from a uniformly random function. The reduction is defined explicitly: it
-runs $\mathcal{A}$ and answers its queries by evaluating the mode with oracle access to the
-cipher. No theorem assumes that AES is secure. The assumption enters only through this term.
-It can be small only for reductions that make far fewer than $2^{64}$ queries, since a random
-function repeats an output where a permutation does not (Section~\ref{sec:notions}). The usual
-assumption on a block cipher is therefore that it is a pseudo-random permutation. By the
-switching lemma (theorem \texttt{prf\_le\_prp}), the advantage against $E$ as a pseudo-random
-function exceeds that against $E$ as a pseudo-random permutation by at most $r^2/2^{128}$ for a
-reduction that makes $r$ queries. Section~\ref{sec:prp-bounds} proves that the reductions make
-at most $q \cdot \ell$ queries, one more per query for the subkey of \texttt{CMAC}, and
-$\ell$ more for the final forgery of \texttt{UPF} and \texttt{INT-CTXT}, and states every
-theorem in the form
+Here $\mathcal{A}$ is an adversary that makes at most $q$ oracle queries. It must terminate for
+every answer of its oracles. Each query has a length of at most $\ell$, in a unit that depends on
+the mode and is given below. The first term on the right is the advantage of the
+\emph{reduction} $\mathcal{B}_{\mathcal{A}}$ in distinguishing $E$ under a uniformly random key from
+a uniformly random function.
+
+The reduction is defined explicitly. It runs $\mathcal{A}$ and answers its queries. For this, it
+evaluates the mode with oracle access to the cipher. No theorem assumes that AES is secure. The
+assumption enters only through the first term.
+
+For \texttt{IND-CPA} and \texttt{IND-CCA}, the advantage is the distance of the success
+probability from $1/2$. This is one half of the advantage of \citet{BDJR97} and \citet{BN00}.
+Therefore a bound of these authors corresponds to twice a bound of this document. An adversary that
+never terminates has the success probability $0$ and thus the advantage $1/2$. For this reason, the
+theorems assume termination. For the other notions, the advantage is a difference of two
+probabilities (\texttt{PRF}, \texttt{PRP}) or the success probability (\texttt{UPF},
+\texttt{INT-CTXT}).
+
+The assumption that the first term is small is plausible only for reductions that make far fewer
+than $2^{64}$ queries. The reason is that a random function repeats an output where a permutation
+does not
+(Section~\ref{sec:notions}). The usual assumption on a block cipher is therefore that it is a
+pseudo-random permutation. The switching lemma (theorem \texttt{prf\_le\_prp}) relates the two
+assumptions. Let a reduction terminate and make at most $r$ queries. Then the advantage against
+$E$ as a pseudo-random function exceeds the advantage against $E$ as a pseudo-random permutation
+by at most $r^2/2^{128}$.
+
+The reductions make at most $q \cdot \ell$ queries, with two additions. For each query of the
+adversary, \texttt{CMAC} makes one more query to get its subkeys. \texttt{UPF} and
+\texttt{INT-CTXT} need the queries of one more message for the final forgery. Lemmas next to the
+reductions prove these numbers. Section~\ref{sec:prp-bounds} states the security bounds for the
+modes in the form
 \begin{equation}
   \label{eq:prp-bound}
   \Adv{\mathsf{x}}{\Pi}(\mathcal{A}) \;\le\;
   \Adv{prp}{E}(\mathcal{B}_{\mathcal{A}}) + \varepsilon(q, \ell) + r^2/2^{128} .
 \end{equation}
-For \texttt{CBC}, \texttt{CBC-MAC} and \texttt{CCM}, the additional term equals the
-collision term; for \texttt{CMAC} it is of the same order, and for \texttt{CTR} it is larger by
-a factor of about $\ell/2$.
+For \texttt{CBC}, \texttt{CBC-MAC} and \texttt{CCM}, the additional term equals the collision term.
+For \texttt{CMAC}, it is of the same order. For \texttt{CTR}, it is larger by a factor of about
+$\ell/2$.
 
 The second term $\varepsilon(q, \ell)$ is independent of the adversary and of the cipher. It bounds
-the probability that two inputs of a random function collide, and, for the integrity notions, adds
-the probability of guessing a tag. The collision probability is governed by the birthday bound:
-among $n$ uniformly random blocks of 128 bits, two coincide with probability at most
-$n(n-1)/2^{129}$. The theorems state such terms in the simpler form $n^2/2^{128}$, which is larger
-by a factor of about two. Consequently, every bound of the form~\eqref{eq:bound} becomes void
-when about $2^{64}$ blocks have been processed under one key. For \texttt{CBC}, this limit is
-matched by an attack \citep[Section~4.5]{Rog11}. A key therefore has to be replaced well before this
-point: the \citet[Remark~3.2]{BSI26} recommends encrypting at most $2^{59}$ blocks under one key,
-for which a collision term of $(q \cdot \ell)^2/2^{128}$ equals $2^{-10}$. As a second example,
-consider $q = 2^{32}$ messages of $\ell = 2^{16}$ blocks, that is, of one mebibyte each. The
-collision term of
-\texttt{CBC} is $(q \cdot \ell)^2 / 2^{128} = 2^{-32}$, and that of \texttt{CTR} is $2 \cdot \ell
-\cdot q^2 / 2^{128} = 2^{-47}$.
+the probability that two inputs of a random function collide. For the integrity notions, it also
+adds the probability of guessing a tag.
+
+The birthday bound governs the collision probability. Among
+$n$ uniformly random blocks of 128 bits, two coincide with probability at most $n(n-1)/2^{129}$. The
+theorems state such terms in the simpler form $n^2/2^{128}$, which is larger by a factor of about
+two. The constants of the collision terms are thus not the best possible.
+
+The first term limits the reductions to far fewer than $2^{64}$ queries, as stated above.
+Therefore no bound of the form~\eqref{eq:bound} is useful after about $2^{64}$ blocks under one
+key. For \texttt{CBC}, an attack matches this number of blocks \citep[Section~4.5]{Rog11}.
+
+A key therefore has to be replaced well before this point. The \citet[Remark~3.2]{BSI26} recommends
+that at most $2^{59}$ blocks are encrypted under one key. For this limit, a collision term of
+$(q \cdot \ell)^2/2^{128}$ equals $2^{-10}$.
+
+As a second example, consider $q = 2^{32}$ messages of $\ell = 2^{16}$ blocks. Each message has
+one mebibyte. The collision term of \texttt{CBC} is
+$(q \cdot \ell)^2 / 2^{128} = 2^{-32}$. The collision term of \texttt{CTR} is
+$2 \cdot \ell \cdot q^2 / 2^{128} = 2^{-47}$.
+
+The term $\varepsilon$ does not depend on the length of the key. The length of the key enters only
+through the advantage of the reduction. Adversaries in CryptHOL have no bound on their running
+time. For example, a search through all keys distinguishes the cipher from a random function with
+few queries. Therefore a theorem is meaningful only together with an assumption on its explicit
+reduction. The reduction runs the adversary and evaluates the mode once for each query, so it is
+about as efficient as the adversary.
+
+Table~\ref{tab:results} lists the main theorems. Its upper part instantiates the
+bound~\eqref{eq:bound}, apart from \texttt{ecb\_not\_ind\_cpa}, \texttt{ccm\_int\_ctxts} and
+\texttt{ccm\_ind\_cca}. In this part, $q$ is the number of queries.
+For the results with two oracles, $q$ counts the encryption queries, and $q_v$ counts the
+decryption queries or the forgery attempts. The value $\ell$ bounds the length of one query. The
+theorems call this value \texttt{len}.
+
+The unit of $\ell$ depends on the mode. For \texttt{CTR}, \texttt{CBC} and \texttt{CBC-MAC}, it is
+the number of blocks of a message. For \texttt{CMAC}, it is the number of blocks of 16 bytes. For
+\texttt{CCM}, it is the number of evaluations of the cipher.
+
+The term $\varepsilon$ is a collision term. If the notion is \texttt{UPF} or \texttt{INT-CTXT}, it
+also contains a term for a guessed tag. For \texttt{CCM}, a tag has $t$ bytes. In the lower part
+of the table, $|\mathit{tags}|$ is the number of possible tags of a MAC.
+
+\texttt{CTR} and \texttt{CBC} have a uniformly random
+initialization vector (IV) for each message. The games for \texttt{CCM} are nonce-respecting. The
+\texttt{UPF} and \texttt{INT-CTXT} games admit one forgery attempt, with one exception. The game
+of \texttt{ccm\_int\_ctxts} admits $q_v$ attempts.
+
+The bounds of \texttt{ccm\_int\_ctxts} and \texttt{ccm\_ind\_cca} do not have the
+form~\eqref{eq:bound} exactly. The bound of \texttt{ccm\_int\_ctxts} is $q_v$ times the bound of
+\texttt{ccm\_int\_ctxt}. Thus $q_v$ multiplies the tag term, the collision term and the advantage
+of the reduction. The bound of \texttt{ccm\_ind\_cca} is the sum of the bounds of
+\texttt{ccm\_ind\_cpa} and \texttt{ccm\_int\_ctxts}, each with its own reduction.
+
+The bound of \citet[Theorem~1]{Jon02} for several forgery attempts has this factor only on the tag
+term. For example, let $q = 2^{32}$, $\ell = 2^{16}$ and $q_v = 2^{20}$. Then the collision term of
+\texttt{ccm\_int\_ctxts} is about $2^{-12}$. The corresponding term of \citet{Jon02} is about
+$2^{-33}$.
+
+Apart from \texttt{ecb\_not\_ind\_cpa}, Section~\ref{sec:prp-bounds} states each of these theorems
+in the form~\eqref{eq:prp-bound}, relative to the cipher as a pseudo-random permutation. Each such
+theorem has the name of the original with the suffix \texttt{\_prp}. In the theorems with a factor
+$q_v$, this factor also multiplies the switching term.
+
+The lower part of the table lists the generic results with their additional terms. These terms are
+the switching term and the probability of a guessed tag. The reductions to the components and to
+the left-or-right game have no additional term. The theorems \texttt{etm\_ind\_cpa} and
+\texttt{ind\_cpa\_ftg\_eq\_lr} are equalities of two advantages. The results on \texttt{IND-CCA}
+and on several forgery attempts have the factor $q_v$.
+
+The theorems for \texttt{CBC-MAC} hold for every prefix-free set of nonempty messages of at most
+$\ell$ blocks. A set of messages is prefix-free if no message of the set is a proper prefix of
+another one. The corollaries \texttt{cbc\_mac\_prf\_fixed} and \texttt{cbc\_mac\_upf\_fixed}
+state them for the messages of exactly $\ell$ blocks.
+
+The theorems \texttt{etm\_ind\_cca} and \texttt{ind\_cpa\_ftg\_eq\_lr} are stated for the games of
+the library. They hold for challenge messages of exactly $n$ blocks.
+The corollary \texttt{etm\_ind\_cca\_upf} combines \texttt{etm\_ind\_cca} with
+\texttt{etm\_ind\_cpa} and \texttt{etm\_int\_ctxt}. Its bound has the \texttt{IND-CPA} advantage
+against the mode and $q_v$ times the \texttt{UPF} advantage against the MAC.
+Lemmas bound the queries of the reductions for Encrypt-then-MAC and show that these reductions
+terminate. Therefore the theorems for a mode and for a MAC apply to them.
+
+The corollaries \texttt{ctr\_ind\_cpa\_ftg} and \texttt{cbc\_ind\_cpa\_ftg} give the bounds for
+\texttt{CTR} and \texttt{CBC} in the find-then-guess game of the library
+(Section~\ref{sec:library-notions}). Section~\ref{sec:notions} introduces the notions.
 
 \begin{table}[t]
 \centering\small
 \begin{tabularx}{\textwidth}{@{}l l l X r@{}}
 \toprule
-Theorem & Scheme & Notion & Term $\varepsilon$ & Sect. \\
+Result & Scheme & Notion & Term $\varepsilon$ & Sect. \\
 \midrule
-\texttt{ecb\_not\_ind\_cpa} & \texttt{ECB} & \texttt{IND-CPA} & not secure: one query gives advantage $1/2$ & \ref{sec:ecb} \\
-\texttt{ctr\_ind\_cpa} & \texttt{CTR}, random IV, $\ell \le 2^{128}$ & \texttt{IND-CPA} & $2 \cdot \ell \cdot q^2 / 2^{128}$ & \ref{sec:ctr} \\
-\texttt{cbc\_ind\_cpa} & \texttt{CBC}, random IV & \texttt{IND-CPA} & $(q \cdot \ell)^2 / 2^{128}$ & \ref{sec:cbc} \\
-\texttt{cbc\_mac\_prf} & \texttt{CBC-MAC}, prefix-free, $\le \ell$ blocks & \texttt{PRF} & $(q \cdot \ell)^2 / 2^{128}$ & \ref{sec:cbc-mac} \\
-\texttt{cbc\_mac\_prf\_fixed} & \texttt{CBC-MAC}, exactly $\ell$ blocks & \texttt{PRF} & $(q \cdot \ell)^2 / 2^{128}$ & \ref{sec:cbc-mac} \\
-\texttt{cbc\_mac\_upf} & \texttt{CBC-MAC}, exactly $\ell$ blocks & \texttt{UPF} & $((q+1) \cdot \ell)^2/2^{128} + 1/2^{128}$ & \ref{sec:cbc-mac} \\
-\texttt{cmac\_prf} & \texttt{CMAC}, $\le 16 \cdot \ell$ bytes & \texttt{PRF} & $(q \cdot \ell + 1)^2 / 2^{128}$ & \ref{sec:cmac} \\
-\texttt{ccm\_ind\_cpa} & \texttt{CCM}, tags of $t$ bytes & \texttt{IND-CPA} & $(q \cdot \ell)^2 / 2^{128}$ & \ref{sec:ccm} \\
-\texttt{ccm\_int\_ctxt} & \texttt{CCM}, tags of $t$ bytes & \texttt{INT-CTXT} & $((q+1) \cdot \ell)^2/2^{128} + 1/2^{8t}$ & \ref{sec:ccm} \\
-\texttt{ccm\_ind\_cca} & \texttt{CCM}, tags of $t$ bytes & \texttt{IND-CCA} & $(q \cdot \ell)^2/2^{128} + q_d \cdot (((q+1) \cdot \ell)^2/2^{128} + 1/2^{8t})$ & \ref{sec:ind-cca} \\
+\texttt{ecb\_not\_ind\_cpa} & \texttt{ECB} & \texttt{IND-CPA}
+  & not secure: one query gives advantage $1/2$ & \ref{sec:ecb} \\
+\texttt{ctr\_ind\_cpa} & \texttt{CTR}, random IV, $\ell \le 2^{128}$ & \texttt{IND-CPA}
+  & $2 \cdot \ell \cdot q^2 / 2^{128}$ & \ref{sec:ctr} \\
+\texttt{cbc\_ind\_cpa} & \texttt{CBC}, random IV & \texttt{IND-CPA} & $(q \cdot \ell)^2 / 2^{128}$
+  & \ref{sec:cbc} \\
+\texttt{cbc\_mac\_prf} & \texttt{CBC-MAC}, prefix-free, $\le \ell$ blocks & \texttt{PRF}
+  & $(q \cdot \ell)^2 / 2^{128}$ & \ref{sec:cbc-mac} \\
+\texttt{cbc\_mac\_upf} & \texttt{CBC-MAC}, prefix-free, $\le \ell$ blocks & \texttt{UPF}
+  & $((q+1) \cdot \ell)^2/2^{128} + 1/2^{128}$ & \ref{sec:cbc-mac} \\
+\texttt{cmac\_prf} & \texttt{CMAC}, $\le 16 \cdot \ell$ bytes & \texttt{PRF}
+  & $(q \cdot \ell + 1)^2 / 2^{128}$ & \ref{sec:cmac} \\
+\texttt{cmac\_upf} & \texttt{CMAC}, $\le 16 \cdot \ell$ bytes & \texttt{UPF}
+  & $((q+1) \cdot \ell + 1)^2/2^{128} + 1/2^{128}$ & \ref{sec:cmac} \\
+\texttt{ccm\_ind\_cpa} & \texttt{CCM}, tags of $t$ bytes & \texttt{IND-CPA}
+  & $(q \cdot \ell)^2 / 2^{128}$ & \ref{sec:ccm} \\
+\texttt{ccm\_int\_ctxt} & \texttt{CCM}, tags of $t$ bytes & \texttt{INT-CTXT}
+  & $((q+1) \cdot \ell)^2/2^{128} + 1/2^{8t}$ & \ref{sec:ccm} \\
+\texttt{ccm\_int\_ctxts} & \texttt{CCM}, tags of $t$ bytes & \texttt{INT-CTXT}
+  & $q_v \cdot (((q+1) \cdot \ell)^2/2^{128} + 1/2^{8t})$ & \ref{sec:ind-cca} \\
+\texttt{ccm\_ind\_cca} & \texttt{CCM}, tags of $t$ bytes & \texttt{IND-CCA}
+  & $(q \cdot \ell)^2/2^{128} + {}$\newline
+    $q_v \cdot (((q+1) \cdot \ell)^2/2^{128} + 1/2^{8t})$
+  & \ref{sec:ind-cca} \\
 \midrule
-\texttt{prf\_le\_prp} & any block cipher & \texttt{PRF} from \texttt{PRP} & $q^2/2^{128}$ & \ref{sec:prf} \\
-\texttt{prf\_imp\_upf} & any MAC & \texttt{UPF} from \texttt{PRF} & $1/|\mathit{tags}|$ & \ref{sec:mac-notions} \\
-\texttt{etm\_ind\_cpa} & Encrypt-then-MAC & \texttt{IND-CPA} & none: reduction to the mode & \ref{sec:etm} \\
-\texttt{etm\_int\_ctxt} & Encrypt-then-MAC & \texttt{INT-CTXT} & none: reduction to the MAC & \ref{sec:etm} \\
-\texttt{aead\_int\_ctxts\_le\_ctxt} & any AEAD mode & \texttt{INT-CTXT} & factor $q_d$ for $q_d$ attempts & \ref{sec:ind-cca} \\
-\texttt{aead\_ind\_cca} & any AEAD mode & \texttt{IND-CCA} & factor $q_d$ on \texttt{INT-CTXT} & \ref{sec:ind-cca} \\
-\texttt{etm\_ind\_cca} & Encrypt-then-MAC & \texttt{IND-CCA} & factor $q_d$ on \texttt{INT-CTXT} & \ref{sec:library-notions} \\
-\texttt{ind\_cpa\_ftg\_le\_lr} & mode with random IV & \texttt{IND-CPA} & none: reduction to left-or-right & \ref{sec:library-notions} \\
+\texttt{prf\_le\_prp} & any block cipher & \texttt{PRF} from \texttt{PRP}
+  & $r^2/2^{128}$ for $r$ queries to the cipher & \ref{sec:prf} \\
+\texttt{prf\_imp\_upf} & any MAC & \texttt{UPF} from \texttt{PRF} & $1/|\mathit{tags}|$
+  & \ref{sec:mac-notions} \\
+\texttt{etm\_ind\_cpa} & Encrypt-then-MAC & \texttt{IND-CPA}
+  & none: equal to the advantage of a reduction against the mode & \ref{sec:etm} \\
+\texttt{etm\_int\_ctxt} & Encrypt-then-MAC & \texttt{INT-CTXT} & none: reduction to the MAC
+  & \ref{sec:etm} \\
+\texttt{aead\_int\_ctxts\_le\_ctxt} & any AEAD mode & \texttt{INT-CTXT}
+  & factor $q_v$ for $q_v$ attempts & \ref{sec:ind-cca} \\
+\texttt{aead\_ind\_cca} & any AEAD mode & \texttt{IND-CCA} & factor $q_v$ on \texttt{INT-CTXT}
+  & \ref{sec:ind-cca} \\
+\texttt{etm\_ind\_cca} & Encrypt-then-MAC & \texttt{IND-CCA} & factor $q_v$ on \texttt{INT-CTXT}
+  & \ref{sec:library-notions} \\
+\texttt{etm\_ind\_cca\_upf} & Encrypt-then-MAC & \texttt{IND-CCA}
+  & factor $q_v$ on the \texttt{UPF} advantage of the MAC & \ref{sec:library-notions} \\
+\texttt{ind\_cpa\_ftg\_eq\_lr} & mode with random IV & \texttt{IND-CPA}
+  & none: equal to the left-or-right advantage & \ref{sec:library-notions} \\
 \bottomrule
 \end{tabularx}
-\caption{The main security theorems. Apart from \texttt{ecb\_not\_ind\_cpa}, the upper part
-instantiates the bound~\eqref{eq:bound}: $q$ is the number of queries, and $\ell$ bounds the length
-of one query, as the number of blocks of a message for \texttt{CTR}, \texttt{CBC} and
-\texttt{CBC-MAC}, as the number of evaluations of the cipher for \texttt{CCM}, and as the number of
-blocks of 16 bytes for \texttt{CMAC}; the theorems call it \texttt{len}, or \texttt{m} for
-\texttt{CBC-MAC}. The term $\varepsilon$ is a collision term, plus a term for guessing a tag where
-the notion is \texttt{UPF} or \texttt{INT-CTXT}. For \texttt{ccm\_ind\_cca}, the bound contains the
-advantages of an \texttt{IND-CPA} and an \texttt{INT-CTXT} reduction, the latter multiplied by the
-number $q_d$ of decryption queries. All games are nonce-respecting, and the
-\texttt{UPF} and \texttt{INT-CTXT} games admit one forgery attempt. Section~\ref{sec:prp-bounds}
-states each of these theorems in the form~\eqref{eq:prp-bound}, relative to the cipher as a
-pseudo-random permutation, under the name with the suffix \texttt{\_prp}. The lower part lists the
-generic results with their additional terms: the switching term, the probability of guessing a tag,
-none for the reductions to the components and to the left-or-right game, and a factor $q_d$, the
-number of decryption queries or forgery attempts, for the results on \texttt{IND-CCA} and on several
-forgery attempts; \texttt{etm\_ind\_cca} and \texttt{ind\_cpa\_ftg\_le\_lr} are stated for the
-games of the CryptHOL library. The notions are introduced in
-Section~\ref{sec:notions}.}
+\caption{The main security theorems. Section~\ref{sec:concrete} explains the columns.}
 \label{tab:results}
 \end{table}
 
-\subsection{Scope and Trusted Base}
+\subsection{Limitations}
+\label{sec:limitations}
 
-All definitions are stated in higher-order logic, and all proofs are checked by the kernel of
-Isabelle, with two exceptions. The following facts are proved by evaluation and therefore
-rely on the correctness of the code generator \citep{HN10}:
+The security results are subject to the following limitations:
 \begin{itemize}
-\item the test vectors (Appendix~\ref{sec:vectors});
-\item the fact that the S-box has no fixed point and no opposite fixed point, which is checked
-  for all 256 bytes (Section~\ref{sec:sbox-fixed}). It documents a design criterion of the S-box
-  and is not used in any other proof.
-\end{itemize}
-No other result depends on these facts. In particular, the correctness of AES decryption and
-all security theorems are checked by the kernel alone.
-The proofs are written in the structured proof language Isar \citep{Wen99}. The formalization is
-checked with Isabelle2025-2 and the release of the Archive of Formal Proofs of 16 October 2026.
-
-The security results are subject to the following limitations.
-\begin{itemize}
-\item They hold in the single-key setting and bound adversaries by the number and the length of
-  their queries. The running time of the reductions is not formalized; each reduction is an
+\item They hold in the single-user setting. A game has one key. For Encrypt-then-MAC, it has one
+  pair of independent keys. The results bound adversaries by the number and the length of their
+  queries. The running time of the reductions is not formalized. Each reduction is an
   explicit program that runs the adversary and evaluates the mode once for each of its queries.
-\item The theorems hold for every lossless key generator of the cipher; the instances for AES
+\item The adversary must terminate with probability one for every answer of its oracles.
+\item The bounds use the product of the number of queries and the maximal length of a query. The
+  published bounds use the total number of blocks of all queries. This number is smaller if the
+  queries have different lengths.
+\item The theorems hold for every lossless key generator of the cipher. The instances for AES
   use the uniform distribution on keys.
-\item \texttt{CBC} and \texttt{CTR} are analysed with a uniformly random initialization vector
-  and initial counter block for every message. Counter blocks that are formed from a nonce and a
-  counter are analysed only as part of \texttt{CCM}.
-\item \texttt{CBC} and \texttt{CTR} are specified for messages of whole blocks; padding is not
-  modelled. \texttt{CMAC} and \texttt{CCM} operate on byte strings of arbitrary length.
-  \texttt{CMAC} is analysed with tags of a full block; truncated tags, which SP~800-38B permits,
-  are not covered.
-\item The unforgeability and \texttt{INT-CTXT} games admit a single forgery attempt.
-  Section~\ref{sec:ind-cca} reduces several attempts to one and derives \texttt{IND-CCA} from
-  \texttt{IND-CPA} and \texttt{INT-CTXT}. Only forgeries within the bounds of the queries count:
-  a forged message must satisfy the same predicate as the queried messages, and a forged
-  ciphertext of \texttt{CCM} the same length bound.
+\item \texttt{CBC} and \texttt{CTR} are analyzed with a uniformly random IV for every message.
+  For \texttt{CTR}, the IV is the first counter block. Counter blocks that are formed from a
+  nonce and a counter are analyzed only as part of \texttt{CCM}.
+\item \texttt{CBC} and \texttt{CTR} are specified for messages of whole blocks. Padding is not
+  modeled. \texttt{CMAC} and \texttt{CCM} operate on byte strings of arbitrary length.
+  SP~800-38B also permits messages of \texttt{CMAC} whose length is not a multiple of 8 bits.
+  These messages are not covered.
+\item \texttt{CMAC} is analyzed with tags of a full block. Truncated tags, which SP~800-38B
+  permits, are not covered.
+\item The unforgeability and \texttt{INT-CTXT} games admit a single forgery attempt. For
+  \texttt{INT-CTXT}, Section~\ref{sec:ind-cca} reduces several attempts to one. This reduction
+  multiplies the whole \texttt{INT-CTXT} bound by the number of attempts, and the \texttt{IND-CCA}
+  bound contains this product. A direct proof for several attempts \citep[as in][]{Jon02} is not
+  formalized. For the unforgeability of a MAC, the reduction from several attempts to one is not
+  formalized.
+\item The \texttt{INT-CTXT} game with several attempts gives no answer to a forgery attempt. A
+  game whose verification oracle gives answers is not formalized
+  (Section~\ref{sec:conclusion}).
+\item The \texttt{IND-CPA} game for \texttt{CCM} is a left-or-right game. \citet[Theorem~2]{Jon02}
+  proves a stronger property: the ciphertexts are indistinguishable from random strings. This
+  property is not formalized.
+\item A forgery counts only if it is within the limits of the queries. In the \texttt{UPF} game,
+  the forged message must be in the set of messages that the theorem admits. In the games for
+  \texttt{CCM}, the decryption of a forged ciphertext must need at most $\ell$ evaluations of the
+  cipher (Section~\ref{sec:adversaries}). The decryption oracle of the \texttt{IND-CCA} game for
+  \texttt{CCM} answers only the queries within this limit. It refuses all other queries.
+\item The decryption function of \texttt{CCM} differs from SP~800-38C in one step
+  (Section~\ref{sec:mode-ccm}): it accepts the encryption of the empty payload.
+\item The encryption function of \texttt{CCM} does not check that its input is valid. SP~800-38C
+  requires valid input. The games answer only the valid encryption queries.
 \item The \texttt{INT-CTXT} theorem for Encrypt-then-MAC counts forgeries whose initialization
-  vector and ciphertext satisfy the predicate of the MAC; a decryptor that uses the composition
-  must reject all other inputs.
+  vector and ciphertext satisfy the predicate of the MAC. A decryptor that uses the composition
+  must reject all other inputs. The theorems for Encrypt-then-MAC are generic. This document does
+  not instantiate them with one of its MACs.
+\item The results in the games of the library hold for challenge messages of exactly $n$ blocks.
+  In the find-then-guess game, every possible query of the adversary must have at most
+  \texttt{len} blocks. The oracle of the library does not refuse longer queries.
+\item Evaluation validates the specification of AES against the standard. These checks trust the
+  code generator of Isabelle. They are all in Appendix~\ref{sec:vectors}, and no theorem outside
+  this appendix depends on them. The modes are not validated against the examples of SP~800-38A,
+  800-38B and 800-38C.
+\item The security theorems use lemmas of CryptHOL whose proofs apply the local typedef rule of
+  Types-To-Sets \citep{KP19}. This rule is an extension of the logic of Isabelle/HOL. No theory
+  of this document applies the rule itself.
 \item The model covers the mathematical specification of the modes. The verification of
-  implementations against it is left to future work, and side channels are outside its scope.
+  implementations against it is left to future work. Side channels are outside its scope.
 \end{itemize}
 
 \subsection{Related Work}
 
-\paragraph{Security of the modes.} The theorems proved here are the classical results on these
-modes, and their bounds have the same form as the published ones; the sections on
-\texttt{CBC-MAC} and \texttt{CMAC} compare the constants. The results are due to \citet{BDJR97}
-for \texttt{CTR} and \texttt{CBC}; \citet{BKR00} and \citet{BR06} for \texttt{CBC-MAC}, and
-\citet{PR00} for prefix-free message sets; \citet{IK03} for \texttt{CMAC}; \citet{Jon02} for
-\texttt{CCM}; and \citet{BN00} and \citet{Kra01} for generic composition. For \texttt{CBC-MAC},
-\citet{BPR05} prove a bound that is better in the length of the messages; it is not formalized here.
-\citet{Rog11} surveys these results.
+The theorems proved here are the classical results on these modes. For one forgery attempt, their
+bounds have the same form as the published ones, in the advantage convention of
+Section~\ref{sec:concrete}. The bound for \texttt{CCM} with several forgery attempts is weaker than
+the bound of \citet{Jon02}, because $q_v$ multiplies the whole bound. The \texttt{IND-CCA} bound
+for \texttt{CCM} inherits this factor. Sections~\ref{sec:mac-notions} and~\ref{sec:cmac} compare
+the constants for \texttt{CBC-MAC} and \texttt{CMAC}.
 
-\paragraph{Formalizations of AES.} \citet{DHLOSZ05} specify AES and six other block ciphers in
-the HOL4 proof assistant and prove that decryption inverts encryption. The specification given
-here is parametric in the key length, represents the state as a function on two-bit indices,
-and defines the S-box by its algebraic description instead of a table.
+The results are due to the following authors:
+\begin{itemize}
+\item \citet[Theorems~11 and~17]{BDJR97} for \texttt{CTR} with a random start and for \texttt{CBC};
+\item \citet{BKR00} and \citet{BR04} for \texttt{CBC-MAC}, and \citet{PR00} for prefix-free message
+  sets;
+\item \citet{IK03} for \texttt{CMAC}, after the three-key construction of \citet{BR05};
+\item \citet[Theorems~1 and~2]{Jon02} for \texttt{CCM};
+\item \citet[Proposition~2.7]{BKR00} for the unforgeability of a pseudo-random function;
+\item \citet{BN00} and \citet{Kra01} for generic composition.
+\end{itemize}
+For \texttt{CBC-MAC} over a random permutation, \citet{BPR05} prove a bound that is better in the
+length of the messages. This bound is not formalized here. \citet{Nan06} proves a bound for
+\texttt{CBC-MAC} on messages of one fixed length with a counting argument that is close to the
+proofs given here. That paper treats \texttt{OMAC} with the same method. \citet{Rog11} surveys
+these results.
 
-\paragraph{Machine-checked cryptographic proofs.} Frameworks for game-based proofs exist for
-several proof assistants, among them CertiCrypt \citep{BGZ09} and the Foundational Cryptography
-Framework \citep{PM15} for Coq, the dedicated tool EasyCrypt \citep{BGHZ11}, and CryptHOL
-\citep{BLS20} for Isabelle/HOL; \citet{BBBBCLP21} give a survey. For modes of operation,
-\citet{BDFG18} verified the security of \texttt{CMAC} and its variants in EasyCrypt. In Isabelle,
-\citet{LSB17} formalize the switching lemma and the \texttt{IND-CPA} security of an encryption
-scheme based on a pseudo-random function, on which the present work builds, and \citet{Kre24}
-verified the correctness and the \texttt{IND-CPA} security of the post-quantum scheme Kyber with
-CryptHOL.
+\citet{DHLOSZ05} specify AES and six other block ciphers in the HOL4 proof assistant. They prove
+that decryption inverts encryption. They also lift the ciphers to lists of bits with modes of
+operation. For Isabelle, the entry \texttt{Crypto\_Standards}
+\citep{Whi23} specifies hash functions, the message authentication code HMAC, RSA and elliptic
+curves in accordance with their standards. That work also checks the test vectors of the standards
+by evaluation. A search of the Archive of
+Formal Proofs found no earlier specification of AES or of a block cipher mode.
 
-\paragraph{Verified implementations.} Several projects verify implementations of cryptographic
-primitives against functional specifications. Vale verifies hardware-accelerated assembly code
-for AES-\texttt{CBC}, among others \citep{BHKLLPRST17}, and its embedding in F* the first
-optimized implementation of AES-\texttt{GCM} \citep{FGHPRS19}; HACL* provides verified C code for
-a library of modern primitives \citep{ZBPB17}. These works establish functional correctness and
-memory safety, but not the security of the specification. Closest to the intended use of the
-present work are the combinations of both: \citet{BPYA15} verify the C code of HMAC in OpenSSL
-against a specification whose security as a pseudo-random function they prove in Coq, and
-\citet{YGSBPA17} do the same for the HMAC-based random bit generator of mbedTLS.
+Frameworks for game-based proofs exist for several proof assistants. Examples are CertiCrypt
+\citep{BGZ09} and the Foundational Cryptography Framework \citep{PM15} for Coq, the dedicated tool
+EasyCrypt \citep{BGHZ11}, and CryptHOL \citep{BLS20} for Isabelle/HOL. \citet{BBBBCLP21} give a
+survey.
+
+For modes of operation, \citet{BDFG18} verified the security of \texttt{CMAC} and its variants in
+EasyCrypt. \citet{Kre24} verified the \texttt{IND-CPA} security of the post-quantum encryption
+scheme Kyber with CryptHOL, relative to the module-LWE assumption. This security proof covers only
+the version of Kyber that does not compress the public key. For both versions of Kyber, that work
+proves the correctness only for a modified error bound, not for the bound of the original proposal.
+
+The present work builds on the library \texttt{Game\_Based\_Crypto} \citep{LSB17}. This library
+contains the switching lemma and the \texttt{IND-CPA} security of an encryption scheme that is
+based on a pseudo-random function. It also contains the \texttt{IND-CCA} security of a scheme of
+\citet[Section~7]{Sho04}, which combines a pseudo-random function with an unpredictable function
+(theory \texttt{PRF\_UPF\_IND\_CCA}). Its theory \texttt{Unpredictable\_Function} defines
+unforgeability with several forgery attempts. Its theory \texttt{Guessing\_Many\_One} reduces many
+guesses to one, and Section~\ref{sec:ind-cca} uses this theory.
+
+The present work adds the specifications of AES and of the modes and the security proofs for the
+modes. Its results on Encrypt-then-MAC and on \texttt{IND-CCA} hold for an arbitrary mode and an
+arbitrary deterministic MAC in place of one fixed scheme.
+
+Several projects verify implementations of cryptographic primitives against functional
+specifications. Vale verifies hardware-accelerated assembly code for AES-\texttt{CBC}, among others
+\citep{BHKLLPRST17}. Its embedding in F* gives the first proof of correctness for an optimized
+implementation of AES-\texttt{GCM} \citep{FGHPRS19}. HACL* provides verified C code for a library
+of modern primitives \citep{ZBPB17}. These works establish functional correctness and memory
+safety, but not the security of the specification.
+
+Closest to the intended use of the present work are projects that combine both: a verified
+implementation and a security proof of its specification. \citet{BPYA15} verify the C code of
+HMAC in OpenSSL against a specification. They prove in Coq that this specification is a
+pseudo-random function, under assumptions on the compression function of the hash function.
+\citet{YGSBPA17} verify the C code of the HMAC-based random bit generator of mbedTLS in the same
+way. They prove in Coq that the output of its specification is pseudo-random.
 
 \subsection{Outline}
 
-Section~\ref{sec:aes} specifies the cipher, and Section~\ref{sec:aes-props} proves its properties.
-Section~\ref{sec:modes} defines the three kinds of modes and their notions of correctness; each of
-its later subsections specifies one mode and proves it correct. Section~\ref{sec:security} is
-devoted to security. It introduces the security notions informally (Section~\ref{sec:notions}), the
-method common to all proofs (Section~\ref{sec:method}) and the concepts of CryptHOL that the games
-use (Section~\ref{sec:crypthol}), defines the games, proves the generic results, and then gives one
-subsection to each security proof; its last subsection states the theorems relative to the cipher as
-a pseudo-random permutation (Section~\ref{sec:prp-bounds}). Appendix~\ref{sec:vectors} checks the
-specification of the cipher against the test vectors of the standard. The document is generated from
-the Isabelle theories, so every definition and every proof step shown has been checked.
+Section~\ref{sec:aes} specifies the cipher. Section~\ref{sec:aes-props} proves its properties.
+Section~\ref{sec:modes} defines the three kinds of modes, their notions of correctness and their
+instances for AES. Each of its later subsections specifies one mode.
+
+Section~\ref{sec:security} is about security. It does the following in this order:
+\begin{itemize}
+\item It describes the security notions (Section~\ref{sec:notions}), the method common to the
+  proofs for the modes (Section~\ref{sec:method}) and the concepts of CryptHOL that the games use
+  (Section~\ref{sec:crypthol}).
+\item It defines the games and the reductions, and it proves the generic results on the notions.
+\item It proves the security of the modes (Sections~\ref{sec:cpa-red} to~\ref{sec:ccm}).
+  Sections~\ref{sec:cpa-red} and~\ref{sec:mac-red} hold the reductions that several proofs share.
+  Each of the other subsections holds the proofs for one mode.
+\item It derives \texttt{IND-CCA} from \texttt{IND-CPA} and \texttt{INT-CTXT}
+  (Section~\ref{sec:ind-cca}).
+\item It gives results in the games of the library (Section~\ref{sec:library-notions}).
+\item Its last subsection states the theorems relative to the cipher as a pseudo-random permutation
+  (Section~\ref{sec:prp-bounds}).
+\end{itemize}
+Section~\ref{sec:conclusion} gives the conclusion. Appendix~\ref{sec:vectors} checks the
+specification of the cipher against the tables and the examples of the standard.
 
 \clearpage
 
@@ -362,6 +587,56 @@ the Isabelle theories, so every definition and every proof step shown has been c
 \input{AES_IND_CCA.tex}
 \input{AES_Library_Notions.tex}
 \input{AES_PRP_Bounds.tex}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This document gives an executable specification of AES and of six modes of operation in
+Isabelle/HOL. It proves concrete security bounds for the modes. Every bound for a mode depends on
+one assumption: the block cipher under a random key is a pseudo-random function or a
+pseudo-random permutation. The proofs use no other cryptographic assumption. The generic results
+bound an advantage by the advantages against the components. The theorems hold for AES with each
+of its three key lengths.
+
+A theorem is applied as follows. As an example, let $\mathcal{A}$ be an adversary against
+\texttt{CTR} with AES-128 that terminates and makes at most $q$ queries of at most $\ell$ blocks.
+Let $\ell \le 2^{128}$. Theorem
+\texttt{aes128.ctr\_ind\_cpa\_prp} names the reduction $\mathcal{B}_{\mathcal{A}}$, which makes at
+most $q \cdot \ell$ queries to the cipher. Assume that the advantage of $\mathcal{B}_{\mathcal{A}}$
+against AES-128 as a pseudo-random permutation is at most $\delta$. Then the \texttt{IND-CPA}
+advantage of $\mathcal{A}$ is at most
+$\delta + 2 \cdot \ell \cdot q^2/2^{128} + (q \cdot \ell)^2/2^{128}$.
+
+The assumption is about the one reduction $\mathcal{B}_{\mathcal{A}}$. It cannot be about all
+adversaries with $q \cdot \ell$ queries, because adversaries in CryptHOL have no bound on their
+running time. The reduction is as efficient as $\mathcal{A}$, apart from the evaluation of the
+mode. Thus the assumption is plausible if $\mathcal{A}$ is efficient.
+
+The following extensions are left to future work:
+\begin{itemize}
+\item refinement proofs for implementations, which are the intended use of the specifications;
+\item checks of the modes against the examples of SP~800-38A, 800-38B and 800-38C;
+\item the mode \texttt{GCM} \citep{SP800-38D}, and \texttt{CTR} and \texttt{CBC} with a nonce in
+  place of a random initialization vector;
+\item the unforgeability of the MACs with several forgery attempts;
+\item the converse of the correctness of \texttt{CCM}: decryption accepts only the ciphertexts
+  that encryption gives;
+\item privacy as indistinguishability from random strings for \texttt{CTR}, \texttt{CBC} and
+  \texttt{CCM};
+\item for \texttt{CCM}, a direct bound for several forgery attempts, as in \citet{Jon02};
+\item a proof that the \texttt{INT-CTXT} game with several attempts is equivalent to a game
+  whose verification oracle gives answers;
+\item one common proof for the two \texttt{IND-CCA} theorems of Sections~\ref{sec:ind-cca}
+  and~\ref{sec:library-notions}, which repeat the same steps;
+\item a form of \texttt{ind\_cpa\_ftg\_eq\_lr} whose assumption covers only the answers that the
+  oracle can give;
+\item bounds in terms of the total number of blocks of all queries, and the bound of
+  \citet{BPR05} for \texttt{CBC-MAC};
+\item a reduction for \texttt{CMAC} that computes the subkeys once, which gives a smaller
+  switching term;
+\item truncated tags for \texttt{CMAC}, and an instance of Encrypt-then-MAC with one of the MACs;
+\item security in a setting with several keys.
+\end{itemize}
 \clearpage
 
 \phantomsection

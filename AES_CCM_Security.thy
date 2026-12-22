@@ -1,29 +1,47 @@
 subsection \<open>CCM is IND-CPA and INT-CTXT\<close>
 
+text \<open>\<^latex>\<open>\label{sec:ccm}\<close>This subsection proves that \<^latex>\<open>\texttt{CCM}\<close> is \<^latex>\<open>\texttt{IND-CPA}\<close>
+  and \<^latex>\<open>\texttt{INT-CTXT}\<close> against nonce-respecting adversaries. The theorems are
+  @{text ccm_ind_cpa} in \<^latex>\<open>Section~\ref{sec:ccm-cpa}\<close> and @{text ccm_int_ctxt} in
+  \<^latex>\<open>Section~\ref{sec:ccm-ctxt}\<close>.
+
+  Let @{text q} be the number of queries, and let @{text len} bound the number of cipher
+  evaluations of one query. Let @{text t} be the length of the tag in bytes. Then the
+  \<^latex>\<open>\texttt{IND-CPA}\<close> advantage of an adversary exceeds the \<^latex>\<open>\texttt{PRF}\<close> advantage of
+  its reduction by at most \<^latex>\<open>\mbox{\<close>@{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close>. The
+  \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage of a forger exceeds the \<^latex>\<open>\texttt{PRF}\<close> advantage of
+  its reduction by at most
+  \<^latex>\<open>\mbox{\<close>@{text "((q + 1) \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8 + 1/2\<^sup>8\<^sup>t"}\<^latex>\<open>}\<close>. The forgery is one more
+  query, and it counts only if its decryption needs at most @{text len} evaluations
+  (@{text ccm_forgery_ok} in \<^latex>\<open>Section~\ref{sec:adversaries}\<close>).
+
+  \<^citet>\<open>\<open>Theorems 1 and 2\<close> in Jon02\<close> proves bounds of the same form for authenticity and for
+  privacy. The notion of privacy in that paper is stronger than the left-or-right notion that is
+  proved here (\<^latex>\<open>Section~\ref{sec:aead-notions}\<close>). The two proofs of this subsection
+  follow the steps of \<^latex>\<open>Section~\ref{sec:method}\<close> and reuse the tree of
+  \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close>.
+
+  \<^latex>\<open>\texttt{CCM}\<close> evaluates the cipher on the formatted input, by \<^latex>\<open>\texttt{CBC-MAC}\<close>, and on the
+  counter blocks. The formatting makes the inputs of \<^latex>\<open>\texttt{CBC-MAC}\<close> prefix-free, and
+  their first block differs from every counter block. Therefore all evaluations of the cipher are
+  walks in one tree over a prefix-free set of paths.
+    \<^item> For \<^latex>\<open>\texttt{IND-CPA}\<close>, the counter blocks of a fresh nonce are fresh nodes of the tree.
+      Their values hide the payload and the tag.
+    \<^item> For \<^latex>\<open>\texttt{INT-CTXT}\<close>, there are two cases for the formatted input of a forgery. In the
+      first case, it is a node that an earlier query created, and the tag check succeeds only for
+      the ciphertext of that query. In the second case, its value is fresh, and the tag check
+      succeeds with probability at most @{text "1/2\<^sup>8\<^sup>t"}.\<close>
+
 theory AES_CCM_Security
   imports AES_CMAC_PRF AES_CTR_IND_CPA AES_CBC_IND_CPA
-begin
+begin \<comment> \<open>begin-theory \<open>AES_CCM_Security\<close>\<close>
 
 unbundle bit_operations_syntax
 
-text \<open>\<^latex>\<open>\label{sec:ccm}\<close>This subsection proves that \<^latex>\<open>\texttt{CCM}\<close> is \<^latex>\<open>\texttt{IND-CPA}\<close>
-  (theorem @{text ccm_ind_cpa}) and \<^latex>\<open>\texttt{INT-CTXT}\<close> (theorem @{text ccm_int_ctxt}) against
-  nonce-respecting adversaries, the two properties that \<^citet>\<open>Jon02\<close> established. Both proofs follow
-  the steps of \<^latex>\<open>Section~\ref{sec:method}\<close> and reuse the tree of \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close>.
-  \<^latex>\<open>\texttt{CCM}\<close> evaluates the cipher on the formatted input, by \<^latex>\<open>\texttt{CBC-MAC}\<close>, and on the
-  counter blocks. The formatting makes the inputs of \<^latex>\<open>\texttt{CBC-MAC}\<close> prefix-free and keeps
-  them apart from the counter blocks, so all evaluations of the cipher are walks in one tree over
-  a prefix-free set of paths.
-    \<^item> For \<^latex>\<open>\texttt{IND-CPA}\<close>, the counter blocks of a fresh nonce are fresh nodes of the tree,
-      and their values hide the payload and the tag.
-    \<^item> For \<^latex>\<open>\texttt{INT-CTXT}\<close>, the formatted input of a forgery is either a node that an earlier
-      query created, in which case the tag check succeeds only for the ciphertext of that query,
-      or its value is fresh, in which case the tag check succeeds with probability at most
-      @{text "1/2\<^sup>8\<^sup>t"}.\<close>
-
 subsubsection \<open>Big-Endian Length Fields\<close>
 
-text \<open>The length fields of \<^latex>\<open>\texttt{CCM}\<close> are big-endian; @{text be_val} reads them back.\<close>
+text \<open>The length fields of \<^latex>\<open>\texttt{CCM}\<close> are big-endian. The function @{text be_val} reads
+  them back.\<close>
 
 lemma be_bytes_Suc: "be_bytes (Suc k) x = of_nat (x div 256 ^ k) # be_bytes k x"
   by (simp add: be_bytes_def map_upt_Suc del: upt_Suc)
@@ -63,6 +81,13 @@ qed
 
 subsubsection \<open>Formatting\<close>
 
+text \<open>The lemmas of this part have three goals. First, for valid parameters, no counter block
+  is the first block of a formatted input. Second, the formatted inputs of valid parameters are
+  prefix-free (lemma @{text ccm_format_prefix}). Third, counter blocks of different nonces or
+  indices differ, for valid nonces and for indices that fit into the counter field.
+  \<^latex>\<open>Section~\ref{sec:mode-ccm}\<close> defines the formatting function
+  @{const ccm_format}.\<close>
+
 lemma length_zero_pad: "length (zero_pad xs) = length xs + (16 - length xs mod 16) mod 16"
   unfolding zero_pad_def by (simp only: length_append length_replicate)
 
@@ -92,8 +117,9 @@ lemma bytes_ccm_counter:
       of_nat (15 - length N - 1) # N @ be_bytes (15 - length N) i"
   unfolding ccm_counter_def Let_def by (rule bytes_of_block_of_bytes) simp
 
-text \<open>The flags byte of @{text "B\<^sub>0"} is at least 8, the first byte of a counter block is
-  below 8. So no counter block is the first block of a formatted input.\<close>
+text \<open>For valid parameters, the flags byte of @{text "B\<^sub>0"} is at least 8. The first byte of a
+  counter block of a valid nonce is below 8. Therefore no such counter block is the first block
+  of a formatted input of valid parameters.\<close>
 
 definition ccm_flags :: "nat \<Rightarrow> byte list \<Rightarrow> byte list \<Rightarrow> nat" where
   "ccm_flags t N A = (if A = [] then 0 else 64) + 8 * ((t - 2) div 2) + (15 - length N - 1)"
@@ -155,7 +181,8 @@ proof
     using ccm_flags_bounds[OF t N, of A] by linarith
 qed
 
-text \<open>Counter blocks of different nonces or indices differ.\<close>
+text \<open>Counter blocks of different nonces or indices differ. The lemma is for valid nonces and
+  for indices that fit into the counter field.\<close>
 
 lemma ccm_counter_inj:
   assumes N: "length N \<in> {7..13}" and N': "length N' \<in> {7..13}"
@@ -180,8 +207,8 @@ proof -
     by simp
 qed
 
-text \<open>The length of nonempty associated data can be read from the first ten bytes of its
-  encoding.\<close>
+text \<open>The length of nonempty associated data of fewer than @{text "2\<^sup>6\<^sup>4"} bytes can be read
+  from the first ten bytes of its encoding.\<close>
 
 definition ccm_adlen :: "byte list \<Rightarrow> nat" where
   "ccm_adlen h = (if h ! 0 = 0xFF \<and> h ! 1 = 0xFF then be_val (take 8 (drop 2 h))
@@ -247,9 +274,8 @@ lemma ccm_format_prefix_bytes:
   by (simp only: concat_blocks_of length_ccm_format_dvd assms(1,2))
 
 text \<open>The formatted inputs of valid parameters are prefix-free, and the formatting is
-  injective: the first block gives the nonce, the payload length and whether there is
-  associated data, the next bytes give the length of the associated data, and then the total
-  length is fixed.\<close>
+  injective. The first block gives the nonce, the payload length and whether there is associated
+  data. The next bytes give the length of the associated data. These values fix the total length.\<close>
 
 lemma ccm_format_prefix:
   assumes v: "ccm_valid t N A P" and v': "ccm_valid t N' A' P'"
@@ -366,9 +392,9 @@ qed
 
 subsubsection \<open>Several Walks in the Tree\<close>
 
-text \<open>\<^latex>\<open>\texttt{CCM}\<close> calls the cipher on the formatted input with \<^latex>\<open>\texttt{CBC-MAC}\<close> and on the
-  counter blocks. A counter block @{text c} is the one-block path @{text "[c]"}: its input is
-  @{text c}. So the tree of \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close> holds all calls, and a call of
+text \<open>\<^latex>\<open>\texttt{CCM}\<close> calls the cipher on the formatted input with \<^latex>\<open>\texttt{CBC-MAC}\<close> and on
+  the counter blocks. A counter block @{text c} is the one-block path @{text "[c]"}, and its input
+  is @{text c}. Therefore the tree of \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close> holds all calls. A call of
   \<^latex>\<open>\texttt{CCM}\<close> is a list of walks, each from the root. The walks return the values at the ends
   of their paths.\<close>
 
@@ -379,7 +405,7 @@ primrec tree_walks :: "block list list \<Rightarrow> (block list \<rightharpoonu
      map_spmf (\<lambda>(vs, Y2, b2). (chain_val Y1 x # vs, Y2, b2)) (tree_walks xs Y1 b1))"
 
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
 definition path_nodes :: "block list list \<Rightarrow> block list set" where
   "path_nodes xs = {Q. Q \<noteq> [] \<and> (\<exists>x \<in> set xs. prefix Q x)}"
@@ -469,11 +495,6 @@ next
     using I1 I2 by blast
 qed
 
-lemma tree_walks_append:
-  "tree_walks (xs @ ys) Y b = bind_spmf (tree_walks xs Y b) (\<lambda>(vs, Y1, b1).
-     map_spmf (\<lambda>(ws, Y2, b2). (vs @ ws, Y2, b2)) (tree_walks ys Y1 b1))"
-  by (induct xs arbitrary: Y b) (simp_all add: map_spmf_conv_bind_spmf split_def)
-
 text \<open>The walks to inputs of @{text V} return the same values after a shift.\<close>
 
 lemma tree_walks_shift:
@@ -507,7 +528,8 @@ next
   qed
 qed
 
-text \<open>The random function under the same walks, with the tree as ghost state.\<close>
+text \<open>The function @{text ro_walks} is the random function under the same walks. It has the
+  tree as ghost state.\<close>
 
 primrec ro_walks :: "block list list \<Rightarrow> (block \<rightharpoonup> block) \<Rightarrow> (block list \<rightharpoonup> block) \<Rightarrow> bool \<Rightarrow>
     (block list \<times> (block \<rightharpoonup> block) \<times> (block list \<rightharpoonup> block) \<times> bool) spmf" where
@@ -613,8 +635,8 @@ next
     by (simp add: exec_gpv_bind ro_walk_single map_spmf_conv_bind_spmf split_def IH)
 qed
 
-text \<open>The paths of one encryption: the formatted input, the counter blocks of the payload and
-  counter block 0. The ciphertext is computed from the values at their ends.\<close>
+text \<open>The paths of one encryption are the formatted input, the counter blocks of the payload
+  and counter block 0. The ciphertext is computed from the values at their ends.\<close>
 
 definition ccm_ctrs :: "byte list \<Rightarrow> nat \<Rightarrow> block list" where
   "ccm_ctrs N p = map (ccm_counter N) [1..<(p + 15) div 16 + 1]"
@@ -693,9 +715,10 @@ qed
 
 subsubsection \<open>Reduction for AEAD Modes\<close>
 
-text \<open>As for the confidentiality modes: with the cipher as oracle the reduction plays the
-  \<^latex>\<open>\texttt{IND-CPA}\<close> game of the mode, with a random function it plays a game whose oracle runs
-  the oracle version of the mode on the lazily sampled table.\<close>
+text \<open>As for the confidentiality modes (\<^latex>\<open>Section~\ref{sec:cpa-red}\<close>), the reduction plays two
+  games. With the cipher as
+  oracle, it plays the \<^latex>\<open>\texttt{IND-CPA}\<close> game of the mode. With a random function, it plays a
+  game whose oracle runs the oracle version of the mode on the lazily sampled table.\<close>
 
 definition aead_rf_oracle :: "('n \<Rightarrow> 'x list \<Rightarrow> 'x list \<Rightarrow> 'x list bc_gpv) \<Rightarrow>
     ('n \<Rightarrow> 'x list \<Rightarrow> 'x list \<Rightarrow> bool) \<Rightarrow> bool \<Rightarrow>
@@ -735,7 +758,8 @@ lemma aead_cpa_game_1: "cipher_prf.game_1 (aead_cpa_reduction enc V \<A>) = aead
         rel_spmf_mono[OF exec_gpv_oracle_bisim'[where X = "\<lambda>s1 s2. s1 = s2"]], auto simp:
         aead_rf_oracle_def map_spmf_conv_bind_spmf split_def intro!: rel_spmf_bind_reflI)
 
-text \<open>Real world: the oracle version of \<^latex>\<open>\texttt{CCM}\<close> computes \<^latex>\<open>\texttt{CCM}\<close>.\<close>
+text \<open>In the real world, the oracle version of \<^latex>\<open>\texttt{CCM}\<close> computes
+  \<^latex>\<open>\texttt{CCM}\<close>.\<close>
 
 lemma exec_prf_query_all:
     "exec_gpv (cipher_prf.prf_oracle k) (query_all cs) () = return_spmf (map (cipher k) cs, ())"
@@ -750,6 +774,9 @@ lemma exec_prf_ccm_encrypt:
 
 
 subsubsection \<open>Fresh Counter Blocks hide the Payload and the Tag\<close>
+
+text \<open>This part proves that, with fresh counter blocks, the distribution of the ciphertext
+  depends only on the lengths of the payload and of the tag.\<close>
 
 lemma byte_at_xor: "byte_at (a XOR b :: 'a::len word) i = byte_at a i XOR byte_at b i"
   by (rule bit_word_eqI) (auto simp: bit_byte_at bit_xor_iff)
@@ -811,7 +838,7 @@ next
     by (subst uniform_blocks.simps, subst Suc) (simp add: pair_spmf_alt_def map_spmf_conv_bind_spmf)
 qed
 
-text \<open>The same for a keystream of @{text n} uniform blocks.\<close>
+text \<open>The same holds for a keystream of @{text n} uniform blocks.\<close>
 
 lemma xor_uniform_blocks_bytes:
   assumes "length X \<le> 16 * n"
@@ -846,8 +873,8 @@ next
   finally show ?case .
 qed
 
-text \<open>With fresh counter blocks the ciphertext has a distribution that depends only on the
-  lengths.\<close>
+text \<open>With fresh counter blocks, the ciphertext has the distribution @{text ccm_ct}, which
+  depends only on the lengths.\<close>
 
 definition ccm_ct :: "nat \<Rightarrow> nat \<Rightarrow> byte list spmf" where
   "ccm_ct t p = map_spmf
@@ -881,8 +908,8 @@ qed
 
 subsubsection \<open>Tree World for CCM\<close>
 
-text \<open>The random-function oracle of \<^latex>\<open>\texttt{CCM}\<close>, with the walk table as ghost state, and the
-  tree oracle, which samples a fresh value for every new node.\<close>
+text \<open>The random-function oracle of \<^latex>\<open>\texttt{CCM}\<close> has the tree as ghost state. The
+  tree oracle samples a fresh value for every new node.\<close>
 
 definition ccm_ro_oracle :: "nat \<Rightarrow> (byte list \<Rightarrow> byte list \<Rightarrow> byte list \<Rightarrow> bool) \<Rightarrow> bool \<Rightarrow>
     (byte list \<times> byte list \<times> byte list \<times> byte list, byte list option, byte list set \<times>
@@ -910,10 +937,8 @@ proof -
   let ?X = "\<lambda>(s1 :: byte list set \<times> (block \<rightharpoonup> block))
       (s2 :: byte list set \<times> (block \<rightharpoonup> block) \<times> (block list \<rightharpoonup> block) \<times> bool).
          fst s1 = fst s2 \<and> snd s1 = fst (snd s2)"
-  have "rel_spmf (\<lambda>(a, s1) (a', s2). a = a' \<and> ?X s1 s2)
-      (exec_gpv (aead_rf_oracle (ccm_encrypt_gpv t) V b) \<A> ({}, Map.empty))
-      (exec_gpv (ccm_ro_oracle t V b) \<A> ({}, Map.empty, Map.empty, False))"
-  proof (rule exec_gpv_oracle_bisim'[where X = ?X])
+  show ?thesis
+  proof (rule run_gpv_oracle_bisim[where X = ?X])
     fix s1 s2 and x :: "byte list \<times> byte list \<times> byte list \<times> byte list"
     assume "?X s1 s2"
     then obtain U \<sigma> Y f where s1: "s1 = (U, \<sigma>)" and s2: "s2 = (U, \<sigma>, Y, f)"
@@ -926,8 +951,6 @@ proof -
           exec_ro_ccm_encrypt[where Y = Y and b = f] spmf_rel_map split_def)
           (auto intro!: rel_spmf_reflI)
   qed simp
-  then show ?thesis
-    unfolding spmf_rel_eq[symmetric] spmf_rel_map by (rule rel_spmf_mono) auto
 qed
 
 text \<open>Until a collision the two oracles agree.\<close>
@@ -995,7 +1018,9 @@ qed (simp_all add: assms lossless_ccm_ro_oracle lossless_ccm_tree_oracle)
 subsubsection \<open>Paths of CCM Queries\<close>
 
 text \<open>A \<^latex>\<open>\texttt{CCM}\<close> query walks its formatted MAC input and one-block paths for its counter
-  blocks. All these paths come from a prefix-free set of bounded length.\<close>
+  blocks. All these paths come from a prefix-free set of bounded length. The predicate
+  @{text ccm_W} selects the paths of this set, as @{text V} selects the admissible messages in
+  \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close>. It is not the predicate @{text W} of the games.\<close>
 
 definition ccm_W :: "nat \<Rightarrow> nat \<Rightarrow> block list \<Rightarrow> bool" where
   "ccm_W t len x \<longleftrightarrow> (\<exists>N A P. ccm_admissible t len N A P \<and> x = blocks_of (ccm_format t N A P)) \<or>
@@ -1037,10 +1062,10 @@ proof -
         ccm_cost_def sum_list_triv o_def)
 qed
 
-text \<open>The number of queries of @{const ccm_encrypt_gpv} is @{const ccm_cost}, and decryption of a
-  ciphertext takes at most as many queries as the encryption of the payload it implies. So the
-  reductions of the theorems make at most @{text "q \<cdot> len"} and @{text "(q + 1) \<cdot> len"}
-  queries.\<close>
+text \<open>For a nonce of at most 15 bytes, the oracle version of encryption makes at most
+  @{const ccm_cost} queries. Decryption of a ciphertext takes at most as many queries as the
+  encryption of the payload that the ciphertext implies. Therefore the reductions of the theorems
+  make at most @{text "q \<cdot> len"} and @{text "(q + 1) \<cdot> len"} queries.\<close>
 
 lemma length_ccm_format_mono:
   assumes "length N \<le> 15" and "length P \<le> length P'"
@@ -1067,12 +1092,6 @@ proof -
     using z by (simp add: ccm_format_def length_ccm_b0[OF assms(1)])
 qed
 
-lemma ccm_cost_mono:
-  assumes "length N \<le> 15" and "length P \<le> length P'"
-  shows "ccm_cost t N A P \<le> ccm_cost t N A P'"
-  using length_ccm_format_mono[OF assms] assms(2) unfolding ccm_cost_def
-  by (intro add_mono div_le_mono) simp_all
-
 lemma ccm_encrypt_gpv_bounded:
   assumes "length N \<le> 15"
   shows "interaction_any_bounded_by (ccm_encrypt_gpv t N A P) (enat (ccm_cost t N A P))"
@@ -1088,24 +1107,28 @@ proof -
 qed
 
 lemma ccm_decrypt_gpv_bounded:
-  assumes "length N \<le> 15" and "t \<le> length C"
-  shows "interaction_any_bounded_by (ccm_decrypt_gpv t N A C) (enat (ccm_cost t N A (drop t C)))"
-proof -
-  have nl: "\<not> length C < t"
-    using assms(2) by simp
+  "interaction_any_bounded_by (ccm_decrypt_gpv t N A C) (enat (ccm_cost t N A (drop t C)))"
+proof (cases "length C < t \<or> \<not> ccm_valid t N A (drop t C)")
+  case True
+  then show ?thesis
+    by (simp add: ccm_decrypt_gpv_def)
+next
+  case False
+  then have nN: "length N \<le> 15"
+    by (auto simp: ccm_valid_def)
   have fm: "length (blocks_of (ccm_format t N A P))
       \<le> length (blocks_of (ccm_format t N A (drop t C)))"
     if "length P \<le> length (drop t C)" for P
-    using length_ccm_format_mono[OF assms(1) that] unfolding length_blocks_ccm_format[OF assms(1)]
+    using length_ccm_format_mono[OF nN that] unfolding length_blocks_ccm_format[OF nN]
     by (rule div_le_mono)
   let ?L = "map (ccm_counter N) [1..<(length C - t + 15) div 16 + 1]"
   have b: "interaction_any_bounded_by (ccm_decrypt_gpv t N A C)
       (enat (length ?L + Suc (length (blocks_of (ccm_format t N A (drop t C))))))"
-    unfolding ccm_decrypt_gpv_def Let_def if_not_P[OF nl]
+    unfolding ccm_decrypt_gpv_def Let_def if_not_P[OF False]
     by (intro any_bounded_bind[OF query_all_bounded] any_bounded_Pause_bind any_bounded_bind_Done
         any_bounded_mono[OF cbc_mac_gpv_bounded]) (auto intro: fm)
   show ?thesis
-    by (rule any_bounded_mono[OF b]) (simp add: ccm_cost_def length_blocks_ccm_format[OF assms(1)])
+    by (rule any_bounded_mono[OF b]) (simp add: ccm_cost_def length_blocks_ccm_format[OF nN])
 qed
 
 lemma ccm_encrypt_gpv_lossless: "lossless_gpv \<I>_full (ccm_encrypt_gpv t N A P)"
@@ -1135,7 +1158,7 @@ proof (rule aead_ctxt_reduction_bounded[OF assms])
   show "interaction_any_bounded_by (ccm_decrypt_gpv t n a c) (enat len)"
     if "ccm_forgery_ok t len n a c" for n a c
     using that by (intro any_bounded_mono[OF ccm_decrypt_gpv_bounded])
-      (auto simp: ccm_forgery_ok_def ccm_admissible_def ccm_valid_def)
+      (auto simp: ccm_forgery_ok_def)
 qed
 
 lemma ccm_cpa_reduction_lossless:
@@ -1147,6 +1170,10 @@ lemma ccm_ctxt_reduction_lossless:
   "lossless_gpv \<I>_full \<A> \<Longrightarrow> lossless_gpv \<I>_full (aead_ctxt_reduction (ccm_encrypt_gpv t)
     (ccm_decrypt_gpv t) (ccm_admissible t len) (ccm_forgery_ok t len) \<A>)"
   by (rule aead_ctxt_reduction_lossless[OF _ ccm_encrypt_gpv_lossless ccm_decrypt_gpv_lossless])
+
+text \<open>The next lemmas show that every path of an admissible query satisfies @{text ccm_W}.
+  They also show that the paths that satisfy @{text ccm_W} are nonempty, have at most
+  @{text len} blocks and are prefix-free.\<close>
 
 lemma ccm_paths_ctr:
   assumes "x \<in> set (ccm_paths t N A P)" and "x \<noteq> blocks_of (ccm_format t N A P)"
@@ -1256,7 +1283,7 @@ qed
 
 subsubsection \<open>Invariant of the Tree World\<close>
 
-text \<open>Every node of the table lies on a path of an earlier query, and each query adds at most
+text \<open>Every node of the table lies on a path of an earlier query. Each query adds at most
   @{text len} nodes.\<close>
 
 definition ccm_tree_inv :: "nat \<Rightarrow> nat \<Rightarrow> byte list set \<times> (block list \<rightharpoonup> block) \<times> bool \<Rightarrow> bool" where
@@ -1305,71 +1332,30 @@ lemma ccm_tree_inv_oracle:
     "callee_invariant (ccm_tree_oracle t (ccm_admissible t len) b) (ccm_tree_inv t len)"
 proof unfold_locales
   fix s x y s'
-  assume step: "(y, s') \<in> set_spmf (ccm_tree_oracle t (ccm_admissible t len) b s x)" and inv:
-      "ccm_tree_inv t len s"
-  obtain U Y f where s: "s = (U, Y, f)"
-    by (cases s)
-  obtain n a m0 m1 where x: "x = (n, a, m0, m1)"
-    by (cases x)
-  show "ccm_tree_inv t len s'"
-  proof (cases
-      "n \<notin> U \<and> length m0 = length m1 \<and> ccm_admissible t len n a m0 \<and> ccm_admissible t len n a m1")
-    case True
-    then obtain vs Y' f' where w:
-        "(vs, Y', f') \<in> set_spmf (tree_walks (ccm_paths t n a (if b then m0 else m1)) Y f)"
-      and s': "s' = (insert n U, Y', f')"
-      using step by (auto simp: s x ccm_tree_oracle_def)
-    have "ccm_admissible t len n a (if b then m0 else m1)"
-      using True by simp
-    then show ?thesis
-      using ccm_tree_inv_step[OF inv[unfolded s] _ _ w] True s' by simp
-  next
-    case False
-    then have "s' = s"
-      using step unfolding s x ccm_tree_oracle_def prod.case if_not_P[OF False] by simp
-    then show ?thesis
-      using inv by simp
-  qed
+  assume "(y, s') \<in> set_spmf (ccm_tree_oracle t (ccm_admissible t len) b s x)"
+    and "ccm_tree_inv t len s"
+  then show "ccm_tree_inv t len s'"
+    by (cases s; cases x)
+      (auto simp: ccm_tree_oracle_def split: if_splits intro: ccm_tree_inv_step)
 qed simp
 
 
 subsubsection \<open>Collision Probability\<close>
 
-text \<open>The collision probability is bounded by @{text coll_bound_shift} of
-  \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close>: a shift of the inner nodes does not change the
-  tree world of \<^latex>\<open>\texttt{CCM}\<close>.\<close>
+text \<open>The lemma @{text coll_bound_shift} of \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close> bounds the
+  collision probability. A shift of the inner nodes does not change the tree world of
+  \<^latex>\<open>\texttt{CCM}\<close>.\<close>
 
 lemma ccm_tree_oracle_shift:
   "rel_spmf (\<lambda>(a, s1) (a', s2).
      a = a' \<and> fst s1 = fst s2 \<and> fst (snd s2) = tree_shift (ccm_W t len) d (fst (snd s1)))
     (exec_gpv (ccm_tree_oracle t (ccm_admissible t len) b) \<A> ({}, Map.empty, False))
         (exec_gpv (ccm_tree_oracle t (ccm_admissible t len) b) \<A> ({}, Map.empty, False))"
-proof -
-  let ?W = "ccm_W t len"
-  let ?X = "\<lambda>(s1 :: byte list set \<times> (block list \<rightharpoonup> block) \<times> bool)
-      (s2 :: byte list set \<times> (block list \<rightharpoonup> block) \<times> bool).
-         fst s1 = fst s2 \<and> fst (snd s2) = tree_shift ?W d (fst (snd s1))"
-  have "rel_spmf (\<lambda>(a, s1) (a', s2). a = a' \<and> ?X s1 s2)
-      (exec_gpv (ccm_tree_oracle t (ccm_admissible t len) b) \<A> ({}, Map.empty, False))
-      (exec_gpv (ccm_tree_oracle t (ccm_admissible t len) b) \<A> ({}, Map.empty, False))"
-  proof (rule exec_gpv_oracle_bisim'[where X = ?X])
-    show "?X ({}, Map.empty, False) ({}, Map.empty, False)"
-      by (simp add: node_shift_def)
-    fix s1 s2 and x :: "byte list \<times> byte list \<times> byte list \<times> byte list"
-    assume "?X s1 s2"
-    then obtain U Y f f2 where s1: "s1 = (U, Y, f)" and s2: "s2 = (U, tree_shift ?W d Y, f2)"
-      by (cases s1; cases s2) auto
-    obtain n a m0 m1 where x: "x = (n, a, m0, m1)"
-      by (cases x)
-    show "rel_spmf (\<lambda>(a, s1') (a', s2'). a = a' \<and> ?X s1' s2')
-        (ccm_tree_oracle t (ccm_admissible t len) b s1 x)
-        (ccm_tree_oracle t (ccm_admissible t len) b s2 x)"
-      unfolding s1 s2 x ccm_tree_oracle_def prod.case
-      by (auto simp: spmf_rel_map intro!: rel_spmf_mono[OF tree_walks_shift[OF ccm_paths_W]])
-  qed
-  then show ?thesis
-    by (rule rel_spmf_mono) auto
-qed
+  by (rule exec_gpv_oracle_bisim'[where X = "\<lambda>s1 s2. fst s1 = fst s2 \<and>
+        fst (snd s2) = tree_shift (ccm_W t len) d (fst (snd s1))"])
+    (simp add: node_shift_def,
+      auto simp: split_paired_all ccm_tree_oracle_def spmf_rel_map
+        intro!: rel_spmf_mono[OF tree_walks_shift[OF ccm_paths_W]])
 
 lemma card_insert_le_Suc: "card (insert x A) \<le> Suc (card A)"
   by (cases "finite A") (simp_all add: card_insert_if)
@@ -1431,7 +1417,8 @@ proof -
     by simp
 qed
 
-text \<open>The flag of the tree world implies a collision.\<close>
+text \<open>The flag of the tree world implies a collision. Therefore it is set with probability at
+  most @{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
 
 lemma ccm_flag_bound:
   assumes bound: "interaction_any_bounded_by \<A> q"
@@ -1454,11 +1441,7 @@ proof -
       measure (measure_spmf ?G) {x. snd (snd (snd x))}"
     by (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
   also have "\<dots> \<le> measure (measure_spmf ?G) {x. tree_coll (fst (snd (snd x)))}"
-  proof (rule measure_spmf.finite_measure_mono_AE)
-    show "AE x in measure_spmf ?G. x \<in> {x. snd (snd (snd x))} \<longrightarrow> x \<in>
-        {x. tree_coll (fst (snd (snd x)))}"
-      unfolding AE_measure_spmf_iff using flag by auto
-  qed simp
+  by (rule measure_spmf_mono_support) (use flag in auto)
   also have "\<dots> = spmf (map_spmf (\<lambda>x. tree_coll (fst (snd (snd x)))) ?G) True"
     by (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
   also have "\<dots> \<le> (real q * real len) ^ 2 / 2 ^ 128"
@@ -1469,8 +1452,11 @@ qed
 
 subsubsection \<open>Tree World does not depend on the Bit\<close>
 
-text \<open>The counter blocks of a fresh nonce are fresh nodes: the formatted inputs start with
-  a block that is no counter block, and counter blocks of different nonces differ.\<close>
+text \<open>The tree world answers every admissible query that has a fresh nonce with the distribution
+  @{text ccm_ct}, for both values of the hidden bit. Therefore the bit has no effect on the
+  answers (lemma @{text ccm_tree_indep}). The reason is that the counter blocks of a fresh nonce
+  are fresh nodes. The formatted inputs start with a block that is no counter block, and counter
+  blocks of different nonces differ.\<close>
 
 lemma ccm_ctr_not_prefix_fmt:
   assumes v: "ccm_valid t N A P" and n: "length n \<in> {7..13}"
@@ -1564,7 +1550,8 @@ lemma ccm_tree_walks_split:
   unfolding ccm_paths_def tree_walks.simps(2) map_bind_spmf by
       (simp only: o_def split_def spmf.map_comp fst_conv)
 
-text \<open>So the ciphertext of a query with a fresh nonce has the distribution @{text ccm_ct}.\<close>
+text \<open>Therefore the ciphertext of an admissible query with a fresh nonce has the distribution
+  @{text ccm_ct}.\<close>
 
 lemma ccm_tree_out:
   assumes inv: "ccm_tree_inv t len (U, Y, f)" and n: "n \<notin> U" and adm: "ccm_admissible t len n a P"
@@ -1646,10 +1633,8 @@ lemma ccm_tree_indep:
 proof -
   let ?O = "ccm_tree_oracle t (ccm_admissible t len)"
   let ?X = "\<lambda>s1 s2. fst s1 = fst s2 \<and> ccm_tree_inv t len s1 \<and> ccm_tree_inv t len s2"
-  have "rel_spmf (\<lambda>(a, s1) (a', s2). a = a' \<and> ?X s1 s2)
-      (exec_gpv (?O True) \<A> ({}, Map.empty, False))
-      (exec_gpv (?O False) \<A> ({}, Map.empty, False))"
-  proof (rule exec_gpv_oracle_bisim'[where X = ?X])
+  show ?thesis
+  proof (rule run_gpv_oracle_bisim[where X = ?X])
     show "?X ({}, Map.empty, False) ({}, Map.empty, False)"
       by (simp add: ccm_tree_inv_def tree_closed_def)
     fix s1 s2 and x :: "byte list \<times> byte list \<times> byte list \<times> byte list"
@@ -1686,18 +1671,17 @@ proof -
         unfolding s1 s2 x ccm_tree_oracle_def prod.case if_not_P[OF False] using I1 I2 by simp
     qed
   qed
-  then show ?thesis
-    unfolding spmf_rel_eq[symmetric] spmf_rel_map by (rule rel_spmf_mono) auto
 qed
 
 
 subsubsection \<open>CCM is IND-CPA\<close>
 
-text \<open>The game with a random function equals the game with the random-oracle ghost
-  (@{thm [source] ccm_rf_ro}); until a collision that game agrees with the tree world
-  (@{thm [source] ccm_ro_tree_coupling}), where the guess is independent of the bit
-  (@{thm [source] ccm_tree_indep}) and a collision has probability at most
-  @{text "(q len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (@{thm [source] ccm_flag_bound}).\<close>
+text \<open>\<^latex>\<open>\label{sec:ccm-cpa}\<close>The proof of the theorem has four steps. The game with a random
+  function is equal to the game that has the tree as ghost state (@{thm [source] ccm_rf_ro}).
+  Until a collision, that game agrees with the tree world
+  (@{thm [source] ccm_ro_tree_coupling}). In the tree world, the guess is independent of the bit
+  (@{thm [source] ccm_tree_indep}). A collision has probability at most
+  @{text "(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (@{thm [source] ccm_flag_bound}).\<close>
 
 theorem ccm_ind_cpa:
   assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
@@ -1770,15 +1754,82 @@ qed
 
 subsubsection \<open>Reduction for INT-CTXT\<close>
 
-text \<open>With the cipher as oracle the reduction plays the \<^latex>\<open>\texttt{INT-CTXT}\<close> game; with a random
-  function it plays the game below, which checks the forgery with the same table.\<close>
+text \<open>With the cipher as oracle, the reduction plays the \<^latex>\<open>\texttt{INT-CTXT}\<close> game. With a
+  random function, it plays the game below. This game checks the forgery with the same table.\<close>
 
 lemma exec_prf_ccm_decrypt:
   "exec_gpv (cipher_prf.prf_oracle k) (ccm_decrypt_gpv t N A C) () =
       return_spmf (aead_decrypt (\<C>\<C>\<M> t) (cipher k) D N A C, ())"
-  by (simp add: ccm_decrypt_gpv_def exec_gpv_bind exec_prf_cbc_mac_gpv exec_prf_query_all
-      cipher_prf.prf_oracle_def ccm_def ccm_decrypt_def ccm_tag_def ccm_keystream_def
-      cbc_mac_mode_def o_def Let_def)
+proof (cases "length C < t")
+  case True
+  then show ?thesis
+    by (simp add: ccm_decrypt_gpv_def ccm_def ccm_decrypt_def)
+next
+  case tC: False
+  show ?thesis
+  proof (cases "ccm_valid t N A (drop t C)")
+    case True
+    have valid: "ccm_valid t N A (xor_bytes (take (length C - t) C) ks)" for ks
+      using True by (simp add: ccm_valid_def min_less_iff_disj)
+    show ?thesis
+      using tC True by (simp add: ccm_decrypt_gpv_def exec_gpv_bind exec_prf_cbc_mac_gpv
+          exec_prf_query_all cipher_prf.prf_oracle_def ccm_def ccm_decrypt_def ccm_tag_def
+          ccm_keystream_def cbc_mac_mode_def o_def Let_def valid)
+  next
+    case False
+    let ?P = "xor_bytes (take (length C - t) C) (ccm_keystream (cipher k) N (length C - t))"
+    have vl: "ccm_valid t N A P \<longleftrightarrow> ccm_valid t N A P'" if "length P = length P'" for P P'
+      using that by (simp add: ccm_valid_def)
+    have len: "length ?P = length (drop t C)"
+      using length_ccm_keystream[where len = "length C - t" and E = "cipher k" and N = N]
+      by simp
+    then have "\<not> ccm_valid t N A ?P"
+      using False vl[OF len] by simp
+    then show ?thesis
+      using tC False by (simp add: ccm_decrypt_gpv_def ccm_def ccm_decrypt_def Let_def)
+  qed
+qed
+
+text \<open>The predicate @{const ccm_forgery_ok} of the theorems bounds only the cost of a forgery. The
+  proof uses the stronger predicate @{text ccm_valid_forgery}. This predicate also requires valid
+  parameters and a ciphertext that is not shorter than the tag. If a forgery fails one of these two
+  conditions, then the oracle version of decryption makes no query and returns @{text None}.
+  Therefore the reduction is the same for both predicates.\<close>
+
+definition ccm_valid_forgery :: "nat \<Rightarrow> nat \<Rightarrow> byte list \<Rightarrow> byte list \<Rightarrow> byte list \<Rightarrow> bool" where
+  "ccm_valid_forgery t len N A C \<longleftrightarrow> t \<le> length C \<and> ccm_admissible t len N A (drop t C)"
+
+lemma ccm_ctxt_reduction_valid_forgery:
+  "aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) V (ccm_forgery_ok t len) \<A> =
+    aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) V (ccm_valid_forgery t len) \<A>"
+proof -
+  have eq: "(if ccm_forgery_ok t len n a c \<and> (n, a, c) \<notin> L then
+        ccm_decrypt_gpv t n a c \<bind> (\<lambda>r. Done (r \<noteq> None)) else Done False) =
+      (if ccm_valid_forgery t len n a c \<and> (n, a, c) \<notin> L then
+        ccm_decrypt_gpv t n a c \<bind> (\<lambda>r. Done (r \<noteq> None)) else Done False)"
+    for n a c L
+  proof (cases "ccm_valid_forgery t len n a c")
+    case True
+    then have "ccm_forgery_ok t len n a c"
+      by (simp add: ccm_valid_forgery_def ccm_forgery_ok_def ccm_admissible_def)
+    with True show ?thesis
+      by simp
+  next
+    case False
+    have "ccm_decrypt_gpv t n a c = Done None" if "ccm_forgery_ok t len n a c"
+    proof -
+      have "length c < t \<or> \<not> ccm_valid t n a (drop t c)"
+        using that False
+        by (auto simp: ccm_valid_forgery_def ccm_forgery_ok_def ccm_admissible_def)
+      then show ?thesis
+        by (simp add: ccm_decrypt_gpv_def)
+    qed
+    then show ?thesis
+      using False by (cases "ccm_forgery_ok t len n a c") simp_all
+  qed
+  show ?thesis
+    unfolding aead_ctxt_reduction_def by (simp only: eq)
+qed
 
 definition aead_ctxt_rf_oracle :: "('n \<Rightarrow> 'x list \<Rightarrow> 'x list \<Rightarrow> 'x list bc_gpv) \<Rightarrow>
     ('n \<Rightarrow> 'x list \<Rightarrow> 'x list \<Rightarrow> bool) \<Rightarrow>
@@ -1827,8 +1878,11 @@ lemma aead_ctxt_game_0:
 
 subsubsection \<open>Decryption as Walks\<close>
 
-text \<open>Decryption walks the counter blocks of the payload length and counter block 0, recovers
-  the payload, and then walks its formatted input.\<close>
+text \<open>Decryption walks the counter blocks of the payload length and counter block 0. It
+  recovers the payload and then walks its formatted input. The walks make no check of
+  @{const ccm_valid}. Therefore lemma @{text exec_ro_ccm_decrypt} assumes valid parameters. The
+  proof applies it only to forgeries that satisfy @{text ccm_valid_forgery}, which implies
+  this assumption.\<close>
 
 definition ccm_dec_ctrs :: "nat \<Rightarrow> byte list \<Rightarrow> byte list \<Rightarrow> block list list" where
   "ccm_dec_ctrs t N C = map (\<lambda>c. [c]) (ccm_ctrs N (length C - t) @ [ccm_counter N 0])"
@@ -1858,7 +1912,9 @@ definition ccm_tree_dec :: "nat \<Rightarrow> byte list \<Rightarrow> byte list 
          (tree_walks [blocks_of (ccm_format t N A (ccm_dec_P t C vs))] Y1 f1)))"
 
 lemma exec_ro_ccm_decrypt:
-  "map_spmf (\<lambda>(r, \<sigma>'). r \<noteq> None) (exec_gpv cipher_prf.random_oracle (ccm_decrypt_gpv t N A C) \<sigma>) =
+  assumes "ccm_valid t N A (drop t C)"
+  shows "map_spmf (\<lambda>(r, \<sigma>'). r \<noteq> None)
+      (exec_gpv cipher_prf.random_oracle (ccm_decrypt_gpv t N A C) \<sigma>) =
       map_spmf fst (ccm_ro_dec t N A C \<sigma> Y f)"
 proof (cases "length C < t")
   case True
@@ -1881,7 +1937,7 @@ next
             (\<lambda>(T, \<sigma>4). return_spmf (?ok S0 T))))"
     unfolding ccm_decrypt_gpv_def Let_def ccm_ctrs_def[symmetric] p_def[symmetric]
         cs_def[symmetric] c0_def[symmetric]
-    using False by (simp add: exec_gpv_bind split_def map_bind_spmf o_def ex)
+    using False assms by (simp add: exec_gpv_bind split_def map_bind_spmf o_def ex)
   also have "\<dots> = ro_walks (map (\<lambda>c. [c]) cs) \<sigma> Y f \<bind>
       (\<lambda>(S, \<sigma>2, Y2, f2). cipher_prf.random_oracle \<sigma>2 c0 \<bind> (\<lambda>(S0, \<sigma>3).
         exec_gpv cipher_prf.random_oracle (cbc_mac_gpv (?x S)) \<sigma>3 \<bind>
@@ -1971,7 +2027,12 @@ next
 qed
 
 
-subsubsection \<open>INT-CTXT Game in the Ghost World and in the Tree World\<close>
+subsubsection \<open>INT-CTXT Game with the Tree as Ghost State and in the Tree World\<close>
+
+text \<open>This part has three steps. First, the \<^latex>\<open>\texttt{INT-CTXT}\<close> game of the reduction with
+  a random function is equal to a game with the tree as ghost state (lemma
+  @{text ccm_ctxt_rf_ro}). Second, the definitions give the game in the tree world. Third, the
+  two games agree until the flag is set (lemma @{text ccm_ctxt_coupling}).\<close>
 
 definition ccm_ctxt_ro_oracle :: "nat \<Rightarrow> (byte list \<Rightarrow> byte list \<Rightarrow> byte list \<Rightarrow> bool) \<Rightarrow>
     (byte list \<times> byte list \<times> byte list, byte list option, byte list set \<times>
@@ -2016,7 +2077,8 @@ definition ccm_ctxt_tree_game :: "nat \<Rightarrow> (byte list \<Rightarrow> byt
    }"
 
 lemma ccm_ctxt_rf_ro:
-  "aead_ctxt_rf_game (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) V W \<A> =
+  assumes "\<And>n a c. W n a c \<Longrightarrow> ccm_valid t n a (drop t c)"
+  shows "aead_ctxt_rf_game (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) V W \<A> =
       map_spmf fst (ccm_ctxt_ro_game t V W \<A>)"
 proof -
   let ?X = "\<lambda>(s1 :: (byte list set \<times> (byte list \<times> byte list \<times> byte list) set) \<times> (block \<rightharpoonup> block))
@@ -2061,8 +2123,19 @@ proof -
                if W n a c \<and> (n, a, c) \<notin> L then
                  map_spmf (\<lambda>(r, \<sigma>', Y', f'). (r, f')) (ccm_ro_dec t n a c \<sigma> Y f)
                else return_spmf (False, f)) p2))"
-      unfolding p1 p2 prod.case exec_ro_ccm_decrypt[where Y = Y and f = f]
-      by (simp add: spmf_rel_eq spmf.map_comp o_def split_def)
+    proof (cases "W n a c \<and> (n, a, c) \<notin> L")
+      case True
+      have v: "ccm_valid t n a (drop t c)"
+        using True assms by blast
+      show ?thesis
+        unfolding p1 p2 prod.case exec_ro_ccm_decrypt[OF v, where Y = Y and f = f]
+        by (simp add: spmf_rel_eq spmf.map_comp o_def split_def)
+    next
+      case False
+      show ?thesis
+        unfolding p1 p2 prod.case
+        by (simp add: False spmf_rel_eq spmf.map_comp o_def split_def)
+    qed
   qed
 qed
 
@@ -2121,8 +2194,8 @@ proof (rule exec_gpv_oracle_bisim_bad_full[where X = ccm_ctxt_rel and ?bad1.0 =
         (auto simp: spmf_rel_map ccm_ctxt_rel_def intro!: rel_spmf_mono[OF ro_tree_walks[OF rel]])
 qed (simp_all add: assms lossless_ccm_ctxt_ro_oracle lossless_ccm_ctxt_tree_oracle)
 
-text \<open>Until the flag is set, the ghost game and the tree game agree, also on the check of the
-  forgery.\<close>
+text \<open>Until the flag is set, the game with the ghost state agrees with the game in the tree
+  world. The two games also agree on the check of the forgery.\<close>
 
 lemma ccm_ctxt_coupling:
   assumes "lossless_gpv \<I>_full \<A>"
@@ -2213,9 +2286,7 @@ proof (rule bit_word_eqI)
     using bit_block_byte_at[OF n, of a] bit_block_byte_at[OF n, of b] by simp
 qed
 
-lemma card_tag_preimage:
-  assumes "t \<le> 16"
-  shows "card {T :: block. take t (bytes_of_block T) = u} \<le> 256 ^ (16 - t)"
+lemma card_tag_preimage: "card {T :: block. take t (bytes_of_block T) = u} \<le> 256 ^ (16 - t)"
 proof -
   let ?S = "{T :: block. take t (bytes_of_block T) = u}"
   let ?L = "{ys :: byte list. set ys \<subseteq> UNIV \<and> length ys = 16 - t}"
@@ -2253,7 +2324,7 @@ proof -
       True = real (card {T :: block. take t (bytes_of_block T) = u}) / 2 ^ 128"
     by (simp add: spmf_map measure_spmf_of_set vimage_def card_word)
   also have "\<dots> \<le> real (256 ^ (16 - t)) / 2 ^ 128"
-    using card_tag_preimage[OF assms, of u] by (intro divide_right_mono) simp_all
+    using card_tag_preimage[of t u] by (intro divide_right_mono) simp_all
   also have "\<dots> = 1 / 2 ^ (8 * t)"
   proof -
     have "8 * (16 - t) + 8 * t = 128"
@@ -2417,8 +2488,8 @@ qed
 
 subsubsection \<open>Forgery in the Tree World\<close>
 
-text \<open>Admissibility depends only on the length of the payload, and decryption recovers a
-  payload of the length that the ciphertext implies.\<close>
+text \<open>Admissibility depends only on the length of the payload. Decryption recovers a payload
+  of the length that the ciphertext implies.\<close>
 
 lemma ccm_admissible_length:
   assumes "ccm_admissible t len N A P" and "length P' = length P"
@@ -2449,8 +2520,10 @@ lemma ccm_dec_ctrs_paths: "length P = length C - t \<Longrightarrow>
 lemma length_ccm_dec_ctrs: "length (ccm_dec_ctrs t N C) = Suc ((length C - t + 15) div 16)"
   by (simp add: ccm_dec_ctrs_def)
 
-text \<open>The invariant of the \<^latex>\<open>\texttt{INT-CTXT}\<close> tree world: every node of the table lies on the
-  paths of a recorded ciphertext, whose paths are all in the table and determine it.\<close>
+text \<open>The invariant of the \<^latex>\<open>\texttt{INT-CTXT}\<close> tree world is as follows. Every node of the
+  table lies on a path of a recorded query. Let @{text "(N, A, P)"} be this query and @{text c}
+  its ciphertext. All paths of the query are in the table, and the values at their ends
+  determine @{text c}.\<close>
 
 definition ccm_ctxt_inv :: "nat \<Rightarrow> nat \<Rightarrow>
     byte list set \<times> (byte list \<times> byte list \<times> byte list) set \<times> (block list \<rightharpoonup> block) \<times> bool \<Rightarrow> bool"
@@ -2534,38 +2607,22 @@ lemma ccm_ctxt_inv_oracle:
     "callee_invariant (ccm_ctxt_tree_oracle t (ccm_admissible t len)) (ccm_ctxt_inv t len)"
 proof unfold_locales
   fix s x y s'
-  assume step: "(y, s') \<in> set_spmf (ccm_ctxt_tree_oracle t (ccm_admissible t len) s x)" and inv:
-      "ccm_ctxt_inv t len s"
-  obtain U L Y f where s: "s = (U, L, Y, f)"
-    by (cases s)
-  obtain n a m where x: "x = (n, a, m)"
-    by (cases x)
-  show "ccm_ctxt_inv t len s'"
-  proof (cases "n \<notin> U \<and> ccm_admissible t len n a m")
-    case True
-    then obtain vs Y' f' where w: "(vs, Y', f') \<in> set_spmf (tree_walks (ccm_paths t n a m) Y f)"
-      and s': "s' = (insert n U, insert (n, a, ccm_out t m vs) L, Y', f')"
-      using step by (auto simp: s x ccm_ctxt_tree_oracle_def)
-    show ?thesis
-      unfolding s' using True by (intro ccm_ctxt_inv_step[OF inv[unfolded s] _ _ w]) simp_all
-  next
-    case False
-    then have "s' = s"
-      using step unfolding s x ccm_ctxt_tree_oracle_def prod.case if_not_P[OF False] by simp
-    then show ?thesis
-      using inv by simp
-  qed
+  assume "(y, s') \<in> set_spmf (ccm_ctxt_tree_oracle t (ccm_admissible t len) s x)"
+    and "ccm_ctxt_inv t len s"
+  then show "ccm_ctxt_inv t len s'"
+    by (cases s; cases x)
+      (auto simp: ccm_ctxt_tree_oracle_def split: if_splits intro: ccm_ctxt_inv_step)
 qed simp
 
 lemma ccm_ctxt_inv_init: "ccm_ctxt_inv t len ({}, {}, Map.empty, False)"
   by (simp add: ccm_ctxt_inv_def ccm_tree_inv_def tree_closed_def)
 
-text \<open>If the formatted input of the recovered payload is already a node, it is the formatted
-  input of a recorded query with the same nonce, associated data and payload, and the tag check
-  succeeds only for the recorded ciphertext.\<close>
+text \<open>Assume that the formatted input of the recovered payload is already a node. Then it is the
+  formatted input of a recorded query with the same nonce, associated data and payload.
+  Therefore the tag check succeeds only for the recorded ciphertext.\<close>
 
 lemma ccm_forge_known:
-  assumes inv: "ccm_ctxt_inv t len (U, L, Y, f)" and W: "ccm_forgery_ok t len n a c" and nL:
+  assumes inv: "ccm_ctxt_inv t len (U, L, Y, f)" and W: "ccm_valid_forgery t len n a c" and nL:
       "(n, a, c) \<notin> L"
     and le: "Y \<subseteq>\<^sub>m Y1" and vs: "vs = map (chain_val Y1) (ccm_dec_ctrs t n c)"
     and e: "blocks_of (ccm_format t n a (ccm_dec_P t c vs)) \<in> dom Y"
@@ -2576,7 +2633,7 @@ proof
   define e' where "e' = blocks_of (ccm_format t n a P')"
   assume ok: "ccm_dec_ok t c vs (chain_val Y (blocks_of (ccm_format t n a (ccm_dec_P t c vs))))"
   have tc: "t \<le> length c" and admD: "ccm_admissible t len n a (drop t c)"
-    using W by (simp_all add: ccm_forgery_ok_def)
+    using W by (simp_all add: ccm_valid_forgery_def)
   have lvs: "length vs = Suc ((length c - t + 15) div 16)"
     using vs by (simp add: length_ccm_dec_ctrs)
   have lP': "length P' = p"
@@ -2677,12 +2734,12 @@ text \<open>Otherwise the value at the end of the formatted input is fresh, and 
   succeeds with probability at most @{text "1/2\<^sup>8\<^sup>t"}.\<close>
 
 lemma ccm_tree_dec_forge:
-  assumes inv: "ccm_ctxt_inv t len (U, L, Y, f)" and W: "ccm_forgery_ok t len n a c" and nL:
+  assumes inv: "ccm_ctxt_inv t len (U, L, Y, f)" and W: "ccm_valid_forgery t len n a c" and nL:
       "(n, a, c) \<notin> L"
   shows "spmf (map_spmf fst (ccm_tree_dec t n a c Y f)) True \<le> 1 / 2 ^ (8 * t)"
 proof -
   have tc: "\<not> length c < t" and admD: "ccm_admissible t len n a (drop t c)"
-    using W by (simp_all add: ccm_forgery_ok_def)
+    using W by (simp_all add: ccm_valid_forgery_def)
   have t16: "t \<le> 16"
     using admD by (auto simp: ccm_admissible_def ccm_valid_def)
   have closed: "tree_closed Y"
@@ -2765,13 +2822,13 @@ proof -
 qed
 
 lemma ccm_ctxt_forge_bound:
-  "spmf (map_spmf fst (ccm_ctxt_tree_game t (ccm_admissible t len) (ccm_forgery_ok t len) \<A>))
+  "spmf (map_spmf fst (ccm_ctxt_tree_game t (ccm_admissible t len) (ccm_valid_forgery t len) \<A>))
       True \<le> 1 / 2 ^ (8 * t)"
 proof -
   let ?G = "exec_gpv (ccm_ctxt_tree_oracle t (ccm_admissible t len)) \<A> ({}, {}, Map.empty, False)"
-  have "map_spmf fst (ccm_ctxt_tree_game t (ccm_admissible t len) (ccm_forgery_ok t len) \<A>) =
+  have "map_spmf fst (ccm_ctxt_tree_game t (ccm_admissible t len) (ccm_valid_forgery t len) \<A>) =
       bind_spmf ?G (\<lambda>((n, a, c), (U, L, Y, f)).
-         if ccm_forgery_ok t len n a c \<and> (n, a, c) \<notin> L then
+         if ccm_valid_forgery t len n a c \<and> (n, a, c) \<notin> L then
            map_spmf fst (ccm_tree_dec t n a c Y f)
          else return_spmf False)"
     unfolding ccm_ctxt_tree_game_def map_bind_spmf o_def
@@ -2787,7 +2844,7 @@ proof -
           ccm_ctxt_inv_init by simp
     show "spmf
         ((\<lambda>((n, a, c), (U, L, Y, f)).
-           if ccm_forgery_ok t len n a c \<and> (n, a, c) \<notin> L then
+           if ccm_valid_forgery t len n a c \<and> (n, a, c) \<notin> L then
              map_spmf fst (ccm_tree_dec t n a c Y f)
            else return_spmf False) x) True \<le> 1 / 2 ^ (8 * t)"
       unfolding xs prod.case using ccm_tree_dec_forge[OF inv] by simp
@@ -2884,7 +2941,11 @@ next
     using I1 I2 lP by (intro that[of "ccm_dec_P t C vs"]) blast+
 qed
 
-text \<open>The tree game with its final table.\<close>
+text \<open>The game @{text ccm_ctxt_tree_full} is the game in the tree world that also returns its table
+  at the end. This table has at most @{text "(q + 1) \<cdot> len"} nodes (lemma
+  @{text ccm_ctxt_full_reach}). Therefore the shift argument of \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close> bounds
+  the probability of the flag by @{text "((q + 1) \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (lemma
+  @{text ccm_ctxt_flag_bound}).\<close>
 
 definition ccm_ctxt_tree_full :: "nat \<Rightarrow> (byte list \<Rightarrow> byte list \<Rightarrow> byte list \<Rightarrow> bool) \<Rightarrow>
     (byte list \<Rightarrow> byte list \<Rightarrow> byte list \<Rightarrow> bool) \<Rightarrow> (byte list, byte list) aead_forger \<Rightarrow>
@@ -2907,41 +2968,16 @@ lemma ccm_ctxt_tree_oracle_shift:
        (ccm_W t len) d (fst (snd (snd s1))))
     (exec_gpv (ccm_ctxt_tree_oracle t (ccm_admissible t len)) \<A> ({}, {}, Map.empty, False))
         (exec_gpv (ccm_ctxt_tree_oracle t (ccm_admissible t len)) \<A> ({}, {}, Map.empty, False))"
-proof -
-  let ?W = "ccm_W t len"
-  let ?X =
-      "\<lambda>(s1 :: byte list set \<times> (byte list \<times> byte list \<times> byte list) set \<times> (block list \<rightharpoonup> block) \<times>
-      bool) (s2 :: byte list set \<times> (byte list \<times> byte list \<times> byte list) set \<times> (block list \<rightharpoonup> block)
-      \<times> bool).
-         fst s1 = fst s2 \<and> fst (snd s1) = fst (snd s2) \<and> fst (snd (snd s2)) = tree_shift ?W d
-           (fst (snd (snd s1)))"
-  have "rel_spmf (\<lambda>(a, s1) (a', s2). a = a' \<and> ?X s1 s2)
-      (exec_gpv (ccm_ctxt_tree_oracle t (ccm_admissible t len)) \<A> ({}, {}, Map.empty, False))
-      (exec_gpv (ccm_ctxt_tree_oracle t (ccm_admissible t len)) \<A> ({}, {}, Map.empty, False))"
-  proof (rule exec_gpv_oracle_bisim'[where X = ?X])
-    show "?X ({}, {}, Map.empty, False) ({}, {}, Map.empty, False)"
-      by (simp add: node_shift_def)
-    fix s1 s2 and x :: "byte list \<times> byte list \<times> byte list"
-    assume "?X s1 s2"
-    then obtain U L Y f f2 where s1: "s1 = (U, L, Y, f)" and s2:
-        "s2 = (U, L, tree_shift ?W d Y, f2)"
-      by (cases s1; cases s2) auto
-    obtain n a m where x: "x = (n, a, m)"
-      by (cases x)
-    show "rel_spmf (\<lambda>(a, s1') (a', s2'). a = a' \<and> ?X s1' s2')
-        (ccm_ctxt_tree_oracle t (ccm_admissible t len) s1 x)
-        (ccm_ctxt_tree_oracle t (ccm_admissible t len) s2 x)"
-      unfolding s1 s2 x ccm_ctxt_tree_oracle_def prod.case
-      by (auto simp: spmf_rel_map intro!: rel_spmf_mono[OF tree_walks_shift[OF ccm_paths_W]])
-  qed
-  then show ?thesis
-    by (rule rel_spmf_mono) auto
-qed
+  by (rule exec_gpv_oracle_bisim'[where X = "\<lambda>s1 s2. fst s1 = fst s2 \<and> fst (snd s1) = fst (snd s2) \<and>
+        fst (snd (snd s2)) = tree_shift (ccm_W t len) d (fst (snd (snd s1)))"])
+    (simp add: node_shift_def,
+      auto simp: split_paired_all ccm_ctxt_tree_oracle_def spmf_rel_map
+        intro!: rel_spmf_mono[OF tree_walks_shift[OF ccm_paths_W]])
 
 lemma ccm_ctxt_tree_full_shift:
   "rel_spmf (\<lambda>(r1, Y1, f1) (r2, Y2, f2). r1 = r2 \<and> Y2 = tree_shift (ccm_W t len) d Y1)
-    (ccm_ctxt_tree_full t (ccm_admissible t len) (ccm_forgery_ok t len) \<A>)
-        (ccm_ctxt_tree_full t (ccm_admissible t len) (ccm_forgery_ok t len) \<A>)"
+    (ccm_ctxt_tree_full t (ccm_admissible t len) (ccm_valid_forgery t len) \<A>)
+        (ccm_ctxt_tree_full t (ccm_admissible t len) (ccm_valid_forgery t len) \<A>)"
   unfolding ccm_ctxt_tree_full_def
 proof (rule rel_spmf_bindI[OF ccm_ctxt_tree_oracle_shift[of t len d \<A>]])
   fix p1 p2 :: "(byte list \<times> byte list \<times> byte list) \<times> byte list set \<times>
@@ -2953,28 +2989,28 @@ proof (rule rel_spmf_bindI[OF ccm_ctxt_tree_oracle_shift[of t len d \<A>]])
   then obtain n a c U L Y f f2 where p1: "p1 = ((n, a, c), U, L, Y, f)" and p2:
       "p2 = ((n, a, c), U, L, tree_shift (ccm_W t len) d Y, f2)"
     by (cases p1; cases p2) auto
-  have Wp: "\<forall>x \<in> set (ccm_paths t n a P'). ccm_W t len x" if F: "ccm_forgery_ok t len n a c" and
+  have Wp: "\<forall>x \<in> set (ccm_paths t n a P'). ccm_W t len x" if F: "ccm_valid_forgery t len n a c" and
       l: "length P' = length c - t" for P'
   proof -
     have l': "length P' = length (drop t c)"
       using l by simp
     have "ccm_admissible t len n a P'"
-      using F by (intro ccm_admissible_length[OF _ l']) (simp add: ccm_forgery_ok_def)
+      using F by (intro ccm_admissible_length[OF _ l']) (simp add: ccm_valid_forgery_def)
     then show ?thesis
       by (rule ccm_paths_W)
   qed
   show "rel_spmf (\<lambda>(r1, Y1, f1) (r2, Y2, f2). r1 = r2 \<and> Y2 = tree_shift (ccm_W t len) d Y1)
       ((\<lambda>((n, a, c), U, L, Y, f).
-         if ccm_forgery_ok t len n a c \<and> (n, a, c) \<notin> L then
+         if ccm_valid_forgery t len n a c \<and> (n, a, c) \<notin> L then
            ccm_tree_dec t n a c Y f
          else return_spmf (False, Y, f)) p1)
       ((\<lambda>((n, a, c), U, L, Y, f).
-         if ccm_forgery_ok t len n a c \<and> (n, a, c) \<notin> L then
+         if ccm_valid_forgery t len n a c \<and> (n, a, c) \<notin> L then
            ccm_tree_dec t n a c Y f
          else return_spmf (False, Y, f)) p2)"
-  proof (cases "ccm_forgery_ok t len n a c \<and> (n, a, c) \<notin> L")
+  proof (cases "ccm_valid_forgery t len n a c \<and> (n, a, c) \<notin> L")
     case True
-    then have F: "ccm_forgery_ok t len n a c"
+    then have F: "ccm_valid_forgery t len n a c"
       by simp
     show ?thesis
       unfolding p1 p2 prod.case if_P[OF True] by (rule ccm_tree_dec_shift[OF Wp[OF F]])
@@ -3014,13 +3050,13 @@ qed
 lemma ccm_ctxt_full_reach:
   assumes bound: "interaction_any_bounded_by \<A> q"
     and x: "(r, Y', f') \<in> set_spmf
-        (ccm_ctxt_tree_full t (ccm_admissible t len) (ccm_forgery_ok t len) \<A>)"
+        (ccm_ctxt_tree_full t (ccm_admissible t len) (ccm_valid_forgery t len) \<A>)"
   shows "tree_closed Y' \<and> finite (dom Y') \<and> card (dom Y') \<le> (q + 1) * len \<and>
       (\<forall>Q \<in> dom Y'. Q \<noteq> [] \<and> (\<exists>y. ccm_W t len y \<and> prefix Q y)) \<and> (f' \<longrightarrow> tree_coll Y')"
 proof -
   obtain n a c U L Y f where e: "((n, a, c), (U, L, Y, f)) \<in> set_spmf
       (exec_gpv (ccm_ctxt_tree_oracle t (ccm_admissible t len)) \<A> ({}, {}, Map.empty, False))"
-    and d: "(r, Y', f') \<in> set_spmf (if ccm_forgery_ok t len n a c \<and> (n, a, c) \<notin> L then
+    and d: "(r, Y', f') \<in> set_spmf (if ccm_valid_forgery t len n a c \<and> (n, a, c) \<notin> L then
         ccm_tree_dec t n a c Y f
       else return_spmf (False, Y, f))"
     using x by (auto simp: ccm_ctxt_tree_full_def)
@@ -3038,7 +3074,7 @@ proof -
   then have cardY: "card (dom Y) \<le> q * len"
     using card by linarith
   show ?thesis
-  proof (cases "ccm_forgery_ok t len n a c \<and> (n, a, c) \<notin> L")
+  proof (cases "ccm_valid_forgery t len n a c \<and> (n, a, c) \<notin> L")
     case False
     then have Yf: "Y' = Y" "f' = f"
       using d unfolding if_not_P[OF False] by simp_all
@@ -3057,7 +3093,7 @@ proof -
     have l': "length P' = length (drop t c)"
       using lP by simp
     have adm: "ccm_admissible t len n a P'"
-      using True by (intro ccm_admissible_length[OF _ l']) (simp add: ccm_forgery_ok_def)
+      using True by (intro ccm_admissible_length[OF _ l']) (simp add: ccm_valid_forgery_def)
     note PN = finite_card_path_nodes[of "ccm_paths t n a P'"]
     have fin': "finite (dom Y')"
       using dom' fin PN by (meson finite_UnI finite_subset)
@@ -3079,10 +3115,10 @@ qed
 lemma ccm_ctxt_flag_bound:
   assumes bound: "interaction_any_bounded_by \<A> q"
   shows "spmf
-      (map_spmf snd (ccm_ctxt_tree_game t (ccm_admissible t len) (ccm_forgery_ok t len) \<A>)) True \<le>
-      real ((q + 1) * len) ^ 2 / 2 ^ 128"
+      (map_spmf snd (ccm_ctxt_tree_game t (ccm_admissible t len) (ccm_valid_forgery t len) \<A>))
+      True \<le> real ((q + 1) * len) ^ 2 / 2 ^ 128"
 proof -
-  let ?G = "ccm_ctxt_tree_full t (ccm_admissible t len) (ccm_forgery_ok t len) \<A>"
+  let ?G = "ccm_ctxt_tree_full t (ccm_admissible t len) (ccm_valid_forgery t len) \<A>"
   let ?W = "ccm_W t len"
   have reach: "tree_closed (fst (snd x)) \<and> finite (dom (fst (snd x))) \<and> card (dom (fst (snd x))) \<le>
       (q + 1) * len \<and> (\<forall>Q \<in> dom (fst (snd x)). Q \<noteq> [] \<and> (\<exists>y. ?W y \<and> prefix Q y))"
@@ -3101,15 +3137,13 @@ proof -
       (\<lambda>x. tree_coll (fst (snd x))) ?G" for d
     unfolding spmf_rel_eq[symmetric] spmf_rel_map by
         (rule rel_spmf_mono[OF ccm_ctxt_tree_full_shift[of t len d \<A>]]) auto
-  have "spmf (map_spmf snd (ccm_ctxt_tree_game t (ccm_admissible t len) (ccm_forgery_ok t len) \<A>))
+  have "spmf
+      (map_spmf snd (ccm_ctxt_tree_game t (ccm_admissible t len) (ccm_valid_forgery t len) \<A>))
       True = measure (measure_spmf ?G) {x. snd (snd x)}"
     by (simp add: ccm_ctxt_tree_game_full spmf.map_comp o_def split_def spmf_conv_measure_spmf
         measure_map_spmf vimage_def)
   also have "\<dots> \<le> measure (measure_spmf ?G) {x. tree_coll (fst (snd x))}"
-  proof (rule measure_spmf.finite_measure_mono_AE)
-    show "AE x in measure_spmf ?G. x \<in> {x. snd (snd x)} \<longrightarrow> x \<in> {x. tree_coll (fst (snd x))}"
-      unfolding AE_measure_spmf_iff using flag by auto
-  qed simp
+  by (rule measure_spmf_mono_support) (use flag in auto)
   also have "\<dots> = spmf (map_spmf (\<lambda>x. tree_coll (fst (snd x))) ?G) True"
     by (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
   also have "\<dots> \<le> real ((q + 1) * len) ^ 2 / 2 ^ 128"
@@ -3120,12 +3154,18 @@ qed
 
 subsubsection \<open>CCM is INT-CTXT\<close>
 
-text \<open>With the cipher the reduction plays the \<^latex>\<open>\texttt{INT-CTXT}\<close> game, with a random function
-  the game with the random-oracle ghost (@{thm [source] ccm_ctxt_rf_ro}). Until a collision that
-  game agrees with the tree world (@{thm [source] ccm_ctxt_coupling}), where a forgery passes the
-  tag check with probability at most @{text "1/2\<^sup>8\<^sup>t"} (@{thm [source] ccm_ctxt_forge_bound}) and
-  a collision among the at most @{text "(q + 1) len"} nodes has probability at most
-  @{text "((q + 1) len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (@{thm [source] ccm_ctxt_flag_bound}).\<close>
+text \<open>\<^latex>\<open>\label{sec:ccm-ctxt}\<close>With the cipher, the reduction plays the
+  \<^latex>\<open>\texttt{INT-CTXT}\<close> game. For the next steps, the proof replaces the predicate of the
+  forgery by @{text ccm_valid_forgery} (@{thm [source] ccm_ctxt_reduction_valid_forgery}). This
+  predicate implies valid parameters.
+
+  With a random function, the reduction plays the game that has the tree as ghost state
+  (@{thm [source] ccm_ctxt_rf_ro}). Until a collision, that game agrees with the tree world
+  (@{thm [source] ccm_ctxt_coupling}). In the
+  tree world, a forgery passes the tag check with probability at most @{text "1/2\<^sup>8\<^sup>t"}
+  (@{thm [source] ccm_ctxt_forge_bound}). A collision among the at most @{text "(q + 1) \<cdot> len"}
+  nodes has probability at most \<^latex>\<open>\mbox{\<close>@{text "((q + 1) \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close>
+  (@{thm [source] ccm_ctxt_flag_bound}).\<close>
 
 theorem ccm_int_ctxt:
   assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
@@ -3136,13 +3176,19 @@ theorem ccm_int_ctxt:
 proof -
   let ?V = "ccm_admissible t len"
   let ?W = "ccm_forgery_ok t len"
+  let ?W' = "ccm_valid_forgery t len"
   let ?R = "aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) ?V ?W \<A>"
-  let ?RO = "ccm_ctxt_ro_game t ?V ?W \<A>"
-  let ?TR = "ccm_ctxt_tree_game t ?V ?W \<A>"
-  note rel = ccm_ctxt_coupling[OF assms(2), of t ?V ?W]
+  let ?R' = "aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) ?V ?W' \<A>"
+  let ?RO = "ccm_ctxt_ro_game t ?V ?W' \<A>"
+  let ?TR = "ccm_ctxt_tree_game t ?V ?W' \<A>"
+  note rel = ccm_ctxt_coupling[OF assms(2), of t ?V ?W']
+  have red: "?R = ?R'"
+    by (rule ccm_ctxt_reduction_valid_forgery)
+  have valid: "\<And>n a c. ?W' n a c \<Longrightarrow> ccm_valid t n a (drop t c)"
+    by (simp add: ccm_valid_forgery_def ccm_admissible_def)
   have g1: "spmf (cipher_prf.game_1 ?R) True = measure (measure_spmf ?RO) {x. fst x}"
-    by (simp add: aead_ctxt_game_1 ccm_ctxt_rf_ro spmf_conv_measure_spmf measure_map_spmf
-        vimage_def)
+    by (simp add: red aead_ctxt_game_1 ccm_ctxt_rf_ro[OF valid] spmf_conv_measure_spmf
+        measure_map_spmf vimage_def)
   have trf: "measure (measure_spmf ?TR) {x. fst x} \<le> 1 / 2 ^ (8 * t)"
     using ccm_ctxt_forge_bound[of t len \<A>] by
         (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
@@ -3167,66 +3213,6 @@ proof -
     using adv g1 gap by linarith
 qed
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
-subsection \<open>Security Theorems for AES\<close>
-
-text \<open>\<^latex>\<open>\label{sec:aes-thms}\<close>All theorems of this section are proved for an arbitrary
-  block cipher on 128-bit blocks. By the interpretations of
-  \<^latex>\<open>Section~\ref{sec:aes-inst}\<close> they hold for AES with each of its key lengths. This
-  subsection states the main theorems for AES-256 with a uniformly random key. The statements
-  for AES-128 and AES-192 are obtained by replacing the prefix @{text aes256} by
-  @{text aes128} or @{text aes192}.\<close>
-
-theorem aes256_ctr_ind_cpa:
-  assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>" and "len \<le> 2 ^ 128"
-  shows "aes256.ind_cpa_advantage \<C>\<T>\<R> len \<A>
-    \<le> aes256.cipher_prf.advantage (cpa_reduction ctr_gpv len \<A>) + 2 * len * q\<^sup>2 / 2 ^ 128"
-  using assms by (rule aes256.ctr_ind_cpa)
-
-theorem aes256_cbc_ind_cpa:
-  assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "aes256.ind_cpa_advantage \<C>\<B>\<C> len \<A>
-    \<le> aes256.cipher_prf.advantage (cpa_reduction cbc_gpv len \<A>) + (q * len)\<^sup>2 / 2 ^ 128"
-  using assms by (rule aes256.cbc_ind_cpa)
-
-theorem aes256_cbc_mac_upf:
-  assumes "0 < m" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "aes256.upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = m) \<A>
-    \<le> aes256.cipher_prf.advantage
-          (mac_reduction cbc_mac_gpv (\<lambda>x. length x = m) (upf_reduction (\<lambda>x. length x = m) \<A>))
-      + ((q + 1) * m)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
-  using assms by (rule aes256.cbc_mac_upf)
-
-theorem aes256_cmac_prf:
-  assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "aes256.mac_prf_advantage \<C>\<M>\<A>\<C> (\<lambda>m. length m \<le> 16 * len) \<A>
-    \<le> aes256.cipher_prf.advantage (mac_reduction cmac_gpv (\<lambda>m. length m \<le> 16 * len) \<A>)
-      + (q * len + 1)\<^sup>2 / 2 ^ 128"
-  using assms by (rule aes256.cmac_prf)
-
-theorem aes256_ccm_ind_cpa:
-  assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "aes256.aead_ind_cpa_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) \<A>
-    \<le> aes256.cipher_prf.advantage
-          (aead_cpa_reduction (ccm_encrypt_gpv t) (ccm_admissible t len) \<A>)
-      + (q * len)\<^sup>2 / 2 ^ 128"
-  using assms by (rule aes256.ccm_ind_cpa)
-
-theorem aes256_ccm_int_ctxt:
-  assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "aes256.aead_int_ctxt_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) (ccm_forgery_ok t len) \<A>
-    \<le> aes256.cipher_prf.advantage
-          (aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t)
-            (ccm_admissible t len) (ccm_forgery_ok t len) \<A>)
-      + ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ (8 * t)"
-  using assms by (rule aes256.ccm_int_ctxt)
-
-text \<open>In each statement, the first term on the right is the advantage of the reduction
-  against AES-256 as a pseudo-random function. By @{thm [source] aes256.prf_le_prp}, it exceeds
-  the advantage against AES-256 as a pseudo-random permutation by at most
-  @{text "r\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} for a reduction that makes @{text r} queries.
-  \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close> bounds @{text r} for every reduction and states these
-  theorems relative to the permutation.\<close>
-
-end
+end \<comment> \<open>end-theory \<open>AES_CCM_Security\<close>\<close>

@@ -1,27 +1,37 @@
 subsection \<open>CBC with a Random IV is IND-CPA\<close>
 
+text \<open>\<^latex>\<open>\label{sec:cbc}\<close>This subsection proves that \<^latex>\<open>\texttt{CBC}\<close> with a uniformly random IV is
+  \<^latex>\<open>\texttt{IND-CPA}\<close>. Let the adversary make at most @{text q} queries of at most
+  @{text len} blocks each. Then its advantage is at most the \<^latex>\<open>\texttt{PRF}\<close> advantage of
+  the reduction plus \<^latex>\<open>\mbox{\<close>@{text "(q \<cdot> len)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close> (theorem
+  @{text cbc_ind_cpa}). \<^citet>\<open>\<open>Lemma 16 and Theorem 17\<close> in BDJR97\<close> prove a bound of this form.
+  The collision term bounds the probability that the cipher is evaluated twice on the same
+  input.
+
+  The proof follows the steps of \<^latex>\<open>Section~\ref{sec:method}\<close> with four games:
+    \<^item> The first game is the game @{text cpa_rf_game} of the reduction with a random function.
+    \<^item> The second game is the same game with a flag for a repeated cipher input.
+    \<^item> The third game answers with uniform blocks and computes the cipher inputs from them.
+    \<^item> The fourth game answers with uniform blocks and has no state.
+
+  The second and the third game agree until the flag is set. The answers of the third game do
+  not depend on the hidden bit, but its state does. Therefore step (H) uses the fourth game,
+  which has the same answers.\<close>
+
 theory AES_CBC_IND_CPA
   imports AES_CPA_Reduction
-begin
+begin \<comment> \<open>begin-theory \<open>AES_CBC_IND_CPA\<close>\<close>
 
 unbundle bit_operations_syntax
 
-text \<open>\<^latex>\<open>\label{sec:cbc}\<close>This subsection proves that \<^latex>\<open>\texttt{CBC}\<close> with a uniformly random IV is
-  \<^latex>\<open>\texttt{IND-CPA}\<close> against adversaries that make at most @{text q} queries of at most
-  @{text len} blocks each (theorem @{text cbc_ind_cpa}), a result of \<^citet>\<open>BDJR97\<close>. The collision
-  term bounds the probability that the cipher is evaluated twice on the same input.
-
-  The proof follows the steps of \<^latex>\<open>Section~\ref{sec:method}\<close> with three games: the
-  game @{text cpa_rf_game} of the reduction with a random function, the same game with a
-  flag for a repeated cipher input, and a game that answers with uniform blocks and computes
-  the cipher inputs from them. The last two agree until the flag is set.\<close>
-
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
-text \<open>The cipher inputs of \<^latex>\<open>\texttt{CBC}\<close> for the chaining value @{text y}, the plaintext
-  @{text ps} and the ciphertext @{text cs}, and the event that one of them is repeated or in the
-  set @{text S}.\<close>
+text \<open>The function @{text cbc_ins} gives the cipher inputs of \<^latex>\<open>\texttt{CBC}\<close> for the chaining
+  value @{text y}, the plaintext @{text ps} and the ciphertext @{text cs}. The predicate
+  @{text cbc_bad} is the event that one of the cipher inputs is repeated or is in the set
+  @{text S}. In the state @{text "(S, k, bad)"} of @{text cbc_ot_oracle}, the number @{text k}
+  counts the queries that the oracle did not refuse.\<close>
 
 primrec cbc_ins :: "block \<Rightarrow> block list \<Rightarrow> block list \<Rightarrow> block list" where
   "cbc_ins y [] cs = []"
@@ -57,14 +67,16 @@ definition cbc_free_oracle :: "nat \<Rightarrow> (block list \<times> block list
          return_spmf (Some (iv, c), s)))
      else return_spmf (None, s))"
 
-text \<open>(R): with the cipher as oracle, @{const cbc_gpv} computes \<^latex>\<open>\texttt{CBC}\<close>.\<close>
+text \<open>The next lemma is for step (R). If the cipher is the oracle, @{const cbc_gpv} computes
+  \<^latex>\<open>\texttt{CBC}\<close>.\<close>
 
 lemma exec_prf_cbc_gpv:
   "exec_gpv (cipher_prf.prf_oracle k) (cbc_gpv y ps) () =
       return_spmf (cbc_encrypt (cipher k) y ps, ())"
   by (induct ps arbitrary: y) (simp_all add: exec_gpv_bind cipher_prf.prf_oracle_def Let_def)
 
-text \<open>(I): the game with a random function, with the flag as additional state.\<close>
+text \<open>The next lemma rewrites the game of step (I). The new form uses the oracle
+  @{text cbc_rf_oracle}, which has the flag as additional state.\<close>
 
 lemma cbc_rf_game_eq:
   "cpa_rf_game cbc_gpv len \<A> = coin_spmf \<bind> (\<lambda>b.
@@ -75,20 +87,14 @@ lemma cbc_rf_game_eq:
     (auto simp: cpa_rf_oracle_def cbc_rf_oracle_def map_spmf_conv_bind_spmf split_def
       intro!: rel_spmf_bind_reflI)
 
-lemma lossless_cbc_gpv: "lossless_gpv \<I>_full (cbc_gpv y ps)"
-  by (induct ps arbitrary: y) (auto intro!: lossless_bind_gpvI)
-
 lemma lossless_exec_rf_cbc: "lossless_spmf (exec_gpv cipher_prf.random_oracle (cbc_gpv y ps) \<sigma>)"
-  by (rule lossless_exec_gpv[where \<I> = \<I>_full]) (simp_all add: lossless_cbc_gpv)
+  by (rule lossless_exec_gpv[where \<I> = \<I>_full]) (simp_all add: cbc_gpv_lossless)
 
 lemma lossless_cbc_rf_oracle: "lossless_spmf (cbc_rf_oracle len b s x)"
   by (cases s; cases x) (auto simp: cbc_rf_oracle_def lossless_exec_rf_cbc split_def)
 
 lemma lossless_cbc_ot_oracle: "lossless_spmf (cbc_ot_oracle len b s x)"
   by (cases s; cases x) (auto simp: cbc_ot_oracle_def lossless_uniform_blocks)
-
-lemma lossless_cbc_free_oracle: "lossless_spmf (cbc_free_oracle len s x)"
-  by (cases x) (auto simp: cbc_free_oracle_def lossless_uniform_blocks)
 
 lemma cbc_bad_Cons:
   "cbc_bad y (p # ps) cs S \<longleftrightarrow> p XOR y \<in> S \<or> cbc_bad (hd cs) ps (tl cs) (insert (p XOR y) S)"
@@ -97,9 +103,9 @@ lemma cbc_bad_Cons:
 lemma length_cbc_ins [simp]: "length (cbc_ins y ps cs) = length ps"
   by (induct ps arbitrary: y cs) simp_all
 
-text \<open>One query: as long as no cipher input repeats or meets the table, the random function
-  answers with fresh uniform blocks, which are both the ciphertext and the next chaining values.
-  The flag is the same on both sides.\<close>
+text \<open>The next lemma is for one query. The flag is the same on both sides. If the flag is not
+  set, then no cipher input repeats or is in the table. In this case, the random function answers
+  with fresh uniform blocks. These blocks are both the ciphertext and the next chaining values.\<close>
 
 lemma exec_rf_cbc_gpv:
   "rel_spmf (\<lambda>(c, \<sigma>') c'. cbc_bad y ps c (dom \<sigma>) = cbc_bad y ps c' (dom \<sigma>) \<and>
@@ -131,8 +137,8 @@ next
   qed
 qed
 
-text \<open>(B): the two oracles agree until the flag is set; the set of the last game is the domain
-  of the table.\<close>
+text \<open>The next lemma is step (B). The two oracles agree until the flag is set. The set
+  @{text S} of the third game is the domain of the table.\<close>
 
 definition cbc_rel :: "(block \<rightharpoonup> block) \<times> bool \<Rightarrow> block set \<times> nat \<times> bool \<Rightarrow> bool" where
   "cbc_rel s1 s2 \<longleftrightarrow> fst s2 = dom (fst s1) \<and> snd (snd s2) = snd s1"
@@ -176,24 +182,19 @@ proof -
   qed
 qed
 
-text \<open>(H): the answers of the last game are uniform; only its additional state depends on the
-  hidden bit.\<close>
+text \<open>The next lemma is for step (H). The answers of the third game are those of the fourth
+  game. Only the state of the third game depends on the hidden bit.\<close>
 
 lemma cbc_ot_free:
   "map_spmf fst (exec_gpv (cbc_ot_oracle len b) \<A> s) =
       map_spmf fst (exec_gpv (cbc_free_oracle len) \<A> ())"
-proof -
-  have "rel_spmf (\<lambda>(a, s1) (a', s2). a = a') (exec_gpv (cbc_ot_oracle len b) \<A> s)
-      (exec_gpv (cbc_free_oracle len) \<A> ())"
-    by (rule rel_spmf_mono[OF exec_gpv_oracle_bisim'[where X = "\<lambda>_ _. True"]])
-      (auto simp: cbc_ot_oracle_def cbc_free_oracle_def split_def map_spmf_conv_bind_spmf
-        intro!: rel_spmf_bind_reflI)
-  then show ?thesis
-    unfolding spmf_rel_eq[symmetric] spmf_rel_map by (rule rel_spmf_mono) auto
-qed
+  by (rule run_gpv_oracle_bisim[where X = "\<lambda>_ _. True"])
+    (auto simp: cbc_ot_oracle_def cbc_free_oracle_def split_def map_spmf_conv_bind_spmf
+      intro!: rel_spmf_bind_reflI)
 
-text \<open>(C), one query: the first cipher input is uniform because the IV is, and every later
-  one because the previous ciphertext block is. Union bound over the blocks.\<close>
+text \<open>The next lemma is step (C) for one query. The first cipher input is uniform because the IV
+  is uniform. Each later cipher input is uniform because the previous ciphertext block is
+  uniform. Therefore the union bound over the blocks applies.\<close>
 
 lemma cbc_bad_prob:
   assumes "finite S"
@@ -251,8 +252,9 @@ qed
 lemma card_Un_set_le: "card (A \<union> set L) \<le> card A + length L"
   by (rule order_trans[OF card_Un_le]) (simp add: card_length)
 
-text \<open>(C): the set has at most @{text "len k"} elements after @{text k} queries, so every query
-  sets the flag with probability at most @{text "len\<^sup>2 q/2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
+text \<open>The next lemma is step (C). The set @{text S} has at most @{text "len \<cdot> k"} elements after
+  @{text k} queries. Therefore each query sets the flag with probability at most
+  @{text "len\<^sup>2 \<cdot> q / 2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
 
 lemma cbc_ot_bad:
   assumes "interaction_any_bounded_by \<A> q"
@@ -323,9 +325,9 @@ proof -
     by (simp add: o_def field_simps)
 qed
 
-text \<open>The game hops of @{thm [source] cpa_rf_flag_bound} with the oracles
-  @{text cbc_rf_oracle} and @{text cbc_ot_oracle}, whose answers are those of
-  @{text cbc_free_oracle} for both values of the hidden bit.\<close>
+text \<open>The proof of the theorem applies @{thm [source] cpa_rf_flag_bound} to the oracles
+  @{text cbc_rf_oracle} and @{text cbc_ot_oracle}. The answers of @{text cbc_ot_oracle} are those
+  of @{text cbc_free_oracle} for both values of the hidden bit.\<close>
 
 theorem cbc_ind_cpa:
   assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
@@ -355,6 +357,6 @@ proof (rule ind_cpa_advantage_le_rf)
     by (simp add: power2_eq_square algebra_simps)
 qed
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
-end
+end \<comment> \<open>end-theory \<open>AES_CBC_IND_CPA\<close>\<close>

@@ -1,52 +1,68 @@
 subsection \<open>CMAC is a PRF on Messages of Variable Length\<close>
 
-theory AES_CMAC_PRF
-  imports AES_CBC_MAC_PRF
-begin
+text \<open>\<^latex>\<open>\label{sec:cmac}\<close>This subsection proves that \<^latex>\<open>\texttt{CMAC}\<close> is a pseudo-random function on
+  messages of at most @{text "16 \<cdot> len"} bytes (theorem @{text cmac_prf}). It also derives the
+  unforgeability of \<^latex>\<open>\texttt{CMAC}\<close> (theorem @{text cmac_upf}). \<^citet>\<open>IK03\<close> prove that
+  \<^latex>\<open>\texttt{CMAC}\<close>, which they call \<^latex>\<open>\texttt{OMAC1}\<close>, is a pseudo-random function.
+  \<^citet>\<open>BDFG18\<close> verified a proof in EasyCrypt. The proof given here follows the proof of
+  @{text cbc_mac_prf} in \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close>. It uses a tree whose labels also record
+  how the last block of a message is masked.
 
-unbundle bit_operations_syntax
+  A message of @{text n} blocks calls the cipher at three kinds of places.
+    \<^item> The first kind is the input 0. Its value @{text l} gives the subkeys
+      @{text "K\<^sub>1 = dbl l"} and @{text "K\<^sub>2 = dbl (dbl l)"}. This input is the node @{text cz},
+      which is the path of the one label @{text "(0, Inner)"}. It is also the inner node of a
+      message of at least two blocks whose first block is 0.
+    \<^item> The second kind is the inner nodes. There is one inner node for every nonempty prefix of
+      the first @{text "n - 1"} blocks.
+    \<^item> The third kind is the last node. It is the first @{text "n - 1"} blocks followed by the
+      last block. The last block is complete (@{text Full}, masked with @{text "K\<^sub>1"}) or padded
+      (@{text Padded}, masked with @{text "K\<^sub>2"}).
 
-text \<open>\<^latex>\<open>\label{sec:cmac}\<close>This subsection proves that \<^latex>\<open>\texttt{CMAC}\<close> is a pseudo-random function
-  on messages of arbitrary length (theorem @{text cmac_prf}). \<^citet>\<open>IK03\<close> prove \<^latex>\<open>\texttt{CMAC}\<close>,
-  their \<^latex>\<open>\texttt{OMAC1}\<close>, secure with the bound @{text "(5m\<^sup>2 + 1)q\<^sup>2/2\<^sup>n"}, and
-  \<^citet>\<open>BDFG18\<close> verified a proof in EasyCrypt. The proof given here follows that of
-  @{text cbc_mac_prf} in \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close>, with a tree whose labels
-  also record how the last block of a message is masked. A message of @{text n} blocks calls
-  the cipher at
-    \<^item> the input 0, whose value @{text l} gives the masks @{text "k\<^sub>1 = dbl l"} and
-      @{text "k\<^sub>2 = dbl (dbl l)"}: the node @{text cz}, which is also the inner node of a message
-      whose first block is 0;
-    \<^item> the inner nodes, one for every nonempty prefix of the first @{text "n - 1"} blocks;
-    \<^item> the final node: the first @{text "n - 1"} blocks followed by the last block, complete
-      (@{text Full}, masked with @{text "k\<^sub>1"}) or padded (@{text Padded}, masked with
-      @{text "k\<^sub>2"}).
+  The answers are the values of last nodes, which are never parents. This replaces the
+  restriction to prefix-free messages. The values of the inner nodes are hidden from the
+  adversary, and @{text l} is one of them. The collision bound averages over shifts of these
+  values.
 
-  The answers are the values of final nodes, which are never parents. This replaces the
-  restriction to prefix-free messages. The values of the inner nodes, @{text l} among them,
-  are hidden from the adversary, and the collision bound averages over shifts of these values.
-  A collision that involves the masks is an equation @{text "f l = c"} for a map @{text f} that
-  multiplies by a nonzero constant of @{text "GF(2\<^sup>1\<^sup>2\<^sup>8)"}, so it fixes the shift of
+  A collision between two nodes that involves the subkeys is an equation @{text "f l = c"}. The
+  block @{text c} does not depend on the shift at @{text cz}. The map @{text f} multiplies by a
+  nonzero constant of @{text "GF(2\<^sup>1\<^sup>2\<^sup>8)"}, and it is injective (@{text cmac_coeff} in the
+  part on the coefficient maps below). Therefore the collision fixes the shifted value of
   @{text l}. The node @{text cz} adds one node to the tree, which gives the term
   @{text "(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.
 
-  This bound is smaller than that of \<^citet>\<open>IK03\<close>. Two differences contribute. The bound here
-  is stated relative to a random function, whereas that of \<^citet>\<open>IK03\<close> is relative to a random
-  permutation and therefore contains the switching term. The tree has
-  @{text "q \<cdot> len + 1"} nodes, but the reduction asks for @{text l} once for each message and
-  therefore makes up to @{text "q \<cdot> (len + 1)"} queries. Adding the term of @{text prf_le_prp}
-  for these queries gives
-  @{text "(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8 + (q \<cdot> (len + 1))\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}, about
-  @{text "2(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (theorem @{text cmac_prf_prp} in
-  \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close>). Moreover, the averaging argument bounds the
-  collisions of all pairs of nodes at once, whereas the counting argument of
-  \<^citet>\<open>IK03\<close> bounds several kinds of collisions separately.\<close>
+  The tree has at most @{text "q \<cdot> len + 1"} nodes, but the reduction asks for @{text l} once for
+  each message. Therefore the reduction makes up to @{text "q \<cdot> (len + 1)"} queries. Relative to a
+  pseudo-random permutation, the term of @{text prf_le_prp} for these queries adds to the
+  collision term. The sum is
+  \<^latex>\<open>\mbox{\<close>@{text "(q \<cdot> len + 1)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8 + (q \<cdot> (len + 1))\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}\<^latex>\<open>}\<close>, which is
+  about @{text "2(q \<cdot> len)\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} (theorem @{text cmac_prf_prp} in
+  \<^latex>\<open>Section~\ref{sec:prp-bounds}\<close>).
+
+  \<^citet>\<open>\<open>Lemma 5.2\<close> in IK03\<close> prove the term @{text "(5 \<cdot> len\<^sup>2 + 1) \<cdot> q\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"} relative to
+  a random permutation, for messages of at most @{text len} blocks with
+  @{text "len \<le> 2\<^sup>3\<^sup>2"}. For large @{text len}, the term of @{text cmac_prf_prp} is smaller by a
+  factor of about 2.5. The two proofs count the collisions in different ways.\<close>
+
+theory AES_CMAC_PRF
+  imports AES_CBC_MAC_PRF
+begin \<comment> \<open>begin-theory \<open>AES_CMAC_PRF\<close>\<close>
+
+unbundle bit_operations_syntax
 
 subsubsection \<open>Tree of CMAC\<close>
 
 text \<open>The tree of \<^latex>\<open>\texttt{CMAC}\<close> is an instance of the tree of \<^latex>\<open>\texttt{CBC-MAC}\<close> in
-  \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close>. A label is a block together with its kind, and it contributes the
-  block masked with a mask that the value of the node @{text cz} determines. A tree is closed if
-  it is closed as a tree of \<^latex>\<open>\texttt{CBC-MAC}\<close> and, once it is not empty, contains @{text cz}.\<close>
+  \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close>. A label is a block together with its kind. A label of the kind
+  @{text Inner} contributes its block. A label of the kind @{text Full} or @{text Padded}
+  contributes its block XOR the subkey @{text "K\<^sub>1"} or @{text "K\<^sub>2"}. The value of the node
+  @{text cz} determines the subkeys.
+
+  The names with the prefix @{text c} are the instances for \<^latex>\<open>\texttt{CMAC}\<close>. The
+  abbreviations @{text clabel}, @{text cin}, @{text ccoll}, @{text cwalk} and @{text cshift} are
+  the instances of @{text lv}, @{text node_in}, @{text node_coll}, @{text node_walk} and
+  @{text node_shift}. A tree is closed (@{text cclosed}) if it is closed as a tree of
+  \<^latex>\<open>\texttt{CBC-MAC}\<close> and, if it is not empty, contains @{text cz}.\<close>
 
 datatype cmac_kind = Inner | Full | Padded
 
@@ -91,7 +107,8 @@ definition cmac_path :: "byte list \<Rightarrow> cnode" where
      map (\<lambda>x. (x, Inner)) (blocks_of (take (16 * (n - 1)) m)) @
      [if length lb = 16 then (of_bytes lb, Full) else (of_bytes (cmac_pad lb), Padded)])"
 
-text \<open>The tree world: every query first visits @{const cz}, then the path of the message.\<close>
+text \<open>In the tree world, every admissible query first visits @{const cz} and then the path of
+  the message. The oracle refuses the other queries.\<close>
 
 definition ctree_oracle :: "(byte list \<Rightarrow> bool) \<Rightarrow>
     (byte list, block option, (cnode \<rightharpoonup> block) \<times> nat \<times> bool) callee" where
@@ -106,7 +123,7 @@ lemma cz_ne [simp]: "cz \<noteq> []"
 lemma mlabel_Inner [simp]: "mlabel l (x, Inner) = x"
   by (simp add: mlabel_def cmac_mask_def)
 
-text \<open>Once @{const cz} is in the tree, the masks do not change.\<close>
+text \<open>Once @{const cz} is in the tree, the subkeys do not change.\<close>
 
 lemma label_stable_cz:
   assumes "cz \<in> dom Y"
@@ -168,10 +185,11 @@ lemma cmac_gpv_path: "cmac_gpv x = Pause 0 (\<lambda>l. cbc_mac_gpv (map (mlabel
   by (simp add: cmac_gpv_def cmac_path_mlabel Let_def)
 
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
-text \<open>The random function under \<^latex>\<open>\texttt{CMAC}\<close>, with the tree as ghost state and the flag of
-  the tree world. The masks are computed from the value @{text l} that the first call returned.\<close>
+text \<open>The oracle @{text cro_oracle} is the random function under \<^latex>\<open>\texttt{CMAC}\<close>. It has the
+  tree as ghost state and the flag of the tree world. It computes the subkeys from the value
+  @{text l} that the first call returned.\<close>
 
 abbreviation cro_walk :: "block \<Rightarrow> cnode \<Rightarrow> cnode \<Rightarrow> (block \<rightharpoonup> block) \<Rightarrow> (cnode \<rightharpoonup> block) \<Rightarrow>
     bool \<Rightarrow> ((block \<rightharpoonup> block) \<times> (cnode \<rightharpoonup> block) \<times> bool) spmf" where
@@ -207,7 +225,7 @@ proof -
     by (simp add: exec_gpv_bind map_bind_spmf split_def o_def chain)
 qed
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
 subsubsection \<open>Until Two Cipher Inputs collide, the Random Function is the Tree World\<close>
 
@@ -225,10 +243,10 @@ lemma lossless_ctree_oracle: "lossless_spmf (ctree_oracle V s x)"
   by (cases s) (simp add: ctree_oracle_def split_def)
 
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
-text \<open>The label of @{const cz} is not masked. So the walk to @{const cz} is coupled as in
-  @{text node_ro_tree_walk} if @{const cz} is in the tree; otherwise both tables are empty, and
+text \<open>The label of @{const cz} is not masked. Therefore, if @{const cz} is in the tree, the walk to
+  @{const cz} is coupled as in @{text node_ro_tree_walk}. Otherwise both tables are empty, and
   both sides add @{const cz} with the same fresh value.\<close>
 
 lemma cro_tree_walk_cz:
@@ -315,7 +333,7 @@ proof -
   qed
 qed
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
 lemma cwalk_flag2:
   "(Y1, b1) \<in> set_spmf (cwalk P as Y True) \<Longrightarrow> (Y2, b2) \<in> set_spmf (cwalk P' as' Y1 b1) \<Longrightarrow> b2"
@@ -343,7 +361,7 @@ proof -
 qed
 
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
 lemma cro_walk_flag2:
   "(\<sigma>1, Y1, b1) \<in> set_spmf (cro_walk l P as \<sigma> Y True) \<Longrightarrow>
@@ -372,7 +390,9 @@ proof -
   qed
 qed
 
-text \<open>The tree as ghost state does not change the random function under \<^latex>\<open>\texttt{CMAC}\<close>.\<close>
+text \<open>The tree as ghost state does not change the random function under \<^latex>\<open>\texttt{CMAC}\<close>
+  (lemma @{text mac_rf_cro}). The game with the random function and the tree world agree until
+  the flag is set (lemma @{text cro_tree_coupling}).\<close>
 
 lemma mac_rf_cro:
   "run_gpv (mac_rf_oracle cmac_gpv V) \<A> Map.empty =
@@ -388,12 +408,8 @@ proof -
           map_spmf_conv_bind_spmf split_def)
         (intro impI rel_spmf_bind_reflI, simp)
   qed
-  have "rel_spmf (\<lambda>(a, s1) (a', s2). a = a' \<and> s1 = fst s2)
-      (exec_gpv (mac_rf_oracle cmac_gpv V) \<A> Map.empty)
-          (exec_gpv (cro_oracle V) \<A> (Map.empty, Map.empty, False))"
-    by (rule exec_gpv_oracle_bisim'[where X = "\<lambda>\<sigma> s. \<sigma> = fst s"]) (auto intro: step)
-  then show ?thesis
-    unfolding spmf_rel_eq[symmetric] spmf_rel_map by (rule rel_spmf_mono) auto
+  show ?thesis
+    by (rule run_gpv_oracle_bisim[where X = "\<lambda>\<sigma> s. \<sigma> = fst s"]) (auto intro: step)
 qed
 
 lemma cro_tree_coupling:
@@ -417,14 +433,14 @@ proof (rule exec_gpv_oracle_bisim_bad_full[where X = cro_tree_rel and ?bad1.0 = 
     by (rule cro_tree_step)
 qed (simp_all add: assms lossless_cro_oracle lossless_ctree_oracle)
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
 subsubsection \<open>Messages have Distinct Paths\<close>
 
-text \<open>The path of a message determines the message: the full blocks are recovered from their
-  bytes, and the padding @{const cmac_pad} is injective on lists shorter than a block. Together
-  with the fact that only the last label of a path is not @{const Inner}, this replaces the
-  prefix-freeness argument of \<^latex>\<open>\texttt{CBC-MAC}\<close>.\<close>
+text \<open>The path of a message determines the message. The reason is that the full blocks are
+  recovered from their bytes, and the padding @{const cmac_pad} is injective on lists shorter
+  than a block. Also, only the last label of a path is not @{const Inner}. These two properties
+  of paths replace the prefix-freeness argument of \<^latex>\<open>\texttt{CBC-MAC}\<close>.\<close>
 
 lemma bytes_of_block_of_bytes: "length bs = 16 \<Longrightarrow> bytes_of_block (of_bytes bs :: block) = bs"
   by (rule nth_equalityI) (simp_all add: bytes_of_block_def byte_at_of_bytes)
@@ -583,6 +599,9 @@ lemma last_cmac_path: "snd (last (cmac_path m)) \<noteq> Inner"
 lemma butlast_cmac_path: "y \<in> set (butlast (cmac_path m)) \<Longrightarrow> snd y = Inner"
   by (auto simp: cmac_path_def Let_def)
 
+text \<open>The last lemmas of this part give the length of a path. For @{text "0 < len"}, the path
+  of a message of at most @{text "16 \<cdot> len"} bytes has at most @{text len} labels.\<close>
+
 lemma length_concat_bytes: "length (concat (map bytes_of_block bs)) = 16 * length bs"
   by (induct bs) simp_all
 
@@ -634,7 +653,8 @@ next
     using last_cmac_path[of x] by simp
 qed
 
-text \<open>The walk to @{const cz} does not change the values of the paths of messages.\<close>
+text \<open>The walk to @{const cz} does not change the values of the paths of messages. Therefore
+  the tree world is a random function on the messages (lemma @{text ctree_rf}).\<close>
 
 lemma cwalk_cz_agree:
   assumes m: "(Y1, b1) \<in> set_spmf (cwalk [] cz Y b)" and closed: "cclosed Y"
@@ -731,31 +751,26 @@ proof -
         using X by (simp add: s ctree_oracle_def rf_oracle_def)
     qed
   qed
-  have "rel_spmf (\<lambda>(a, s) (a', T). a = a' \<and> ?X s T)
-      (exec_gpv (ctree_oracle V) \<A> (Map.empty, 0, False)) (exec_gpv (rf_oracle V) \<A> Map.empty)"
-  proof (rule exec_gpv_oracle_bisim'[where X = ?X])
+  show ?thesis
+  proof (rule run_gpv_oracle_bisim[where X = ?X])
     show "?X (Map.empty, 0, False) Map.empty"
       by (simp add: cclosed_def tree_closed_def)
   qed (rule step)
-  then show ?thesis
-    unfolding spmf_rel_eq[symmetric] spmf_rel_map by (rule rel_spmf_mono) auto
 qed
 
-subsubsection \<open>Masks are Injective Linear Maps\<close>
+subsubsection \<open>Coefficient Maps are Injective Linear Maps\<close>
 
-text \<open>Doubling is multiplication by 2 in @{text "GF(2\<^sup>1\<^sup>2\<^sup>8)"}. The maps that occur in a
-  collision of two inputs multiply by @{text "2, \<dots>, 7"}. All of them are linear, so each is
-  injective as soon as it maps no nonzero block to 0. The proofs below work on the bits of
-  @{const dbl} and need no evaluation.
-
-    \<^item> Doubling maps no nonzero block to 0 or to itself, and its threefold iteration has no
-      nonzero fixed point. So multiplication by 2, by 3 and by @{text "1 + x\<^sup>3"} is
-      injective.
-    \<^item> Multiplication by 4, 5 and 6 is a composition of these maps: @{text "4 = 2 \<cdot> 2"},
-      @{text "5 = 3 \<cdot> 3"} because @{text "(1 + x)\<^sup>2 = 1 + x\<^sup>2"} in characteristic 2,
-      and @{text "6 = 2 \<cdot> 3"}.
-    \<^item> Since @{text "(1 + x)(1 + x + x\<^sup>2) = 1 + x\<^sup>3"}, multiplication by 7 followed by
-      multiplication by 3 is injective, and hence so is multiplication by 7.\<close>
+text \<open>Doubling is multiplication by 2 in @{text "GF(2\<^sup>1\<^sup>2\<^sup>8)"}. The maps that occur in a collision
+  of two inputs multiply by @{text "1, \<dots>, 7"}. Multiplication by 1 is the identity. All of these
+  maps are linear, so each is injective if it maps no nonzero block to 0. The proofs below work on
+  the bits of @{const dbl} and need no evaluation.
+    \<^item> Doubling maps no nonzero block to 0 or to itself, and its threefold iteration has no nonzero
+      fixed point. Therefore multiplication by 2, by 3 and by @{text "1 + x\<^sup>3"} is injective.
+    \<^item> Multiplication by 4, 5 and 6 is a composition of these maps. First, @{text "4 = 2 \<cdot> 2"}.
+      Second, @{text "5 = 3 \<cdot> 3"}, because @{text "(1 + x)\<^sup>2 = 1 + x\<^sup>2"} in characteristic 2.
+      Third, @{text "6 = 2 \<cdot> 3"}.
+    \<^item> Because @{text "(1 + x)(1 + x + x\<^sup>2) = 1 + x\<^sup>3"}, multiplication by 7 followed by
+      multiplication by 3 is injective. Therefore multiplication by 7 is also injective.\<close>
 
 lemma dbl_xor: "dbl (x XOR y) = dbl x XOR dbl y"
   by (simp add: dbl_def bit_xor_iff ac_simps)
@@ -835,39 +850,9 @@ proof (rule bit_word_eqI)
   qed (simp add: a)
 qed
 
-lemma dbl_fixed_point:
-  assumes d: "dbl x = x"
-  shows "x = 0"
-proof -
-  have hi: "bit x (n + 1) \<longleftrightarrow> bit x n" if "7 \<le> n" "n + 1 < 128" for n
-    using bit_dbl_high[of "n + 1" x] d that by simp
-  have "bit x 127 \<longleftrightarrow> bit x 7"
-    using bit_periodic[where m = 7 and p = 1 and n = 7 and k = 120, OF hi] by simp
-  moreover have "bit x 0 \<longleftrightarrow> bit x 127" "bit x 1 \<longleftrightarrow> bit x 0 \<noteq> bit x 127"
-    "bit x 2 \<longleftrightarrow> bit x 1 \<noteq> bit x 127" "bit x 3 \<longleftrightarrow> bit x 2" "bit x 4 \<longleftrightarrow> bit x 3"
-    "bit x 5 \<longleftrightarrow> bit x 4" "bit x 6 \<longleftrightarrow> bit x 5" "bit x 7 \<longleftrightarrow> bit x 6 \<noteq> bit x 127"
-    using bit_dbl[of x 0] bit_dbl[of x 1] bit_dbl[of x 2] bit_dbl[of x 3] bit_dbl[of x 4]
-      bit_dbl[of x 5] bit_dbl[of x 6] bit_dbl[of x 7] d
-    by simp_all
-  ultimately have a: "\<not> bit x 127"
-    by (cases "bit x 127") simp_all
-  have "\<not> bit x n" for n
-  proof (induct n)
-    case 0
-    show ?case
-      using bit_dbl[of x 0] d a by simp
-  next
-    case (Suc n)
-    then show ?case
-      using bit_dbl[of x "Suc n"] d a by simp
-  qed
-  then show ?thesis
-    by (simp add: bit_eq_iff)
-qed
-
-text \<open>With @{text "a, b, c"} the bits 127, 126, 125 of a fixed point of the threefold
-  iteration, bits 7 to 9 equal @{text "a, c, b"} by periodicity, and the low bits give
-  @{text "b = 0"}, then @{text "a = 0"}, then @{text "c = 0"}.\<close>
+text \<open>Let @{text "a, b, c"} be the bits 127, 126, 125 of a fixed point of the threefold
+  iteration. By periodicity, bits 7 to 9 equal @{text "a, c, b"}. Therefore the low bits give
+  @{text "b = 0"}, @{text "a = 0"} and @{text "c = 0"}, in this order.\<close>
 
 lemma dbl3_fixed_point:
   assumes d: "dbl (dbl (dbl x)) = x"
@@ -937,6 +922,13 @@ proof -
     by (simp add: bit_eq_iff)
 qed
 
+text \<open>A fixed point of doubling is also a fixed point of the threefold iteration.\<close>
+
+lemma dbl_fixed_point:
+  assumes d: "dbl x = x"
+  shows "x = 0"
+  using dbl3_fixed_point[of x] by (simp add: d)
+
 lemma inj_dbl: "inj dbl"
   using dbl_xor dbl_eq_0 by (rule inj_linear_kernel)
 
@@ -984,8 +976,9 @@ proof (rule inj_on_imageI2)
     by simp
 qed
 
-text \<open>The coefficient map of a collision between a node of kind @{text i} and one of kind
-  @{text i'}: @{text b} says that exactly one of the two has the parent @{const cz}.\<close>
+text \<open>The function @{text cmac_coeff} is the coefficient map of a collision between a node of
+  kind @{text i} and a node of kind @{text i'}. The value @{text b} says that exactly one of the
+  two nodes has the parent @{const cz}.\<close>
 
 definition cmac_coeff :: "bool \<Rightarrow> cmac_kind \<Rightarrow> cmac_kind \<Rightarrow> block \<Rightarrow> block" where
   "cmac_coeff b i i' e = (if b then e else 0) XOR cmac_mask i e XOR cmac_mask i' e"
@@ -1016,16 +1009,10 @@ proof -
   qed
 qed
 
-lemma cmac_mask_xor: "cmac_mask i (x XOR y) = cmac_mask i x XOR cmac_mask i y"
-  by (cases i) (simp_all add: cmac_mask_def dbl_xor)
-
-lemma cmac_coeff_xor: "cmac_coeff b i i' (x XOR y) = cmac_coeff b i i' x XOR cmac_coeff b i i' y"
-  by (simp add: cmac_coeff_def cmac_mask_xor ac_simps)
-
 subsubsection \<open>Invariant of the Tree World\<close>
 
-text \<open>A node is nonempty, has at most @{text len} labels, and all labels but the last are
-  @{const Inner}; so every parent other than @{text "[]"} is an inner node.\<close>
+text \<open>A node is nonempty and has at most @{text len} labels. All labels but the last are
+  @{const Inner}. Therefore every parent other than @{text "[]"} is an inner node.\<close>
 
 definition cnode_ok :: "nat \<Rightarrow> cnode \<Rightarrow> bool" where
   "cnode_ok len Q \<longleftrightarrow> Q \<noteq> [] \<and> length Q \<le> len \<and> (\<forall>a \<in> set (butlast Q). snd a = Inner)"
@@ -1140,8 +1127,8 @@ qed simp
 
 subsubsection \<open>Shifting the Values of the Inner Nodes\<close>
 
-text \<open>The answers are the values of final nodes, which are not shifted. So the final tree and
-  the shifted final tree have the same distribution.\<close>
+text \<open>The answers are the values of last nodes, which are not shifted. Therefore a collision
+  has the same probability in the final tree and in the shifted final tree.\<close>
 
 lemma ctree_oracle_shift:
   "map_spmf (\<lambda>s. ccoll (cshift d (fst (snd s)))) (exec_gpv (ctree_oracle V) \<A> (Map.empty, 0, False))
@@ -1175,15 +1162,9 @@ proof -
         by (simp add: s1 s2 ctree_oracle_def)
     qed
   qed
-  have "rel_spmf (\<lambda>(a, s1) (a', s2). a = a' \<and> ?X s1 s2)
-      (exec_gpv (ctree_oracle V) \<A> (Map.empty, 0, False))
-          (exec_gpv (ctree_oracle V) \<A> (Map.empty, 0, False))"
-  proof (rule exec_gpv_oracle_bisim'[where X = ?X])
-    show "?X (Map.empty, 0, False) (Map.empty, 0, False)"
-      by simp
-  qed (rule step)
-  then show ?thesis
-    unfolding spmf_rel_eq[symmetric] spmf_rel_map by (rule rel_spmf_mono) auto
+  show ?thesis
+    unfolding spmf_rel_eq[symmetric] spmf_rel_map
+    by (rule rel_spmf_mono[OF exec_gpv_oracle_bisim'[where X = ?X, OF _ step]]) auto
 qed
 
 subsubsection \<open>Counting the Shifts that make Two Nodes collide\<close>
@@ -1198,8 +1179,8 @@ lemma cin_cshift_split:
       chain_val (cshift d Y) (butlast Q)"
   by (simp add: node_in_def mlabel_def xor.assoc)
 
-text \<open>The parent of @{text Q} is an inner node other than @{const cz} and not the parent of
-  @{text Q'}: the collision fixes the shift of that parent.\<close>
+text \<open>Let the parent of @{text Q} be an inner node other than @{const cz} that is not the
+  parent of @{text Q'}. Then the collision fixes the shift of that parent.\<close>
 
 lemma cshift_card_private:
   assumes finD: "finite D" and D: "\<And>d e. d \<in> D \<Longrightarrow> d(butlast Q := e) \<in> D"
@@ -1234,8 +1215,8 @@ qed
 lemma xor4_block: "((a :: block) XOR b = c XOR d) \<longleftrightarrow> (a XOR c = b XOR d)"
   by (auto simp: bit_eq_iff bit_xor_iff)
 
-text \<open>Otherwise the two parents are equal or both in @{text "{[], cz}"}, and the collision is an
-  equation for the shifted value of @{const cz} under the coefficient map.\<close>
+text \<open>Otherwise the two parents are equal, or both are in @{text "{[], cz}"}. In this case, the
+  collision is an equation for the shifted value of @{const cz} under the coefficient map.\<close>
 
 lemma cin_cshift_eq_coeff:
   assumes par: "butlast Q = butlast Q' \<or> (butlast Q \<in> {[], cz} \<and> butlast Q' \<in> {[], cz})"
@@ -1365,9 +1346,9 @@ proof -
   qed
 qed
 
-text \<open>Average over the shifts with @{text shift_average_bound}, the shifts being those of
-  \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close> that vanish on nodes longer than @{text len}, and
-  bound the probability of a collision for each outcome with @{text node_coll_card}.\<close>
+text \<open>The proof averages over the shifts with @{text shift_average_bound}. The shifts are
+  those of \<^latex>\<open>Section~\ref{sec:cbc-mac}\<close> that vanish on nodes longer than @{text len}. For each
+  outcome, @{text node_coll_card} bounds the probability of a collision.\<close>
 
 lemma ctree_coll_bound:
   assumes len: "0 < len" and Vlen: "\<And>x. V x \<Longrightarrow> length (cmac_path x) \<le> len"
@@ -1420,11 +1401,12 @@ proof -
     by (simp only: of_nat_add of_nat_mult of_nat_1)
 qed
 
-subsubsection \<open>Theorem\<close>
+subsubsection \<open>CMAC is a PRF\<close>
 
-text \<open>The reduction of the theorem queries the cipher once for the subkey and once for each
-  block of the message. A message of at most @{text len} blocks, with @{text "0 < len"}, takes
-  at most @{text "len + 1"} queries, and the reduction takes at most @{text "q \<cdot> (len + 1)"}.\<close>
+text \<open>The reduction of the theorem queries the cipher once for the subkeys and once for each
+  block of the message. A message of at most @{text len} blocks, with @{text "0 < len"}, takes at
+  most @{text "len + 1"} queries. Therefore the reduction takes at most @{text "q \<cdot> (len + 1)"}
+  queries.\<close>
 
 lemma cmac_blocks_bounded:
   assumes "length m \<le> 16 * len" and "0 < len" and "length zs \<le> 1"
@@ -1472,7 +1454,7 @@ lemma cmac_reduction_lossless:
   by (rule mac_reduction_lossless[OF _ cmac_gpv_lossless])
 
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
 lemma exec_prf_cmac_gpv:
   "exec_gpv (cipher_prf.prf_oracle k) (cmac_gpv x) () = return_spmf (mac_tag \<C>\<M>\<A>\<C> (cipher k) x, ())"
@@ -1480,9 +1462,12 @@ lemma exec_prf_cmac_gpv:
       cbc_mac_mode_def
       cmac_mode_def cmac_def cmac_subkeys_def Let_def)
 
-text \<open>The theorem holds for at most @{text q} messages of at most @{text len} blocks each,
-  of any byte length. A message of up to @{text len} blocks adds at most @{text len} nodes to
-  the tree, and @{const cz} adds one, which gives the collision term.\<close>
+text \<open>The theorem holds for at most @{text q} messages of at most @{text "16 \<cdot> len"} bytes each.
+  The first term of the bound is the \<^latex>\<open>\texttt{PRF}\<close> advantage of the
+  reduction of \<^latex>\<open>Section~\ref{sec:mac-red}\<close> against the cipher. The second term bounds the
+  probability that two cipher inputs collide (lemma @{text ctree_coll_bound}). A message of up
+  to @{text len} blocks adds at most @{text len} nodes to the tree. The node @{const cz} adds one
+  node. These nodes give the second term.\<close>
 
 theorem cmac_prf:
   assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
@@ -1494,49 +1479,48 @@ proof (rule mac_prf_advantage_le_rf)
   show "exec_gpv (cipher_prf.prf_oracle k) (cmac_gpv x) () =
       return_spmf (mac_tag \<C>\<M>\<A>\<C> (cipher k) x, ())" for k x
     by (rule exec_prf_cmac_gpv)
-  let ?P = "exec_gpv (cro_oracle ?V) \<A> (Map.empty, Map.empty, False)"
-  let ?Q = "exec_gpv (ctree_oracle ?V) \<A> (Map.empty, 0, False)"
   have Vlen: "length (cmac_path x) \<le> len" if "?V x" for x
     using assms(1) that by (rule length_cmac_path_le)
-  have rel: "rel_spmf
-      (\<lambda>x y. snd (snd (snd x)) = snd (snd (snd y)) \<and> (\<not> snd (snd (snd y)) \<longrightarrow> fst x = fst y)) ?P ?Q"
-    by (rule rel_spmf_mono[OF cro_tree_coupling[OF assms(3)]]) auto
-  have run1: "spmf (run_gpv (mac_rf_oracle cmac_gpv ?V) \<A> Map.empty) True =
-      measure (measure_spmf ?P) {x. fst x}"
-    by (simp add: mac_rf_cro spmf_conv_measure_spmf measure_map_spmf vimage_def)
-  have run2: "spmf (run_gpv (rf_oracle ?V) \<A> Map.empty) True = measure (measure_spmf ?Q) {y. fst y}"
-    by (simp add: ctree_rf[symmetric] spmf_conv_measure_spmf measure_map_spmf vimage_def)
-  have inv: "callee_invariant (ctree_oracle ?V) (ctree_inv len)"
-    using assms(1) Vlen by (rule ctree_inv_oracle)
   have init: "ctree_inv len (Map.empty, 0, False)"
     by (simp add: ctree_inv_def cclosed_def tree_closed_def)
-  have flag: "snd (snd s) \<longrightarrow> ccoll (fst s)" if "(a, s) \<in> set_spmf ?Q" for a s
-  proof -
-    have "ctree_inv len s"
-      by (rule callee_invariant_on.exec_gpv_invariant[OF inv that init]) simp
-    then show ?thesis
-      by (simp add: ctree_inv_def)
-  qed
-  have mono: "measure (measure_spmf ?Q) {y. snd (snd (snd y))} \<le>
-      measure (measure_spmf ?Q) {y. ccoll (fst (snd y))}"
-  proof (rule measure_spmf.finite_measure_mono_AE)
-    show "AE y in measure_spmf ?Q. y \<in> {y. snd (snd (snd y))} \<longrightarrow> y \<in> {y. ccoll (fst (snd y))}"
-      unfolding AE_measure_spmf_iff using flag by auto
-  qed simp
-  have coll:
-      "measure (measure_spmf ?Q) {y. ccoll (fst (snd y))} \<le> (real q * real len + 1) ^ 2 / 2 ^ 128"
-    using ctree_coll_bound[OF assms(1) Vlen assms(2)] by
-        (simp add: spmf_conv_measure_spmf measure_map_spmf vimage_def)
-  have bad:
-      "measure (measure_spmf ?P) {x. snd (snd (snd x))} \<le> (real q * real len + 1) ^ 2 / 2 ^ 128"
-    using fundamental_lemma_bad[OF rel] mono coll by linarith
   show "\<bar>spmf (run_gpv (mac_rf_oracle cmac_gpv ?V) \<A> Map.empty) True - spmf
       (run_gpv (rf_oracle ?V) \<A> Map.empty) True\<bar>
       \<le> (real q * real len + 1)\<^sup>2 / 2 ^ 128"
-    unfolding run1 run2 using fundamental_lemma[OF rel] bad by linarith
+    unfolding mac_rf_cro ctree_rf[symmetric]
+    by (rule flag_coll_distance[where coll = "\<lambda>s. ccoll (fst s)",
+          OF cro_tree_coupling[OF assms(3)] ctree_inv_oracle[OF assms(1) Vlen] init _
+            ctree_coll_bound[OF assms(1) Vlen assms(2)]])
+      (auto simp: ctree_inv_def)
 qed
 
-end
+text \<open>A MAC that is a pseudo-random function is unforgeable (theorem @{text prf_imp_upf} in
+  \<^latex>\<open>Section~\ref{sec:mac-notions}\<close>). Therefore \<^latex>\<open>\texttt{CMAC}\<close> is unforgeable on messages of
+  at most @{text len} blocks. The reduction of the forger asks one query more than the forger. The
+  last term is the probability to guess a tag of 128 bits.\<close>
 
-end
+theorem cmac_upf:
+  assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
+  shows "upf_advantage \<C>\<M>\<A>\<C> (\<lambda>m. length m \<le> 16 * len) \<A>
+    \<le> cipher_prf.advantage
+          (mac_reduction cmac_gpv (\<lambda>m. length m \<le> 16 * len)
+            (upf_reduction (\<lambda>m. length m \<le> 16 * len) \<A>))
+      + ((q + 1) * len + 1)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
+proof -
+  let ?V = "\<lambda>m :: byte list. length m \<le> 16 * len"
+  have "upf_advantage \<C>\<M>\<A>\<C> ?V \<A>
+    \<le> mac_prf_advantage \<C>\<M>\<A>\<C> ?V (upf_reduction ?V \<A>) + 1 / card (UNIV :: block set)"
+    by (rule prf_imp_upf)
+  moreover have "mac_prf_advantage \<C>\<M>\<A>\<C> ?V (upf_reduction ?V \<A>)
+    \<le> cipher_prf.advantage (mac_reduction cmac_gpv ?V (upf_reduction ?V \<A>))
+      + ((real q + 1) * len + 1)\<^sup>2 / 2 ^ 128"
+    using cmac_prf[OF assms(1) upf_reduction_bounded[OF assms(2)]
+        upf_reduction_lossless[OF assms(3)]] by (simp add: add.commute)
+  moreover have "card (UNIV :: block set) = 2 ^ 128"
+    by (simp add: card_word)
+  ultimately show ?thesis by simp
+qed
+
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
+
+end \<comment> \<open>end-theory \<open>AES_CMAC_PRF\<close>\<close>
 

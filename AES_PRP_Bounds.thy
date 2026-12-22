@@ -1,30 +1,45 @@
 subsection \<open>Bounds Relative to a Pseudo-Random Permutation\<close>
 
-theory AES_PRP_Bounds
-  imports AES_IND_CCA
-begin
-
 text \<open>\<^latex>\<open>\label{sec:prp-bounds}\<close>The standard assumption on a block cipher is that it is a
   pseudo-random permutation. The theorems of the preceding subsections bound the advantage
-  against a mode by the advantage of a reduction against the cipher as a pseudo-random function,
-  plus a collision term. By the switching lemma (theorem @{text prf_le_prp} in
-  \<^latex>\<open>Section~\ref{sec:prf}\<close>), a reduction that terminates and makes at most @{text r} queries
-  has an advantage against the pseudo-random function that exceeds its advantage against the
-  pseudo-random permutation by at most @{text "r\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}. Each reduction answers
-  the queries of the adversary by programs that query the cipher once for each block, so it makes
-  at most @{text "q \<cdot> len"} queries for @{text q} queries of at most @{text len} blocks, one
-  query more for each subkey of \<^latex>\<open>\texttt{CMAC}\<close>, and one more query for the final check of the
-  forgery. The lemmas on these bounds are proved next to the reductions, and this subsection
-  states the theorems of the preceding subsections relative to the permutation. The collision
-  term of the reduction adds to that of the mode, and the term for the tag length of
-  \<^latex>\<open>\texttt{CCM}\<close> is unchanged.\<close>
+  against a mode by a sum of terms of three kinds. The first kind is the advantage of a
+  reduction against the cipher as a pseudo-random function. The second kind is a collision term.
+  The third kind is the probability of a guessed tag, which occurs in the theorems on
+  unforgeability, \<^latex>\<open>\texttt{INT-CTXT}\<close> and \<^latex>\<open>\texttt{IND-CCA}\<close>. This subsection
+  states these theorems relative to the cipher as a pseudo-random permutation.
+
+  Let a reduction terminate and make at most @{text r} queries. Then the switching lemma bounds
+  the difference of two advantages of this reduction (theorem @{text prf_le_prp} in
+  \<^latex>\<open>Section~\ref{sec:prf}\<close>). Its advantage against the pseudo-random function exceeds its
+  advantage against the pseudo-random permutation by at most @{text "r\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}. Therefore each
+  theorem of this subsection has this switching term in addition to the collision term of the
+  mode. The term for a guessed tag is unchanged.
+
+  Each reduction answers the queries of the adversary by the oracle version of the mode. For
+  \<^latex>\<open>\texttt{CTR}\<close>, \<^latex>\<open>\texttt{CBC}\<close>, \<^latex>\<open>\texttt{CBC-MAC}\<close> and
+  \<^latex>\<open>\texttt{CMAC}\<close>, the oracle version queries the cipher once for each block. For
+  \<^latex>\<open>\texttt{CCM}\<close>, the number @{text len} bounds the cipher evaluations of one query.
+  Therefore a reduction makes these numbers of queries:
+    \<^item> For @{text q} queries of at most @{text len} blocks or evaluations each, it makes at most
+      @{text "q \<cdot> len"} queries.
+    \<^item> For each message of \<^latex>\<open>\texttt{CMAC}\<close>, it makes one more query to compute the subkeys.
+    \<^item> For the final check of a forgery, it makes the queries of one more message.
+
+  The lemmas on these numbers are proved next to the reductions. By the interpretations of
+  \<^latex>\<open>Section~\ref{sec:aes-inst}\<close>, each theorem holds for AES with each of its key lengths. For
+  example, @{text aes256.ccm_ind_cca_prp} is the theorem @{text ccm_ind_cca_prp} for AES-256 with
+  a uniformly random key.\<close>
+
+theory AES_PRP_Bounds
+  imports AES_IND_CCA AES_Library_Notions
+begin \<comment> \<open>begin-theory \<open>AES_PRP_Bounds\<close>\<close>
 
 context block_cipher
-begin
+begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
-text \<open>If a reduction makes at most @{text r} queries and terminates, the switching lemma
+text \<open>Let a reduction make at most @{text r} queries and terminate. Then the switching lemma
   replaces its advantage against the cipher as a pseudo-random function by its advantage
-  as a pseudo-random permutation, at the price of @{text "r\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
+  as a pseudo-random permutation. The price is @{text "r\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
 
 lemma prp_step:
   assumes "interaction_any_bounded_by R (enat r)" and "lossless_gpv \<I>_full R"
@@ -69,22 +84,57 @@ proof -
     by (simp add: field_simps)
 qed
 
-text \<open>The reduction for \<^latex>\<open>\texttt{CBC-MAC}\<close> makes at most @{text m} queries for each of the
-  @{text q} messages of at most @{text m} blocks (lemma @{text cbc_mac_reduction_bounded}). For
-  unforgeability, the reduction of the forger asks one query more than the forger
-  (lemma @{text upf_reduction_bounded}), so the reduction for \<^latex>\<open>\texttt{CBC-MAC}\<close> makes
-  at most @{text "(q + 1) \<cdot> m"} queries.\<close>
+text \<open>The reduction of \<^latex>\<open>Section~\ref{sec:library-notions}\<close> from the find-then-guess game
+  makes at most @{text "q\<^sub>1 + q\<^sub>2 + 1"} queries. Therefore the two bounds also hold in that game,
+  with this number in the place of @{text q}.\<close>
+
+corollary ctr_ind_cpa_ftg_prp:
+  fixes q1 q2 :: nat
+  assumes "outs_gpv \<I>_full \<A>1 \<subseteq> {m. length m \<le> len}"
+    and "\<And>c \<sigma>. outs_gpv \<I>_full (\<A>2 c \<sigma>) \<subseteq> {m. length m \<le> len}"
+    and "n \<le> len" and "len \<le> 2 ^ 128"
+    and "interaction_any_bounded_by \<A>1 q1" and "\<And>c \<sigma>. interaction_any_bounded_by (\<A>2 c \<sigma>) q2"
+    and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
+  shows "ind_cpa.advantage key_gen (rand_iv_encrypt \<C>\<T>\<R>) (\<lambda>m. length m = n) (\<A>1, \<A>2)
+    \<le> prp_advantage (cpa_reduction ctr_gpv len (ftg_lr_reduction n (\<A>1, \<A>2)))
+      + 2 * len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128 + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128"
+  by (rule ftg_advantage_le[where B = "\<lambda>R. prp_advantage (cpa_reduction ctr_gpv len R)
+        + 2 * len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128 + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128",
+        OF assms(1,2,3,5,6,7,8)])
+    (rule order_trans[OF ctr_ind_cpa_prp[OF _ _ assms(4)]], assumption, assumption,
+      simp add: algebra_simps)
+
+corollary cbc_ind_cpa_ftg_prp:
+  fixes q1 q2 :: nat
+  assumes "outs_gpv \<I>_full \<A>1 \<subseteq> {m. length m \<le> len}"
+    and "\<And>c \<sigma>. outs_gpv \<I>_full (\<A>2 c \<sigma>) \<subseteq> {m. length m \<le> len}"
+    and "n \<le> len"
+    and "interaction_any_bounded_by \<A>1 q1" and "\<And>c \<sigma>. interaction_any_bounded_by (\<A>2 c \<sigma>) q2"
+    and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
+  shows "ind_cpa.advantage key_gen (rand_iv_encrypt \<C>\<B>\<C>) (\<lambda>m. length m = n) (\<A>1, \<A>2)
+    \<le> prp_advantage (cpa_reduction cbc_gpv len (ftg_lr_reduction n (\<A>1, \<A>2)))
+      + 2 * ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128"
+  by (rule ftg_advantage_le[where B = "\<lambda>R. prp_advantage (cpa_reduction cbc_gpv len R)
+        + 2 * ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128", OF assms(1,2,3,4,5,6,7)])
+    (rule order_trans[OF cbc_ind_cpa_prp], assumption, assumption, simp add: algebra_simps)
+
+text \<open>The reduction for \<^latex>\<open>\texttt{CBC-MAC}\<close> makes at most @{text len} queries for each of the
+  @{text q} messages of at most @{text len} blocks (lemma @{text cbc_mac_reduction_bounded}).
+  Therefore it makes at most @{text "q \<cdot> len"} queries in the two theorems on pseudo-randomness.
+  For unforgeability, the reduction of the forger asks one query more than the forger
+  (lemma @{text upf_reduction_bounded}). Therefore the reduction for \<^latex>\<open>\texttt{CBC-MAC}\<close>
+  makes at most @{text "(q + 1) \<cdot> len"} queries in the two theorems on unforgeability.\<close>
 
 theorem cbc_mac_prf_prp:
-  assumes "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> m"
+  assumes "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> len"
     and "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
     and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
   shows "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A>
-    \<le> prp_advantage (mac_reduction cbc_mac_gpv V \<A>) + 2 * (q * m)\<^sup>2 / 2 ^ 128"
+    \<le> prp_advantage (mac_reduction cbc_mac_gpv V \<A>) + 2 * (q * len)\<^sup>2 / 2 ^ 128"
 proof -
   have "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A>
     \<le> prp_advantage (mac_reduction cbc_mac_gpv V \<A>)
-      + (real q * real m)\<^sup>2 / 2 ^ 128 + (real q * real m)\<^sup>2 / 2 ^ 128"
+      + (real q * real len)\<^sup>2 / 2 ^ 128 + (real q * real len)\<^sup>2 / 2 ^ 128"
     by (rule prp_step[OF cbc_mac_reduction_bounded[OF assms(3)]
           cbc_mac_reduction_lossless[OF assms(4)] cbc_mac_prf[OF assms]])
       (use assms(1) in \<open>auto simp: power2_eq_square\<close>)
@@ -93,14 +143,14 @@ proof -
 qed
 
 theorem cbc_mac_prf_fixed_prp:
-  assumes "0 < m" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = m) \<A>
-    \<le> prp_advantage (mac_reduction cbc_mac_gpv (\<lambda>x. length x = m) \<A>)
-      + 2 * (q * m)\<^sup>2 / 2 ^ 128"
+  assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
+  shows "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = len) \<A>
+    \<le> prp_advantage (mac_reduction cbc_mac_gpv (\<lambda>x. length x = len) \<A>)
+      + 2 * (q * len)\<^sup>2 / 2 ^ 128"
 proof -
-  have "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = m) \<A>
-    \<le> prp_advantage (mac_reduction cbc_mac_gpv (\<lambda>x. length x = m) \<A>)
-      + (real q * real m)\<^sup>2 / 2 ^ 128 + (real q * real m)\<^sup>2 / 2 ^ 128"
+  have "mac_prf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = len) \<A>
+    \<le> prp_advantage (mac_reduction cbc_mac_gpv (\<lambda>x. length x = len) \<A>)
+      + (real q * real len)\<^sup>2 / 2 ^ 128 + (real q * real len)\<^sup>2 / 2 ^ 128"
     by (rule prp_step[OF cbc_mac_reduction_bounded[OF assms(2)]
           cbc_mac_reduction_lossless[OF assms(3)] cbc_mac_prf_fixed[OF assms]])
       (auto simp: power2_eq_square)
@@ -109,36 +159,44 @@ proof -
 qed
 
 theorem cbc_mac_upf_prp:
-  assumes "0 < m" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = m) \<A>
-    \<le> prp_advantage
-          (mac_reduction cbc_mac_gpv (\<lambda>x. length x = m) (upf_reduction (\<lambda>x. length x = m) \<A>))
-      + 2 * ((q + 1) * m)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
+  assumes "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> len"
+    and "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
+    and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
+  shows "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A>
+    \<le> prp_advantage (mac_reduction cbc_mac_gpv V (upf_reduction V \<A>))
+      + 2 * ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
 proof -
-  let ?V = "\<lambda>x :: block list. length x = m"
-  have ub: "interaction_any_bounded_by (upf_reduction ?V \<A>) (enat (q + 1))"
-    using upf_reduction_bounded[OF assms(2)] by (simp add: one_enat_def)
-  have b: "interaction_any_bounded_by (mac_reduction cbc_mac_gpv ?V (upf_reduction ?V \<A>))
-      (enat ((q + 1) * m))"
-    by (rule cbc_mac_reduction_bounded[OF ub]) simp
-  have l: "lossless_gpv \<I>_full (mac_reduction cbc_mac_gpv ?V (upf_reduction ?V \<A>))"
-    by (rule cbc_mac_reduction_lossless[OF upf_reduction_lossless[OF assms(3)]])
-  have o: "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> ?V \<A> \<le> cipher_prf.advantage
-      (mac_reduction cbc_mac_gpv ?V (upf_reduction ?V \<A>))
-      + (((real q + 1) * real m)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128)"
-    using cbc_mac_upf[OF assms] by simp
-  have "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> ?V \<A>
-    \<le> prp_advantage (mac_reduction cbc_mac_gpv ?V (upf_reduction ?V \<A>))
-      + (((real q + 1) * real m)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128)
-      + ((real q + 1) * real m)\<^sup>2 / 2 ^ 128"
+  have ub: "interaction_any_bounded_by (upf_reduction V \<A>) (enat (q + 1))"
+    using upf_reduction_bounded[OF assms(3)] by (simp add: one_enat_def)
+  have b: "interaction_any_bounded_by (mac_reduction cbc_mac_gpv V (upf_reduction V \<A>))
+      (enat ((q + 1) * len))"
+    by (rule cbc_mac_reduction_bounded[OF ub]) (use assms(1) in blast)
+  have l: "lossless_gpv \<I>_full (mac_reduction cbc_mac_gpv V (upf_reduction V \<A>))"
+    by (rule cbc_mac_reduction_lossless[OF upf_reduction_lossless[OF assms(4)]])
+  have o: "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A> \<le> cipher_prf.advantage
+      (mac_reduction cbc_mac_gpv V (upf_reduction V \<A>))
+      + (((real q + 1) * real len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128)"
+    using cbc_mac_upf[where V = V, OF assms] by simp
+  have "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A>
+    \<le> prp_advantage (mac_reduction cbc_mac_gpv V (upf_reduction V \<A>))
+      + (((real q + 1) * real len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128)
+      + ((real q + 1) * real len)\<^sup>2 / 2 ^ 128"
     by (rule prp_step[OF b l o]) (auto simp: power2_eq_square algebra_simps)
   then show ?thesis
     by (simp add: field_simps)
 qed
 
+theorem cbc_mac_upf_fixed_prp:
+  assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
+  shows "upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = len) \<A>
+    \<le> prp_advantage
+          (mac_reduction cbc_mac_gpv (\<lambda>x. length x = len) (upf_reduction (\<lambda>x. length x = len) \<A>))
+      + 2 * ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
+  using assms by (intro cbc_mac_upf_prp) (auto simp: prefix_def)
+
 text \<open>For \<^latex>\<open>\texttt{CMAC}\<close>, a message of at most @{text len} blocks costs one query for the
-  subkey and at most @{text len} for the blocks (lemma @{text cmac_gpv_bounded}), so the reduction
-  makes at most @{text "q \<cdot> (len + 1)"} queries.\<close>
+  subkeys and at most @{text len} queries for the blocks (lemma @{text cmac_gpv_bounded}). Therefore
+  the reduction makes at most @{text "q \<cdot> (len + 1)"} queries.\<close>
 
 theorem cmac_prf_prp:
   assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
@@ -148,10 +206,45 @@ theorem cmac_prf_prp:
   by (rule prp_step[OF cmac_reduction_bounded[OF assms(2,1)] cmac_reduction_lossless[OF assms(3)]
         cmac_prf[OF assms]]) (simp add: power2_eq_square algebra_simps)
 
-text \<open>The number of queries for an admissible input of \<^latex>\<open>\texttt{CCM}\<close> is exactly @{const ccm_cost},
-  which is at most @{text len}. The lemmas for encryption and decryption are
-  @{text ccm_encrypt_gpv_bounded} and @{text ccm_decrypt_gpv_bounded}. The reduction for
-  \<^latex>\<open>\texttt{INT-CTXT}\<close> makes one decryption more than there are queries of the adversary.\<close>
+text \<open>For unforgeability, the reduction of the forger asks one query more than the forger.
+  Therefore the reduction for \<^latex>\<open>\texttt{CMAC}\<close> makes at most
+  @{text "(q + 1) \<cdot> (len + 1)"} queries in that theorem.\<close>
+
+theorem cmac_upf_prp:
+  assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
+  shows "upf_advantage \<C>\<M>\<A>\<C> (\<lambda>m. length m \<le> 16 * len) \<A>
+    \<le> prp_advantage
+          (mac_reduction cmac_gpv (\<lambda>m. length m \<le> 16 * len)
+            (upf_reduction (\<lambda>m. length m \<le> 16 * len) \<A>))
+      + ((q + 1) * len + 1)\<^sup>2 / 2 ^ 128 + ((q + 1) * (len + 1))\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
+proof -
+  let ?V = "\<lambda>m :: byte list. length m \<le> 16 * len"
+  have ub: "interaction_any_bounded_by (upf_reduction ?V \<A>) (enat (q + 1))"
+    using upf_reduction_bounded[OF assms(2)] by (simp add: one_enat_def)
+  have b: "interaction_any_bounded_by (mac_reduction cmac_gpv ?V (upf_reduction ?V \<A>))
+      (enat ((q + 1) * (len + 1)))"
+    by (rule cmac_reduction_bounded[OF ub assms(1)])
+  have l: "lossless_gpv \<I>_full (mac_reduction cmac_gpv ?V (upf_reduction ?V \<A>))"
+    by (rule cmac_reduction_lossless[OF upf_reduction_lossless[OF assms(3)]])
+  have o: "upf_advantage \<C>\<M>\<A>\<C> ?V \<A> \<le> cipher_prf.advantage
+      (mac_reduction cmac_gpv ?V (upf_reduction ?V \<A>))
+      + (((real q + 1) * real len + 1)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128)"
+    using cmac_upf[OF assms] by simp
+  have "upf_advantage \<C>\<M>\<A>\<C> ?V \<A>
+    \<le> prp_advantage (mac_reduction cmac_gpv ?V (upf_reduction ?V \<A>))
+      + (((real q + 1) * real len + 1)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128)
+      + ((real q + 1) * (real len + 1))\<^sup>2 / 2 ^ 128"
+    by (rule prp_step[OF b l o]) (auto simp: power2_eq_square algebra_simps)
+  then show ?thesis
+    by (simp add: field_simps)
+qed
+
+text \<open>The oracle version of \<^latex>\<open>\texttt{CCM}\<close> makes at most @{const ccm_cost} queries for one
+  input. For encryption, this bound needs a nonce of at most 15 bytes. For the inputs that the
+  games admit, the value @{const ccm_cost} is at most @{text len}. The lemmas for encryption and
+  decryption are @{text ccm_encrypt_gpv_bounded} and @{text ccm_decrypt_gpv_bounded}. The
+  reduction for \<^latex>\<open>\texttt{INT-CTXT}\<close> evaluates the at most @{text q} encryptions of the
+  adversary and, in addition, one decryption for the forgery.\<close>
 
 theorem ccm_ind_cpa_prp:
   assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
@@ -191,16 +284,38 @@ proof -
     by (simp add: field_simps)
 qed
 
+text \<open>With several forgery attempts, the number @{text "q\<^sub>v"} of attempts multiplies the bound of
+  @{text ccm_int_ctxt_prp}, as in \<^latex>\<open>Section~\ref{sec:ind-cca}\<close>.\<close>
+
+theorem ccm_int_ctxts_prp:
+  assumes "interaction_bounded_by isl \<A> q" and "interaction_bounded_by (Not \<circ> isl) \<A> qv"
+    and "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
+  shows "aead_int_ctxts_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) (ccm_forgery_ok t len) \<A>
+    \<le> qv * (prp_advantage
+          (aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) (ccm_admissible t len)
+            (ccm_forgery_ok t len) (guessing_many_one.reduction qv (\<lambda>_ :: unit. \<A>) ()))
+        + 2 * ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ (8 * t))"
+proof -
+  let ?R = "guessing_many_one.reduction qv (\<lambda>_ :: unit. \<A>) ()"
+  have step2: "aead_int_ctxts_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) (ccm_forgery_ok t len) \<A>
+    \<le> qv * aead_int_ctxt_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) (ccm_forgery_ok t len) ?R"
+    by (rule aead_int_ctxts_le_ctxt[OF assms(2)])
+  show ?thesis
+    by (rule order_trans[OF step2 mult_qv_le])
+      (use ccm_int_ctxt_prp[OF interaction_bounded_by_many_one_reduction[OF assms(1)]
+          lossless_many_one_reduction[OF assms(3)]] in simp)
+qed
+
 text \<open>The \<^latex>\<open>\texttt{IND-CCA}\<close> bound for \<^latex>\<open>\texttt{CCM}\<close> of
   \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> contains the advantages of two reductions against the cipher as a
-  pseudo-random function: that of the \<^latex>\<open>\texttt{IND-CPA}\<close> reduction, and, multiplied by the number
-  @{text "q\<^sub>v"} of decryption queries, that of the \<^latex>\<open>\texttt{INT-CTXT}\<close> reduction. The
-  switching lemma applies to each of them as in @{text ccm_ind_cpa_prp} and
-  @{text ccm_int_ctxt_prp}.\<close>
+  pseudo-random function. The first is the advantage of the \<^latex>\<open>\texttt{IND-CPA}\<close> reduction. The
+  second is the advantage of the \<^latex>\<open>\texttt{INT-CTXT}\<close> reduction, multiplied by the number
+  @{text "q\<^sub>v"} of decryption queries. The switching lemma applies to each of them as in
+  @{text ccm_ind_cpa_prp} and @{text ccm_int_ctxt_prp}.\<close>
 
 theorem ccm_ind_cca_prp:
   assumes "interaction_bounded_by isl \<A> q" and "interaction_bounded_by (Not \<circ> isl) \<A> qv"
-    and "lossless_gpv \<I>_full \<A>"
+    and "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
   shows "aead_ind_cca_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) (ccm_forgery_ok t len) \<A>
     \<le> prp_advantage
           (aead_cpa_reduction (ccm_encrypt_gpv t) (ccm_admissible t len) (aead_cca_cpa_reduction \<A>))
@@ -211,92 +326,24 @@ theorem ccm_ind_cca_prp:
         + 2 * ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ (8 * t))"
 proof -
   let ?V = "ccm_admissible t len"
-  let ?R1 = "aead_cpa_reduction (ccm_encrypt_gpv t) ?V (aead_cca_cpa_reduction \<A>)"
   let ?R3 = "aead_cca_ctxt_reduction ?V qv \<A>"
-  let ?R2 = "aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) ?V
-    (ccm_forgery_ok t len) ?R3"
-  note main = ccm_ind_cca[OF assms]
-  have a1: "cipher_prf.advantage ?R1 \<le> prp_advantage ?R1 + (real q * real len)\<^sup>2 / 2 ^ 128"
-    using prf_le_prp[OF ccm_cpa_reduction_bounded
-        [OF interaction_bounded_by_cca_cpa_reduction[OF assms(1)]]
-      ccm_cpa_reduction_lossless[OF lossless_cca_cpa_reduction[OF assms(3)]]]
-    by (simp add: power2_eq_square)
-  show ?thesis
-  proof (cases "qv = 0")
-    case True
-    thus ?thesis using main[of t len] a1 by (simp add: field_simps)
-  next
-    case False
-    hence qpos: "qv > 0" by simp
-    have bnd: "interaction_any_bounded_by ?R3 (enat q)"
-      unfolding aead_cca_ctxt_reduction_def
-      by (rule interaction_bounded_by_many_one_reduction
-          [OF interaction_bounded_by_isl_cca_ctxts_reduction[OF assms(1)]])
-    have ll: "lossless_gpv \<I>_full ?R3"
-      unfolding aead_cca_ctxt_reduction_def
-      by (rule lossless_many_one_reduction[OF lossless_cca_ctxts_reduction[OF assms(3)] qpos])
-    have a2: "cipher_prf.advantage ?R2
-        \<le> prp_advantage ?R2 + ((real q + 1) * real len)\<^sup>2 / 2 ^ 128"
-      using prf_le_prp[OF ccm_ctxt_reduction_bounded[OF bnd] ccm_ctxt_reduction_lossless[OF ll]]
-      by (simp add: power2_eq_square algebra_simps)
-    have "real qv * (cipher_prf.advantage ?R2 + ((real q + 1) * real len)\<^sup>2 / 2 ^ 128
-        + 1 / 2 ^ (8 * t))
-      \<le> real qv * (prp_advantage ?R2 + 2 * ((real q + 1) * real len)\<^sup>2 / 2 ^ 128
+  have cca: "aead_ind_cca_advantage (\<C>\<C>\<M> t) ?V (ccm_forgery_ok t len) \<A>
+    \<le> aead_ind_cpa_advantage (\<C>\<C>\<M> t) ?V (aead_cca_cpa_reduction \<A>)
+      + qv * aead_int_ctxt_advantage (\<C>\<C>\<M> t) ?V (ccm_forgery_ok t len) ?R3"
+    by (rule aead_ind_cca[OF assms(2,3)])
+  note cpa = ccm_ind_cpa_prp[where t = t and len = len, OF
+      interaction_bounded_by_cca_cpa_reduction[OF assms(1)] lossless_cca_cpa_reduction[OF assms(3)]]
+  note int = ccm_int_ctxt_prp[where t = t and len = len, OF
+      interaction_bounded_by_cca_ctxt_reduction[where V = ?V and qv = qv, OF assms(1)]
+      lossless_cca_ctxt_reduction[where V = ?V, OF assms(3)]]
+  have "qv * aead_int_ctxt_advantage (\<C>\<C>\<M> t) ?V (ccm_forgery_ok t len) ?R3
+    \<le> qv * (prp_advantage (aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t) ?V
+          (ccm_forgery_ok t len) ?R3) + 2 * ((real q + 1) * real len)\<^sup>2 / 2 ^ 128
         + 1 / 2 ^ (8 * t))"
-      by (intro mult_left_mono) (use a2 in \<open>auto simp: algebra_simps\<close>)
-    with main[of t len] a1 show ?thesis by linarith
-  qed
+    by (rule mult_qv_le) (use int in simp)
+  with cca cpa show ?thesis by linarith
 qed
 
-end
+end \<comment> \<open>end-context \<open>block_cipher\<close>\<close>
 
-text \<open>The six theorems of \<^latex>\<open>Section~\ref{sec:aes-thms}\<close> for AES-256 are restated relative to the
-  advantage against AES-256 as a pseudo-random permutation. The statements for AES-128 and AES-192
-  are obtained by replacing the prefix @{text aes256} by @{text aes128} or @{text aes192}.\<close>
-
-theorem aes256_ctr_ind_cpa_prp:
-  assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>" and "len \<le> 2 ^ 128"
-  shows "aes256.ind_cpa_advantage \<C>\<T>\<R> len \<A>
-    \<le> aes256.prp_advantage (cpa_reduction ctr_gpv len \<A>)
-      + 2 * len * q\<^sup>2 / 2 ^ 128 + (q * len)\<^sup>2 / 2 ^ 128"
-  using assms by (rule aes256.ctr_ind_cpa_prp)
-
-theorem aes256_cbc_ind_cpa_prp:
-  assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "aes256.ind_cpa_advantage \<C>\<B>\<C> len \<A>
-    \<le> aes256.prp_advantage (cpa_reduction cbc_gpv len \<A>) + 2 * (q * len)\<^sup>2 / 2 ^ 128"
-  using assms by (rule aes256.cbc_ind_cpa_prp)
-
-theorem aes256_cbc_mac_upf_prp:
-  assumes "0 < m" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "aes256.upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> (\<lambda>x. length x = m) \<A>
-    \<le> aes256.prp_advantage
-          (mac_reduction cbc_mac_gpv (\<lambda>x. length x = m) (upf_reduction (\<lambda>x. length x = m) \<A>))
-      + 2 * ((q + 1) * m)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128"
-  using assms by (rule aes256.cbc_mac_upf_prp)
-
-theorem aes256_cmac_prf_prp:
-  assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "aes256.mac_prf_advantage \<C>\<M>\<A>\<C> (\<lambda>m. length m \<le> 16 * len) \<A>
-    \<le> aes256.prp_advantage (mac_reduction cmac_gpv (\<lambda>m. length m \<le> 16 * len) \<A>)
-      + (q * len + 1)\<^sup>2 / 2 ^ 128 + (q * (len + 1))\<^sup>2 / 2 ^ 128"
-  using assms by (rule aes256.cmac_prf_prp)
-
-theorem aes256_ccm_ind_cpa_prp:
-  assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "aes256.aead_ind_cpa_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) \<A>
-    \<le> aes256.prp_advantage
-          (aead_cpa_reduction (ccm_encrypt_gpv t) (ccm_admissible t len) \<A>)
-      + 2 * (q * len)\<^sup>2 / 2 ^ 128"
-  using assms by (rule aes256.ccm_ind_cpa_prp)
-
-theorem aes256_ccm_int_ctxt_prp:
-  assumes "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
-  shows "aes256.aead_int_ctxt_advantage (\<C>\<C>\<M> t) (ccm_admissible t len) (ccm_forgery_ok t len) \<A>
-    \<le> aes256.prp_advantage
-          (aead_ctxt_reduction (ccm_encrypt_gpv t) (ccm_decrypt_gpv t)
-            (ccm_admissible t len) (ccm_forgery_ok t len) \<A>)
-      + 2 * ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ (8 * t)"
-  using assms by (rule aes256.ccm_int_ctxt_prp)
-
-end
+end \<comment> \<open>end-theory \<open>AES_PRP_Bounds\<close>\<close>

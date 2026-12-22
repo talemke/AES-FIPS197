@@ -2,16 +2,15 @@ ISABELLE ?= isabelle
 SESSION  := AES
 LOGIC    := CryptHOL
 THEORIES := $(wildcard AES*.thy)
-PDF      := output/document.pdf
-OUTLINE  := output/outline.pdf
 VARIANTS := -o "document_variants=document:outline=/proof,/ML"
-DOCOPTS  := -o document=pdf -o document_output=output $(VARIANTS)
 
 .PHONY: pdf regression jedit clean
 
+# The build produces no document. The second command always writes output/document.pdf and
+# output/outline.pdf from the build database, also if the session was up to date.
 pdf:
-	$(ISABELLE) build -d . -v $(DOCOPTS) $(SESSION)
-	test -f $(PDF) -a -f $(OUTLINE) || $(ISABELLE) document -d . -O output $(VARIANTS) $(SESSION)
+	$(ISABELLE) build -d . -v $(SESSION)
+	$(ISABELLE) document -d . -O output $(VARIANTS) $(SESSION)
 
 regression:
 	$(ISABELLE) build -d . -c -v $(SESSION)
