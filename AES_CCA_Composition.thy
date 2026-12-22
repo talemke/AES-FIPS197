@@ -408,7 +408,11 @@ text \<open>The locale @{text forgery_attempts} has four parameters. The distrib
   The oracle @{text verify_oracle} is the oracle of the game with several attempts. It answers
   encryption queries. It takes forgery attempts and gives no answer to them. A flag in its state
   records whether an attempt was valid. The game @{text ctxts_game} returns this flag. In the game
-  @{text ctxt_game}, the result of the adversary is the only attempt.\<close>
+  @{text ctxt_game}, the result of the adversary is the only attempt.
+
+  \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> instantiates the locale for AEAD modes, and
+  \<^latex>\<open>Section~\ref{sec:mac-attempts}\<close> for MACs. \<^latex>\<open>Section~\ref{sec:library-notions}\<close>
+  instantiates it for Encrypt-then-MAC through the locale @{text cca_composition} below.\<close>
 
 locale forgery_attempts =
   fixes keys :: "'k spmf"

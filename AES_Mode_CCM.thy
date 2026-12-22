@@ -199,6 +199,36 @@ proof -
     using h(1) by simp
 qed
 
+text \<open>The converse of correctness holds for every cipher. If decryption of a ciphertext returns a
+  payload, then encryption of this payload with the same tag length, nonce and associated data
+  gives this ciphertext. Thus decryption accepts only the ciphertexts that encryption gives. The
+  theorem needs no assumption on the parameters, because decryption checks them. Decryption removes
+  the keystreams from the encrypted payload and from the encrypted tag, and it checks the tag.
+  Encryption adds the same keystreams again.\<close>
+
+theorem ccm_encrypt_decrypt:
+  assumes "ccm_decrypt t E N A C = Some P"
+  shows "ccm_encrypt t E N A P = C"
+proof -
+  let ?p = "length C - t"
+  have h: "\<not> length C < t" "ccm_valid t N A P"
+    "P = xor_bytes (take ?p C) (ccm_keystream E N ?p)"
+    "ccm_tag t E N A P = xor_bytes (drop ?p C) (bytes_of_block (E (ccm_counter N 0)))"
+    using assms by (auto simp add: ccm_decrypt_def Let_def split: if_splits)
+  have "t \<le> 16"
+    using h(2) by (auto simp add: ccm_valid_def)
+  have ks: "?p \<le> length (ccm_keystream E N ?p)"
+    by (rule length_ccm_keystream)
+  then have lenP: "length P = ?p"
+    using h(3) by simp
+  have "xor_bytes P (ccm_keystream E N (length P)) = take ?p C"
+    unfolding lenP h(3) using ks by simp
+  moreover have "xor_bytes (ccm_tag t E N A P) (bytes_of_block (E (ccm_counter N 0))) = drop ?p C"
+    unfolding h(4) using h(1) \<open>t \<le> 16\<close> by simp
+  ultimately show ?thesis
+    by (simp add: ccm_encrypt_def)
+qed
+
 abbreviation aes_ccm_encrypt ::
     "nat \<Rightarrow> 'k::len word \<Rightarrow> byte list \<Rightarrow> byte list \<Rightarrow> byte list \<Rightarrow> byte list" where
   "aes_ccm_encrypt t \<equiv> aes_aead_encrypt (\<C>\<C>\<M> t)"
@@ -210,5 +240,9 @@ abbreviation aes_ccm_decrypt ::
 corollary aes_ccm_decrypt_encrypt:
   "ccm_valid t N A P \<Longrightarrow> aes_ccm_decrypt t key N A (aes_ccm_encrypt t key N A P) = Some P"
   by (rule aes_aead_decrypt_encrypt[OF aead_correct_ccm]) simp_all
+
+corollary aes_ccm_encrypt_decrypt:
+  "aes_ccm_decrypt t key N A C = Some P \<Longrightarrow> aes_ccm_encrypt t key N A P = C"
+  by (simp add: aes_aead_decrypt_def aes_aead_encrypt_def ccm_def ccm_encrypt_decrypt)
 
 end \<comment> \<open>end-theory \<open>AES_Mode_CCM\<close>\<close>

@@ -31,7 +31,7 @@ text \<open>\<^latex>\<open>\label{sec:prp-bounds}\<close>The standard assumptio
   a uniformly random key.\<close>
 
 theory AES_PRP_Bounds
-  imports AES_CMAC_PRF AES_IND_CCA AES_Library_Notions AES_EtM_CTR_CMAC
+  imports AES_MAC_Attempts AES_IND_CCA AES_Library_Notions AES_EtM_CTR_CMAC
 begin \<comment> \<open>begin-theory \<open>AES_PRP_Bounds\<close>\<close>
 
 context block_cipher
@@ -117,6 +117,38 @@ corollary cbc_ind_cpa_ftg_prp:
   by (rule ftg_advantage_le[where B = "\<lambda>R. prp_advantage (cpa_reduction cbc_gpv len R)
         + 2 * ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128", OF assms(1,2,3,4,5,6,7)])
     (rule order_trans[OF cbc_ind_cpa_prp], assumption, assumption, simp add: algebra_simps)
+
+text \<open>The same bounds hold under the interface @{text "ftg_\<I> len"} of
+  \<^latex>\<open>Section~\ref{sec:library-notions}\<close>.\<close>
+
+corollary ctr_ind_cpa_ftg_WT_prp:
+  fixes q1 q2 :: nat
+  assumes "ftg_\<I> len \<turnstile>g \<A>1 \<surd>" and "\<And>c \<sigma>. length (snd c) = n \<Longrightarrow> ftg_\<I> len \<turnstile>g \<A>2 c \<sigma> \<surd>"
+    and "n \<le> len" and "len \<le> 2 ^ 128"
+    and "interaction_any_bounded_by \<A>1 q1" and "\<And>c \<sigma>. interaction_any_bounded_by (\<A>2 c \<sigma>) q2"
+    and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
+  shows "ind_cpa.advantage key_gen (rand_iv_encrypt \<C>\<T>\<R>) (\<lambda>m. length m = n) (\<A>1, \<A>2)
+    \<le> prp_advantage (cpa_reduction ctr_gpv len (ftg_lr_reduction n (\<A>1, \<A>2)))
+      + 2 * len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128 + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128"
+  by (rule ftg_advantage_le_\<I>[where B = "\<lambda>R. prp_advantage (cpa_reduction ctr_gpv len R)
+        + 2 * len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128 + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128",
+        OF length_ctr_encrypt assms(1) _ assms(3,5-8)])
+    (rule assms(2), assumption, rule order_trans[OF ctr_ind_cpa_prp[OF _ _ assms(4)]], assumption,
+      assumption, simp add: algebra_simps)
+
+corollary cbc_ind_cpa_ftg_WT_prp:
+  fixes q1 q2 :: nat
+  assumes "ftg_\<I> len \<turnstile>g \<A>1 \<surd>" and "\<And>c \<sigma>. length (snd c) = n \<Longrightarrow> ftg_\<I> len \<turnstile>g \<A>2 c \<sigma> \<surd>"
+    and "n \<le> len"
+    and "interaction_any_bounded_by \<A>1 q1" and "\<And>c \<sigma>. interaction_any_bounded_by (\<A>2 c \<sigma>) q2"
+    and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
+  shows "ind_cpa.advantage key_gen (rand_iv_encrypt \<C>\<B>\<C>) (\<lambda>m. length m = n) (\<A>1, \<A>2)
+    \<le> prp_advantage (cpa_reduction cbc_gpv len (ftg_lr_reduction n (\<A>1, \<A>2)))
+      + 2 * ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128"
+  by (rule ftg_advantage_le_\<I>[where B = "\<lambda>R. prp_advantage (cpa_reduction cbc_gpv len R)
+        + 2 * ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128", OF length_cbc_encrypt assms(1) _ assms(3-7)])
+    (rule assms(2), assumption, rule order_trans[OF cbc_ind_cpa_prp], assumption, assumption,
+      simp add: algebra_simps)
 
 text \<open>The reduction for \<^latex>\<open>\texttt{CBC-MAC}\<close> makes at most @{text len} queries for each of the
   @{text q} messages of at most @{text len} blocks (lemma @{text cbc_mac_reduction_bounded}).
@@ -245,6 +277,44 @@ proof -
     by (rule prp_step[OF b l o]) (auto simp: power2_eq_square algebra_simps)
   then show ?thesis
     by (simp add: field_simps)
+qed
+
+text \<open>With several forgery attempts, the number @{text "q\<^sub>v"} of attempts multiplies the bounds of
+  @{text cbc_mac_upf_prp} and @{text cmac_upf_prp}, as in \<^latex>\<open>Section~\ref{sec:mac-attempts}\<close>.\<close>
+
+theorem cbc_mac_upfs_prp:
+  assumes "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> len"
+    and "\<And>x y. V x \<Longrightarrow> V y \<Longrightarrow> prefix x y \<Longrightarrow> x = y"
+    and "interaction_bounded_by isl \<A> q" and "interaction_bounded_by (Not \<circ> isl) \<A> qv"
+    and "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
+  shows "upfs_advantage \<C>\<B>\<C>\<M>\<A>\<C> V \<A>
+    \<le> qv * (prp_advantage (mac_reduction cbc_mac_gpv V (upf_reduction V (upfs_reduction qv \<A>)))
+        + 2 * ((q + 1) * len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128)"
+proof (rule order_trans[OF upfs_le_upf[OF assms(4)]])
+  show "real qv * upf_advantage \<C>\<B>\<C>\<M>\<A>\<C> V (upfs_reduction qv \<A>)
+    \<le> real qv * (prp_advantage (mac_reduction cbc_mac_gpv V (upf_reduction V (upfs_reduction qv \<A>)))
+        + 2 * ((real q + 1) * real len)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128)"
+    by (rule mult_qv_le, rule cbc_mac_upf_prp[OF _ _ upfs_reduction_bounded[OF assms(3)]
+          upfs_reduction_lossless[OF assms(5)]]) (use assms(1,2) in auto)
+qed
+
+theorem cmac_upfs_prp:
+  assumes "0 < len"
+    and "interaction_bounded_by isl \<A> q" and "interaction_bounded_by (Not \<circ> isl) \<A> qv"
+    and "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"
+  shows "upfs_advantage \<C>\<M>\<A>\<C> (\<lambda>m. length m \<le> 16 * len) \<A>
+    \<le> qv * (prp_advantage
+          (cmac_reduction (\<lambda>m. length m \<le> 16 * len)
+            (upf_reduction (\<lambda>m. length m \<le> 16 * len) (upfs_reduction qv \<A>)))
+        + 2 * ((q + 1) * len + 1)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128)"
+proof (rule order_trans[OF upfs_le_upf[OF assms(3)]])
+  show "real qv * upf_advantage \<C>\<M>\<A>\<C> (\<lambda>m. length m \<le> 16 * len) (upfs_reduction qv \<A>)
+    \<le> real qv * (prp_advantage
+          (cmac_reduction (\<lambda>m. length m \<le> 16 * len)
+            (upf_reduction (\<lambda>m. length m \<le> 16 * len) (upfs_reduction qv \<A>)))
+        + 2 * ((real q + 1) * real len + 1)\<^sup>2 / 2 ^ 128 + 1 / 2 ^ 128)"
+    by (rule mult_qv_le, rule cmac_upf_prp[OF assms(1) upfs_reduction_bounded[OF assms(2)]
+          upfs_reduction_lossless[OF assms(4)]])
 qed
 
 text \<open>The oracle version of \<^latex>\<open>\texttt{CCM}\<close> makes at most @{const ccm_cost} queries for one

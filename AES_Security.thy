@@ -233,6 +233,10 @@ text \<open>The results of this section relate the notions as follows.
       \<^latex>\<open>\texttt{CCM}\<close> is \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close>. Each of these
       statements has the collision term of its theorem.
     \<^item> A MAC that is a \<^latex>\<open>\texttt{PRF}\<close> is unforgeable (@{text prf_imp_upf}).
+    \<^item> Let an adversary against a MAC make at most @{text "q\<^sub>v"} forgery attempts. Then its
+      advantage is at most @{text "q\<^sub>v"} times the advantage of a reduction with one attempt
+      (@{text upfs_le_upf}). For \<^latex>\<open>\texttt{CBC-MAC}\<close> and \<^latex>\<open>\texttt{CMAC}\<close>, this gives
+      @{text cbc_mac_upfs} and @{text cmac_upfs}.
     \<^item> If a mode is \<^latex>\<open>\texttt{IND-CPA}\<close> and a MAC is unforgeable, then their Encrypt-then-MAC
       composition is \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close> (@{text etm_ind_cpa},
       @{text etm_int_ctxt}). Therefore it is \<^latex>\<open>\texttt{IND-CCA}\<close> in the game of the library by
@@ -240,7 +244,7 @@ text \<open>The results of this section relate the notions as follows.
       \<^latex>\<open>Section~\ref{sec:library-notions}\<close>). For \<^latex>\<open>\texttt{CTR}\<close> with
       \<^latex>\<open>\texttt{CMAC}\<close>, this gives @{text ctr_cmac_ind_cca}
       (\<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close>).
-    \<^item> Let an adversary against an AEAD mode have @{text "q\<^sub>v"} forgery attempts. Then its
+    \<^item> Let an adversary against an AEAD mode make at most @{text "q\<^sub>v"} forgery attempts. Then its
       \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage is at most @{text "q\<^sub>v"} times the advantage of a
       reduction with one attempt (@{text aead_int_ctxts_le_ctxt}). For \<^latex>\<open>\texttt{CCM}\<close>,
       this gives @{text ccm_int_ctxts}. For an adversary that terminates, the advantage does
@@ -252,9 +256,10 @@ text \<open>The results of this section relate the notions as follows.
     \<^item> In the find-then-guess \<^latex>\<open>\texttt{IND-CPA}\<close> game of the library, the adversary chooses
       two messages. It gets the encryption of one of them as its only challenge
       (\<^latex>\<open>Section~\ref{sec:library-notions}\<close>). The advantage in this game is equal to a
-      left-or-right advantage (@{text ind_cpa_ftg_eq_lr}). Therefore the bounds for
-      \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CBC}\<close> also hold in that game (@{text ctr_ind_cpa_ftg},
-      @{text cbc_ind_cpa_ftg}).\<close>
+      left-or-right advantage (@{text ind_cpa_ftg_eq_lr_WT}, and the special case
+      @{text ind_cpa_ftg_eq_lr}). Therefore the bounds for \<^latex>\<open>\texttt{CTR}\<close> and
+      \<^latex>\<open>\texttt{CBC}\<close> also hold in that game (@{text ctr_ind_cpa_ftg_WT},
+      @{text cbc_ind_cpa_ftg_WT}, @{text ctr_ind_cpa_ftg}, @{text cbc_ind_cpa_ftg}).\<close>
 
 
 subsection \<open>Proof Method\<close>
@@ -374,6 +379,11 @@ text \<open>\<^latex>\<open>\label{sec:crypthol}\<close>The games are written in
       the state @{text s} answers a query that @{text \<I>} admits only with answers that @{text \<I>}
       admits. @{text "outs_gpv \<I> \<A>"} is the set of the queries that @{text \<A>} can send if all
       answers are answers that @{text \<I>} admits.
+    \<^item> @{text "\<I> \<turnstile>g \<A> \<surd>"} states that @{text \<A>} sends only queries that @{text \<I>} admits, if
+      it gets only answers that @{text \<I>} admits. CryptHOL calls such an @{text \<A>} well-typed
+      for @{text \<I>}. @{text "outs_\<I> \<I>"} is the set of the queries
+      that @{text \<I>} admits. @{text "responses_\<I> \<I> x"} is the set of the answers that @{text \<I>}
+      admits for the query @{text x}.
 
   \<^emph>\<open>Random functions and bad events.\<close>
     \<^item> @{text random_oracle} is a lazily sampled random function. Its state is the partial map
@@ -1260,9 +1270,9 @@ text \<open>The game admits a single forgery attempt. For @{text "q\<^sub>v"} at
   A weaker bound follows from the theorem above: @{text "q\<^sub>v"} attempts succeed with at most
   @{text "q\<^sub>v"} times the probability of one attempt. Lemma @{text upf.advantage_advantage1} of
   \<^citet>\<open>LSB17\<close> proves this for their game, which has no predicate @{text V}. The proof uses their
-  theory @{text Guessing_Many_One}. \<^latex>\<open>Section~\ref{sec:cca-composition}\<close> instantiates that theory
-  for the forgery attempts against an encryption scheme. The instance for @{text upf_game} is not
-  formalized here.\<close>
+  theory @{text Guessing_Many_One}. \<^latex>\<open>Section~\ref{sec:mac-attempts}\<close> proves this bound for a
+  game with several attempts and the predicate @{text V} (theorem @{text upfs_le_upf}). This proof
+  also uses that theory.\<close>
 
 text \<open>\<^latex>\<open>\texttt{CBC-MAC}\<close> is a pseudo-random function on every prefix-free set of nonempty
   messages of at most @{text len} blocks (theorem @{text cbc_mac_prf} in

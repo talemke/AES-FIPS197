@@ -77,11 +77,11 @@ definition ftg_lr_reduction :: "nat \<Rightarrow>
    })"
 
 text \<open>The next lemmas are auxiliary results for the reduction. Let two oracles agree on the
-  queries that an interface admits. Then they give related executions for a program that makes
-  only admitted queries (lemma @{text exec_gpv_oracle_bisim_WT}). The reduction wraps every query
-  of the adversary into a left-or-right query of two equal messages. The resulting oracle is
-  related to the encryption oracle of the library for the queries of at most @{text len}
-  blocks.\<close>
+  queries that an interface admits, and let both give only answers that the interface admits.
+  Then they give related executions for a program that makes only admitted queries (lemma
+  @{text exec_gpv_oracle_bisim_WT}). The reduction wraps every query of the adversary into a
+  left-or-right query of two equal messages. The resulting oracle is related to the encryption
+  oracle of the library for the queries of at most @{text len} blocks.\<close>
 
 lemma exec_gpv_oracle_bisim_WT:
   assumes "X s1 s2" and "\<I> \<turnstile>g gpv \<surd>"
@@ -125,9 +125,6 @@ proof (rule WT_gpv_outs_gpvI)
   finally show "outs_gpv (\<I>_uniform S UNIV) g \<subseteq> outs_\<I> (\<I>_uniform S UNIV)" by simp
 qed
 
-lemma WT_callee_uniform_UNIV: "\<I>_uniform S UNIV \<turnstile>c orc \<surd>"
-  by (rule WT_calleeI) simp
-
 definition ftg_lr_inline_oracle :: "('iv::finite, block) block_mode \<Rightarrow> nat \<Rightarrow> 'key \<Rightarrow> bool \<Rightarrow>
     unit \<times> unit \<Rightarrow> block list \<Rightarrow> (('iv \<times> block list) \<times> unit \<times> unit) spmf" where
   "ftg_lr_inline_oracle M len k b = (\<lambda>(s', s) y. map_spmf (\<lambda>((x, s'), s). (x, s', s))
@@ -145,7 +142,8 @@ lemma ftg_lr_inline_oracle_rel:
       intro!: rel_spmf_bind_reflI)
 
 lemma ftg_inline_exec_rel:
-  assumes "outs_gpv \<I>_full g \<subseteq> {m. length m \<le> len}"
+  assumes "\<I> \<turnstile>g g \<surd>" and "outs_\<I> \<I> \<subseteq> {m. length m \<le> len}"
+    and "\<And>m iv. m \<in> outs_\<I> \<I> \<Longrightarrow> (iv, mode_encrypt M (cipher k) iv m) \<in> responses_\<I> \<I> m"
   shows "rel_spmf (\<lambda>(a, s1) (b, s2). a = fst b)
     (exec_gpv (ind_cpa.encrypt_oracle (rand_iv_encrypt M) k) g ())
     (exec_gpv (lr_oracle M len k b) (inline ftg_enc_callee g ()) ())"
@@ -153,13 +151,32 @@ proof -
   have "rel_spmf (\<lambda>(a, s1) (b, s2). a = b \<and> True)
     (exec_gpv (ind_cpa.encrypt_oracle (rand_iv_encrypt M) k) g ())
     (exec_gpv (ftg_lr_inline_oracle M len k b) g ((), ()))"
-    by (rule exec_gpv_oracle_bisim_WT[where \<I> = "\<I>_uniform {m. length m \<le> len} UNIV"])
-      (simp_all add: WT_gpv_uniform_of_outs_full[OF assms] WT_callee_uniform_UNIV,
-        rule rel_spmf_mono[OF ftg_lr_inline_oracle_rel], simp_all)
+  proof (rule exec_gpv_oracle_bisim_WT[where \<I> = \<I>, OF _ assms(1)])
+    show "\<I> \<turnstile>c ind_cpa.encrypt_oracle (rand_iv_encrypt M) k s1 \<surd>" for s1
+      by (rule WT_calleeI)
+        (auto simp add: ind_cpa.encrypt_oracle_def rand_iv_encrypt_def intro: assms(3))
+    show "\<I> \<turnstile>c ftg_lr_inline_oracle M len k b s2 \<surd>" for s2
+      using assms(2)
+      by (intro WT_calleeI)
+        (auto simp add: ftg_lr_inline_oracle_def ftg_enc_callee_def lr_oracle_def subset_iff
+          intro: assms(3) split: if_splits)
+    show "rel_spmf (\<lambda>(a, s1') (b, s2'). a = b \<and> True)
+        (ind_cpa.encrypt_oracle (rand_iv_encrypt M) k s1 x) (ftg_lr_inline_oracle M len k b s2 x)"
+      if "x \<in> outs_\<I> \<I>" for s1 s2 x
+      unfolding unit_eq[of s1] by (rule ftg_lr_inline_oracle_rel) (use that assms(2) in auto)
+  qed simp
   thus ?thesis
     unfolding exec_gpv_inline ftg_lr_inline_oracle_def[symmetric] spmf_rel_map
     by (rule rel_spmf_mono) (auto simp add: split_def)
 qed
+
+text \<open>The set @{text "ftg_answers M m"} holds the answers that the encryption oracle of the library
+  can give to the query @{text m}. Each answer is an initial value and the encryption of
+  @{text m} under this value and a key of the key generator.\<close>
+
+definition ftg_answers :: "('iv::finite, block) block_mode \<Rightarrow> block list \<Rightarrow>
+    ('iv \<times> block list) set" where
+  "ftg_answers M m = {(iv, mode_encrypt M (cipher k) iv m) | iv k. k \<in> set_spmf key_gen}"
 
 text \<open>The game of the library and the left-or-right game of the reduction are the same
   experiment. In both games, the hidden bit selects the first message of the pair if it is set,
@@ -169,18 +186,28 @@ text \<open>The game of the library and the left-or-right game of the reduction 
 
 lemma ftg_game_eq:
   fixes \<A>1 :: "((block list \<times> block list) \<times> 's, block list, 'iv::finite \<times> block list) gpv"
-  assumes "outs_gpv \<I>_full \<A>1 \<subseteq> {m. length m \<le> len}"
-    and "\<And>c \<sigma>. outs_gpv \<I>_full (\<A>2 c \<sigma>) \<subseteq> {m. length m \<le> len}"
+  assumes "\<I> \<turnstile>g \<A>1 \<surd>"
+    and "\<And>m c \<sigma>. length m = n \<Longrightarrow> c \<in> ftg_answers M m \<Longrightarrow> \<I> \<turnstile>g \<A>2 c \<sigma> \<surd>"
+    and "outs_\<I> \<I> \<subseteq> {m. length m \<le> len}"
+    and "\<And>m. m \<in> outs_\<I> \<I> \<Longrightarrow> ftg_answers M m \<subseteq> responses_\<I> \<I> m"
     and "n \<le> len"
   shows "ind_cpa.ind_cpa key_gen (rand_iv_encrypt M) (\<lambda>m. length m = n) (\<A>1, \<A>2)
     = ind_cpa_game M len (ftg_lr_reduction n (\<A>1, \<A>2))"
   unfolding ind_cpa.ind_cpa_def ind_cpa_game_def ftg_lr_reduction_def spmf_rel_eq[symmetric]
     Let_def prod.case exec_gpv_bind bind_spmf_assoc
-proof (intro rel_spmf_bind_reflI, rule rel_spmf_bindI[OF ftg_inline_exec_rel[OF assms(1)]])
+proof (intro rel_spmf_bind_reflI, rule rel_spmf_bindI[OF ftg_inline_exec_rel[OF assms(1,3)]])
+  fix k b m iv
+  assume "k \<in> set_spmf key_gen" and "m \<in> outs_\<I> \<I>"
+  then show "(iv, mode_encrypt M (cipher k) iv m) \<in> responses_\<I> \<I> m"
+    using assms(4) by (fastforce simp add: ftg_answers_def)
+next
   fix k b
   fix p :: "((block list \<times> block list) \<times> 's) \<times> unit"
   fix q :: "(((block list \<times> block list) \<times> 's) \<times> unit) \<times> unit"
-  assume rel: "(case p of (a, s1) \<Rightarrow> \<lambda>(b, s2). a = fst b) q"
+  assume k: "k \<in> set_spmf key_gen" and rel: "(case p of (a, s1) \<Rightarrow> \<lambda>(b, s2). a = fst b) q"
+  have resp: "(iv, mode_encrypt M (cipher k) iv m) \<in> responses_\<I> \<I> m"
+    if "m \<in> outs_\<I> \<I>" for m iv
+    using assms(4)[OF that] k by (auto simp add: ftg_answers_def)
   obtain m0 m1 \<sigma> u where p: "p = (((m0, m1), \<sigma>), u)" by (metis prod.exhaust)
   obtain u1 u2 where q: "q = ((((m0, m1), \<sigma>), u1), u2)"
     using rel by (cases q) (auto simp add: p)
@@ -198,7 +225,7 @@ proof (intro rel_spmf_bind_reflI, rule rel_spmf_bindI[OF ftg_inline_exec_rel[OF 
           else lift_spmf coin_spmf) xa) xa) xc) \<bind> (\<lambda>(b', _). return_spmf (b' = b)))"
   proof (cases "length m0 = n \<and> length m1 = n")
     case True
-    hence le: "length m0 \<le> len" "length m0 = length m1" using assms(3) by auto
+    hence le: "length m0 \<le> len" "length m0 = length m1" using assms(5) by auto
     let ?m = "if b then m0 else m1"
     have lhs: "exec_gpv (ind_cpa.encrypt_oracle (rand_iv_encrypt M) k)
         (lift_spmf (rand_iv_encrypt M k ?m) \<bind> (\<lambda>cipher. \<A>2 cipher \<sigma>)) ()
@@ -219,13 +246,19 @@ proof (intro rel_spmf_bind_reflI, rule rel_spmf_bindI[OF ftg_inline_exec_rel[OF 
           \<bind> (\<lambda>(b', _). return_spmf (b' = b))))"
     proof (rule rel_spmf_bind_reflI)
       fix c
+      assume "c \<in> set_spmf (rand_iv_encrypt M k ?m)"
+      then have "c \<in> ftg_answers M ?m"
+        using k by (auto simp add: rand_iv_encrypt_def ftg_answers_def)
+      then have WT2: "\<I> \<turnstile>g \<A>2 c \<sigma> \<surd>"
+        using True by (intro assms(2)[of ?m]) auto
       show "rel_spmf (=)
         (exec_gpv (ind_cpa.encrypt_oracle (rand_iv_encrypt M) k) (\<A>2 c \<sigma>) ()
           \<bind> (\<lambda>(guess, _). return_spmf (guess = b)))
         (exec_gpv (lr_oracle M len k b) (inline ftg_enc_callee (\<A>2 c \<sigma>) ()
           \<bind> (\<lambda>(b', _). Done b')) () \<bind> (\<lambda>(b', _). return_spmf (b' = b)))"
         by (simp only: exec_gpv_bind bind_spmf_assoc,
-            rule rel_spmf_bindI[OF ftg_inline_exec_rel[OF assms(2)]], auto split: prod.splits)
+            rule rel_spmf_bindI[OF ftg_inline_exec_rel[OF WT2 assms(3) resp]],
+            auto split: prod.splits)
     qed
     have uu: "u = ()" "u2 = ()" by simp_all
     show ?thesis
@@ -244,11 +277,33 @@ text \<open>Left-or-right security implies find-then-guess security without loss
   to the advantage of the reduction in the left-or-right game. As in that theorem, the reduction
   makes one more query, which is the query for the challenge.
 
-  The encryption oracle of the library accepts messages of every length. Therefore the theorem
-  assumes that the queries of the adversary respect the bound @{text len} of the left-or-right
-  oracle. This assumption covers every query that the adversary can make for any answer of the
-  oracle. It also covers the answers that the oracle never gives. Thus an adversary that submits
-  a received ciphertext as a query must first check its length.\<close>
+  The encryption oracle of the library accepts messages of every length. Therefore an interface
+  @{text \<I>} states the bound @{text len} of the left-or-right oracle. Each query that @{text \<I>}
+  admits has at most @{text len} blocks. For each such query @{text m}, @{text \<I>} also admits
+  every answer that the oracle can give (the set @{text "ftg_answers M m"}). The adversary must
+  make only queries that @{text \<I>} admits. The second part of the adversary must do so for every
+  challenge that the oracle can give for a message of @{text n} blocks.\<close>
+
+theorem ind_cpa_ftg_eq_lr_WT:
+  assumes "\<I> \<turnstile>g \<A>1 \<surd>"
+    and "\<And>m c \<sigma>. length m = n \<Longrightarrow> c \<in> ftg_answers M m \<Longrightarrow> \<I> \<turnstile>g \<A>2 c \<sigma> \<surd>"
+    and "outs_\<I> \<I> \<subseteq> {m. length m \<le> len}"
+    and "\<And>m. m \<in> outs_\<I> \<I> \<Longrightarrow> ftg_answers M m \<subseteq> responses_\<I> \<I> m"
+    and "n \<le> len"
+  shows "ind_cpa.advantage key_gen (rand_iv_encrypt M) (\<lambda>m. length m = n) (\<A>1, \<A>2)
+    = ind_cpa_advantage M len (ftg_lr_reduction n (\<A>1, \<A>2))"
+  by (simp add: ind_cpa.advantage_def ind_cpa_advantage_def ftg_game_eq[OF assms])
+
+text \<open>The next theorem is the case of the interface that admits the queries of at most
+  @{text len} blocks and every answer. Its assumptions cover every query that the adversary can make
+  for any answer of the oracle. This includes the answers that the oracle never gives. Thus an
+  adversary that submits a received ciphertext as a query must first check its length.
+
+  Let the mode keep the number of blocks, as \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CBC}\<close> do. Let
+  @{text \<I>} admit the queries of at most @{text len} blocks and the answers that the oracle can
+  give. With this interface, an adversary in theorem @{text ind_cpa_ftg_eq_lr_WT} needs no length
+  check, because each received ciphertext is an admitted query. The interface @{text ftg_\<I>} below is
+  such an interface.\<close>
 
 theorem ind_cpa_ftg_eq_lr:
   assumes "outs_gpv \<I>_full \<A>1 \<subseteq> {m. length m \<le> len}"
@@ -256,7 +311,45 @@ theorem ind_cpa_ftg_eq_lr:
     and "n \<le> len"
   shows "ind_cpa.advantage key_gen (rand_iv_encrypt M) (\<lambda>m. length m = n) (\<A>1, \<A>2)
     = ind_cpa_advantage M len (ftg_lr_reduction n (\<A>1, \<A>2))"
-  by (simp add: ind_cpa.advantage_def ind_cpa_advantage_def ftg_game_eq[OF assms])
+  by (rule ind_cpa_ftg_eq_lr_WT[where \<I> = "\<I>_uniform {m. length m \<le> len} UNIV"])
+    (simp_all add: WT_gpv_uniform_of_outs_full assms)
+
+text \<open>The interface @{text "ftg_\<I> len"} admits the queries of at most @{text len} blocks. For such
+  a query @{text m}, it admits every pair of an initial value and a ciphertext with the same
+  number of blocks as @{text m}. Let the mode keep the number of blocks. Then the interface admits
+  every answer that the oracle can give (lemma @{text ftg_answers_ftg_\<I>}).
+  \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CBC}\<close> keep the number of blocks (lemmas
+  @{text length_ctr_encrypt} and @{text length_cbc_encrypt}).\<close>
+
+definition ftg_\<I> :: "nat \<Rightarrow> (block list, 'iv \<times> block list) \<I>" where
+  "ftg_\<I> len = Abs_\<I> (\<lambda>m. if length m \<le> len then {(iv, c). length c = length m} else {})"
+
+lemma responses_ftg_\<I>:
+  "responses_\<I> (ftg_\<I> len) m = (if length m \<le> len then {(iv, c). length c = length m} else {})"
+  by (simp add: ftg_\<I>_def responses_\<I>.rep_eq Abs_\<I>_inverse)
+
+lemma outs_ftg_\<I>: "outs_\<I> (ftg_\<I> len) = {m. length m \<le> len}"
+  by (auto simp add: in_outs_\<I>_iff_responses_\<I> responses_ftg_\<I>)
+
+lemma ftg_answers_ftg_\<I>:
+  assumes "\<And>E iv m. length (mode_encrypt M E iv m) = length m"
+    and "m \<in> outs_\<I> (ftg_\<I> len)"
+  shows "ftg_answers M m \<subseteq> responses_\<I> (ftg_\<I> len) m"
+  using assms by (auto simp add: ftg_answers_def responses_ftg_\<I> outs_ftg_\<I>)
+
+lemma length_ctr_encrypt [simp]: "length (mode_encrypt \<C>\<T>\<R> E iv m) = length m"
+proof -
+  have "length (ctr_crypt E c m) = length m" for c
+    by (induct m arbitrary: c) simp_all
+  then show ?thesis by (simp add: ctr_def)
+qed
+
+lemma length_cbc_encrypt [simp]: "length (mode_encrypt \<C>\<B>\<C> E iv m) = length m"
+proof -
+  have "length (cbc_encrypt E y m) = length m" for y
+    by (induct m arbitrary: y) (simp_all add: Let_def)
+  then show ?thesis by (simp add: cbc_def)
+qed
 
 text \<open>The reduction makes one query for each query of the adversary and at most one query for
   the challenge. It terminates if both parts of the adversary terminate. Therefore the theorems of
@@ -306,10 +399,37 @@ proof -
       (auto split: prod.splits if_splits intro!: lossless_bind_gpvI inl2)
 qed
 
-text \<open>The next lemma is the common step of the corollaries. Let a bound @{text B} hold for the
+text \<open>The next lemmas are the common step of the corollaries. Let a bound @{text B} hold for the
   left-or-right advantage of every adversary that terminates and makes at most
   @{text "q\<^sub>1 + q\<^sub>2 + 1"} queries. Then the value of @{text B} for the reduction bounds the
-  advantage in the game of the library.\<close>
+  advantage in the game of the library. Lemma @{text ftg_advantage_le_WT} has the assumptions of
+  theorem @{text ind_cpa_ftg_eq_lr_WT}, and lemma @{text ftg_advantage_le} has those of theorem
+  @{text ind_cpa_ftg_eq_lr}. Lemma @{text ftg_advantage_le_\<I>} uses the interface
+  @{text ftg_\<I>}.\<close>
+
+lemma ftg_advantage_le_WT:
+  fixes q1 q2 :: nat
+  assumes "\<I> \<turnstile>g \<A>1 \<surd>"
+    and "\<And>m c \<sigma>. length m = n \<Longrightarrow> c \<in> ftg_answers M m \<Longrightarrow> \<I> \<turnstile>g \<A>2 c \<sigma> \<surd>"
+    and "outs_\<I> \<I> \<subseteq> {m. length m \<le> len}"
+    and "\<And>m. m \<in> outs_\<I> \<I> \<Longrightarrow> ftg_answers M m \<subseteq> responses_\<I> \<I> m"
+    and "n \<le> len"
+    and "interaction_any_bounded_by \<A>1 q1" and "\<And>c \<sigma>. interaction_any_bounded_by (\<A>2 c \<sigma>) q2"
+    and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
+    and "\<And>\<R>. interaction_any_bounded_by \<R> (enat (q1 + q2 + 1)) \<Longrightarrow> lossless_gpv \<I>_full \<R>
+      \<Longrightarrow> ind_cpa_advantage M len \<R> \<le> B \<R>"
+  shows "ind_cpa.advantage key_gen (rand_iv_encrypt M) (\<lambda>m. length m = n) (\<A>1, \<A>2)
+    \<le> B (ftg_lr_reduction n (\<A>1, \<A>2))"
+proof -
+  have bnd: "interaction_any_bounded_by (ftg_lr_reduction n (\<A>1, \<A>2)) (enat (q1 + q2 + 1))"
+    using ftg_lr_reduction_bounded[OF assms(6,7)] by (simp add: one_enat_def)
+  have "ind_cpa.advantage key_gen (rand_iv_encrypt M) (\<lambda>m. length m = n) (\<A>1, \<A>2)
+    = ind_cpa_advantage M len (ftg_lr_reduction n (\<A>1, \<A>2))"
+    by (rule ind_cpa_ftg_eq_lr_WT[OF assms(1-5)])
+  also have "\<dots> \<le> B (ftg_lr_reduction n (\<A>1, \<A>2))"
+    by (rule assms(10)[OF bnd ftg_lr_reduction_lossless[OF assms(8,9)]])
+  finally show ?thesis .
+qed
 
 lemma ftg_advantage_le:
   fixes q1 q2 :: nat
@@ -322,16 +442,26 @@ lemma ftg_advantage_le:
       \<Longrightarrow> ind_cpa_advantage M len \<R> \<le> B \<R>"
   shows "ind_cpa.advantage key_gen (rand_iv_encrypt M) (\<lambda>m. length m = n) (\<A>1, \<A>2)
     \<le> B (ftg_lr_reduction n (\<A>1, \<A>2))"
-proof -
-  have bnd: "interaction_any_bounded_by (ftg_lr_reduction n (\<A>1, \<A>2)) (enat (q1 + q2 + 1))"
-    using ftg_lr_reduction_bounded[OF assms(4,5)] by (simp add: one_enat_def)
-  have "ind_cpa.advantage key_gen (rand_iv_encrypt M) (\<lambda>m. length m = n) (\<A>1, \<A>2)
-    = ind_cpa_advantage M len (ftg_lr_reduction n (\<A>1, \<A>2))"
-    by (rule ind_cpa_ftg_eq_lr[OF assms(1,2,3)])
-  also have "\<dots> \<le> B (ftg_lr_reduction n (\<A>1, \<A>2))"
-    by (rule assms(8)[OF bnd ftg_lr_reduction_lossless[OF assms(6,7)]])
-  finally show ?thesis .
-qed
+  by (rule ftg_advantage_le_WT[where \<I> = "\<I>_uniform {m. length m \<le> len} UNIV", OF _ _ _ _
+        assms(3-8)]) (simp_all add: WT_gpv_uniform_of_outs_full assms(1,2))
+
+lemma ftg_advantage_le_\<I>:
+  fixes q1 q2 :: nat
+  assumes "\<And>E iv m. length (mode_encrypt M E iv m) = length m"
+    and "ftg_\<I> len \<turnstile>g \<A>1 \<surd>" and "\<And>c \<sigma>. length (snd c) = n \<Longrightarrow> ftg_\<I> len \<turnstile>g \<A>2 c \<sigma> \<surd>"
+    and "n \<le> len"
+    and "interaction_any_bounded_by \<A>1 q1" and "\<And>c \<sigma>. interaction_any_bounded_by (\<A>2 c \<sigma>) q2"
+    and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
+    and "\<And>\<R>. interaction_any_bounded_by \<R> (enat (q1 + q2 + 1)) \<Longrightarrow> lossless_gpv \<I>_full \<R>
+      \<Longrightarrow> ind_cpa_advantage M len \<R> \<le> B \<R>"
+  shows "ind_cpa.advantage key_gen (rand_iv_encrypt M) (\<lambda>m. length m = n) (\<A>1, \<A>2)
+    \<le> B (ftg_lr_reduction n (\<A>1, \<A>2))"
+proof (rule ftg_advantage_le_WT[OF assms(2) _ _ _ assms(4-9)])
+  fix m c \<sigma>
+  assume "length m = n" and "c \<in> ftg_answers M m"
+  then show "ftg_\<I> len \<turnstile>g \<A>2 c \<sigma> \<surd>"
+    by (intro assms(3)) (auto simp add: ftg_answers_def assms(1))
+qed (simp_all add: outs_ftg_\<I> ftg_answers_ftg_\<I> assms(1))
 
 corollary ctr_ind_cpa_ftg:
   fixes q1 q2 :: nat
@@ -360,6 +490,40 @@ corollary cbc_ind_cpa_ftg:
   by (rule ftg_advantage_le[where B = "\<lambda>R. cipher_prf.advantage (cpa_reduction cbc_gpv len R)
         + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128", OF assms(1,2,3,4,5,6,7)])
     (rule order_trans[OF cbc_ind_cpa], assumption, assumption, simp add: algebra_simps)
+
+text \<open>The next two corollaries give the same bounds under the interface @{text "ftg_\<I> len"}. The
+  first part of the adversary must send only queries of at most @{text len} blocks, if it gets
+  only answers that the interface admits. The second part must do so for every challenge of
+  @{text n} blocks. Thus the adversary can submit a received ciphertext as a query without a check
+  of its length.\<close>
+
+corollary ctr_ind_cpa_ftg_WT:
+  fixes q1 q2 :: nat
+  assumes "ftg_\<I> len \<turnstile>g \<A>1 \<surd>" and "\<And>c \<sigma>. length (snd c) = n \<Longrightarrow> ftg_\<I> len \<turnstile>g \<A>2 c \<sigma> \<surd>"
+    and "n \<le> len" and "len \<le> 2 ^ 128"
+    and "interaction_any_bounded_by \<A>1 q1" and "\<And>c \<sigma>. interaction_any_bounded_by (\<A>2 c \<sigma>) q2"
+    and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
+  shows "ind_cpa.advantage key_gen (rand_iv_encrypt \<C>\<T>\<R>) (\<lambda>m. length m = n) (\<A>1, \<A>2)
+    \<le> cipher_prf.advantage (cpa_reduction ctr_gpv len (ftg_lr_reduction n (\<A>1, \<A>2)))
+      + 2 * len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128"
+  by (rule ftg_advantage_le_\<I>[where B = "\<lambda>R. cipher_prf.advantage (cpa_reduction ctr_gpv len R)
+        + 2 * len * (q1 + q2 + 1)\<^sup>2 / 2 ^ 128", OF length_ctr_encrypt assms(1) _ assms(3,5-8)])
+    (rule assms(2), assumption, rule order_trans[OF ctr_ind_cpa[OF _ _ assms(4)]], assumption,
+      assumption, simp)
+
+corollary cbc_ind_cpa_ftg_WT:
+  fixes q1 q2 :: nat
+  assumes "ftg_\<I> len \<turnstile>g \<A>1 \<surd>" and "\<And>c \<sigma>. length (snd c) = n \<Longrightarrow> ftg_\<I> len \<turnstile>g \<A>2 c \<sigma> \<surd>"
+    and "n \<le> len"
+    and "interaction_any_bounded_by \<A>1 q1" and "\<And>c \<sigma>. interaction_any_bounded_by (\<A>2 c \<sigma>) q2"
+    and "lossless_gpv \<I>_full \<A>1" and "\<And>c \<sigma>. lossless_gpv \<I>_full (\<A>2 c \<sigma>)"
+  shows "ind_cpa.advantage key_gen (rand_iv_encrypt \<C>\<B>\<C>) (\<lambda>m. length m = n) (\<A>1, \<A>2)
+    \<le> cipher_prf.advantage (cpa_reduction cbc_gpv len (ftg_lr_reduction n (\<A>1, \<A>2)))
+      + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128"
+  by (rule ftg_advantage_le_\<I>[where B = "\<lambda>R. cipher_prf.advantage (cpa_reduction cbc_gpv len R)
+        + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 128", OF length_cbc_encrypt assms(1) _ assms(3-7)])
+    (rule assms(2), assumption, rule order_trans[OF cbc_ind_cpa], assumption, assumption,
+      simp add: algebra_simps)
 
 subsubsection \<open>IND-CCA of Encrypt-then-MAC\<close>
 
