@@ -111,3 +111,22 @@ jobs:
           path: output/outline-${{ matrix.isabelle }}.pdf
           archive: false
           if-no-files-found: error
+
+  # The archive is the folder for the AFP submission. git archive packs only the tracked files of
+  # the commit, so the archive holds no ignored file. The job runs only after both builds pass.
+  archive:
+    name: Submission Archive
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pack the AFP Entry
+        run: git archive --format=zip --output=AES.zip HEAD AES
+
+      - name: Upload Archive
+        uses: actions/upload-artifact@v7
+        with:
+          path: AES.zip
+          archive: false
+          if-no-files-found: error
