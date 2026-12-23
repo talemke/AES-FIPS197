@@ -11,9 +11,9 @@ text \<open>\<^latex>\<open>\label{sec:vectors}\<close>This appendix checks the 
   \<^citep>\<open>"FIPS197-2001"\<close>. The edition of 2023 replaced that appendix by a reference to the
   example values of NIST.
 
-  Each check is by evaluation \<^citep>\<open>HN10\<close>. For the vectors of Appendix C, the round-by-round
-  values of the cipher and of the inverse cipher are checked. The trace of the equivalent inverse
-  cipher is not checked, because this document does not define that variant.
+  Each check is by evaluation. For the vectors of Appendix C, the round-by-round values of the
+  cipher and of the inverse cipher are checked. The trace of the equivalent inverse cipher is not
+  checked, because this document does not define that variant.
 
   The appendix also checks one design criterion of the S-box by evaluation: the S-box has no
   fixed point and no opposite fixed point (\<^latex>\<open>Section~\ref{sec:sbox-fixed}\<close>).
@@ -106,8 +106,8 @@ text \<open>\<^latex>\<open>\label{sec:sbox-fixed}\<close>A fixed point of the S
   for this purpose \<^citep>\<open>DR02\<close>.
 
   The property is checked for all 256 bytes by evaluation (lemma @{text byte_facts}), so it
-  relies on the code generator \<^citep>\<open>HN10\<close>. It is not derived algebraically. It documents
-  this design criterion, and no other proof uses it.\<close>
+  relies on the code generator. It is not derived algebraically. It documents this design
+  criterion, and no other proof uses it.\<close>
 
 lemma all_bytes:
   assumes "list_all P (map of_nat [0..<256])"

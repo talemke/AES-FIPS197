@@ -7,9 +7,9 @@ text \<open>\<^latex>\<open>\label{sec:mode-vectors}\<close>This appendix checks
     \<^item> \<^latex>\<open>\texttt{CMAC}\<close> against the examples for SP 800-38B \<^citep>\<open>"SP800-38B"\<close>;
     \<^item> \<^latex>\<open>\texttt{CCM}\<close> against SP 800-38C \<^citep>\<open>\<open>Appendix C\<close> in "SP800-38C"\<close>.
 
-  Each check is by evaluation \<^citep>\<open>HN10\<close>, as in \<^latex>\<open>Appendix~\ref{sec:vectors}\<close>. It uses
-  the functions for AES of \<^latex>\<open>Section~\ref{sec:modes}\<close>. Therefore it covers the cipher and
-  the mode together.
+  Each check is by evaluation, as in \<^latex>\<open>Appendix~\ref{sec:vectors}\<close>. It uses the functions
+  for AES of \<^latex>\<open>Section~\ref{sec:modes}\<close>. Therefore it covers the cipher and the mode
+  together.
 
   The evaluation represents natural numbers and integers by the integers of the target language
   (theory @{text Code_Target_Numeral}). The default representation is a list of bits. With that

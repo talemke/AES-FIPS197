@@ -546,9 +546,9 @@ The security results are subject to the following limitations:
   Theorem \texttt{ind\_cpa\_ftg\_eq\_lr\_WT} assumes it only after the answers that the oracle can
   give. The corollaries for \texttt{CTR} and \texttt{CBC} exist in both forms.
 \item Evaluation validates the specifications of AES and of the modes against the examples of the
-  standards. These checks trust the code generator of Isabelle. The checks of the modes also trust
-  its mapping of numbers to the integers of the target language. All checks are in
-  Appendices~\ref{sec:vectors} and~\ref{sec:mode-vectors}, and no theorem outside these
+  standards. These checks trust the code generator of Isabelle \citep{HN10}. The checks of the
+  modes also trust its mapping of numbers to the integers of the target language. All checks are
+  in Appendices~\ref{sec:vectors} and~\ref{sec:mode-vectors}, and no theorem outside these
   appendices depends on them. \texttt{CBC-MAC} has no standard examples.
 \item The security theorems use lemmas of CryptHOL whose proofs apply the local typedef rule of
   Types-To-Sets \citep{KP19}. This rule is an extension of the logic of Isabelle/HOL. No theory
