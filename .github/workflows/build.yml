@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A release that is saved as a draft first gives no "created" event. "published" covers both a
+  # direct release and a draft that is published later.
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -17,11 +21,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - isabelle: Isabelle2025-2
-            afp: afp-2026-10-16
-          - isabelle: Isabelle2026
-            afp: afp-2026-12-04
+        # A release is built with Isabelle2026 only. Every other event uses both versions.
+        include: >-
+          ${{ fromJSON(github.event_name == 'release'
+          && '[{"isabelle": "Isabelle2026", "afp": "afp-2026-12-04"}]'
+          || '[{"isabelle": "Isabelle2025-2", "afp": "afp-2026-10-16"},
+          {"isabelle": "Isabelle2026", "afp": "afp-2026-12-04"}]') }}
     container:
       image: makarius/isabelle:${{ matrix.isabelle }}_X11_Latex
       options: --user root
@@ -130,3 +135,42 @@ jobs:
           path: AES.zip
           archive: false
           if-no-files-found: error
+
+  # A published release gets three assets: the two PDFs of its Isabelle2026 build and the archive.
+  # The job packs the archive again from the same commit, so it has the same content as the
+  # artifact of the job above.
+  release:
+    name: Release Assets
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pack the AFP Entry
+        run: git archive --format=zip --output=AES.zip HEAD AES
+
+      - name: Download the Document
+        uses: actions/download-artifact@v8
+        with:
+          name: document-Isabelle2026.pdf
+          path: pdf
+
+      - name: Download the Outline
+        uses: actions/download-artifact@v8
+        with:
+          name: outline-Isabelle2026.pdf
+          path: pdf
+
+      - name: Name the PDFs as in the Session
+        run: |
+          mv "$(find pdf -type f -name 'document-Isabelle2026.pdf')" document.pdf
+          mv "$(find pdf -type f -name 'outline-Isabelle2026.pdf')" outline.pdf
+
+      - name: Attach the Files to the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" document.pdf outline.pdf AES.zip --clobber
