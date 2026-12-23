@@ -1,7 +1,7 @@
 ISABELLE ?= isabelle
 SESSION  := AES
 LOGIC    := CryptHOL
-THEORIES := $(wildcard AES*.thy)
+THEORIES := $(wildcard $(SESSION)/*.thy)
 VARIANTS := -o "document_variants=document:outline=/proof,/ML"
 
 .PHONY: pdf regression jedit clean
