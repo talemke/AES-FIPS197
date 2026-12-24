@@ -98,10 +98,13 @@ jobs:
           -o "document_variants=document:outline=/proof,/ML"
           AES
 
+      # The option document_output is relative to the folder of the session, so the build writes
+      # the PDFs to AES/output.
       - name: Name the PDFs after the Isabelle Version
         run: |
-          mv output/document.pdf "output/document-${{ matrix.isabelle }}.pdf"
-          mv output/outline.pdf "output/outline-${{ matrix.isabelle }}.pdf"
+          mkdir -p output
+          mv AES/output/document.pdf "output/document-${{ matrix.isabelle }}.pdf"
+          mv AES/output/outline.pdf "output/outline-${{ matrix.isabelle }}.pdf"
 
       - name: Upload Document
         uses: actions/upload-artifact@v7
