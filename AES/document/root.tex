@@ -594,6 +594,11 @@ following points:
   encryption for every valid input.
 \item The encryption function of \texttt{CCM} does not check that its input is valid. SP~800-38C
   requires valid input. The games answer only the valid encryption queries.
+\item SP~800-38C limits the cipher to $2^{61}$ invocations under one key
+  (Section~\ref{sec:mode-ccm}). The games keep no count of the invocations over all queries. The
+  theorems bound them only through the number $q$ of queries and the limit $\ell$ for one query.
+  Therefore a system must enforce the limit of the recommendation itself. At
+  $q \cdot \ell = 2^{61}$, the collision term $(q \cdot \ell)^2/2^{129}$ is $2^{-7}$.
 \end{itemize}
 
 The trusted base and the relation to implementations are as follows:

@@ -29,7 +29,8 @@ text \<open>\<^latex>\<open>\label{sec:mode-ccm}\<close>\<^latex>\<open>\texttt{
   Therefore the payload has fewer than @{text "2\<^sup>8\<^sup>(\<^sup>1\<^sup>5\<^sup>-\<^sup>|\<^sup>N\<^sup>|\<^sup>)"} bytes. The associated data has
   fewer than @{text "2\<^sup>6\<^sup>4"} bytes. The nonce must not repeat under one key
   \<^citep>\<open>\<open>Section 5.3\<close> in "SP800-38C"\<close>. The recommendation also limits the number of cipher
-  invocations under one key to @{text "2\<^sup>6\<^sup>1"} \<^citep>\<open>\<open>Section 5.1\<close> in "SP800-38C"\<close>.
+  invocations under one key to @{text "2\<^sup>6\<^sup>1"} \<^citep>\<open>\<open>Section 5.1\<close> in "SP800-38C"\<close>, and
+  the games do not enforce this limit (\<^latex>\<open>Section~\ref{sec:limitations}\<close>).
 
   A short tag is a trade-off. A forgery attempt succeeds with probability about
   @{text "1/2\<^sup>8\<^sup>t"}. This is the last term of @{text ccm_int_ctxt}
