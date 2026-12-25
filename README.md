@@ -6,6 +6,36 @@ This repository contains a formalization of the [Advanced Encryption Standard (A
 - Specifications of the confidentiality modes ECB, CBC and CTR, the message authentication codes CBC-MAC and CMAC, and the authenticated encryption mode CCM. They follow NIST SP 800-38A, SP 800-38B and SP 800-38C, and ISO/IEC 9797-1 for CBC-MAC.
 - Game-based security proofs for the modes in the [CryptHOL](https://isa-afp.org/entries/CryptHOL.html) framework. The theorems are concrete bounds. For ECB, the session proves an attack.
 
+## Abstract
+
+> [!NOTE]
+> This document presents a formalization of the Advanced Encryption Standard (AES) and of six block
+> cipher modes of operation. It proves the security of five modes relative to the security of the block cipher.
+> For ECB, it proves an attack.
+> 
+> The first part gives an executable specification of AES for keys of 128, 192 and 256 bits. The
+> specification follows FIPS 197. A proof shows that decryption inverts encryption, and evaluation validates
+> the specification against the tables and the examples of the standard.
+>
+> The second part specifies the confidentiality modes ECB, CBC and CTR, the message authentication
+> codes CBC-MAC and CMAC, and the authenticated encryption mode CCM. The specifications follow the NIST
+> recommendations SP 800-38A, 800-38B and 800-38C, and ISO/IEC 9797-1 for CBC-MAC. Proofs show that
+> decryption inverts encryption for ECB, CBC, CTR and CCM.
+>
+> The third part establishes the security of the modes with game-based proofs in the CryptHOL
+> framework. The proved security properties are the classical results of the literature on these modes.
+>
+> The security theorems for the modes are concrete bounds, which hold for every adversary that
+> terminates. Each bound contains the advantage of one or two explicitly constructed adversaries against
+> the block cipher as a pseudo-random function. It also contains explicit terms in the number and the length
+> of the queries. These terms bound the probability of a collision and, for the notions with forgery attempts,
+> of a guessed tag. Corollaries give the bounds relative to the block cipher as a pseudo-random permutation,
+> with an additional term. Generic results, for example on the Encrypt-then-MAC composition, bound an
+> advantage by the advantages against the components.
+>
+> The proofs hold for every block cipher on 128-bit blocks. They are instantiated for AES with all three
+> key lengths. The formalization is intended as a foundation for the verification of implementations.
+
 ## Assumptions and Limitations
 
 - The security theorems are relative to the block cipher. Each bound contains the advantage of an adversary against the cipher as a pseudo-random function or as a pseudo-random permutation This is the only cryptographic assumption, and it is not proven for AES.
