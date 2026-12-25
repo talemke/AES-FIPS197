@@ -13,9 +13,11 @@
 \usepackage{amssymb,amsmath}
 \usepackage{booktabs,tabularx}
 
-\usepackage[natbibapa]{apacite}
+\usepackage[round]{natbib}
 
 \usepackage{pdfsetup}
+% The DOIs of the reference list are links to the resolver.
+\newcommand{\doi}[1]{doi:\,\href{https://doi.org/#1}{\nolinkurl{#1}}}
 \urlstyle{rm}
 \isabellestyle{literalunderscore}
 
@@ -766,7 +768,6 @@ mode. Thus the assumption is plausible if $\mathcal{A}$ is efficient.
 
 The following extensions are left to future work:
 \begin{itemize}
-\item refinement proofs for implementations, which are the intended use of the specifications;
 \item the mode \texttt{GCM} \citep{SP800-38D}, and \texttt{CTR} and \texttt{CBC} with a nonce in
   place of a random initialization vector;
 \item privacy as indistinguishability from random strings for \texttt{CTR}, \texttt{CBC} and
@@ -781,7 +782,7 @@ The following extensions are left to future work:
 
 \phantomsection
 \addcontentsline{toc}{section}{\refname}
-\bibliographystyle{apacite}
+\bibliographystyle{abbrvnat}
 \bibliography{root}
 \clearpage
 
