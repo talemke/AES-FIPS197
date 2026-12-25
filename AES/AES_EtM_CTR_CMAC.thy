@@ -1,9 +1,8 @@
 subsection \<open>Encrypt-then-MAC with CTR and CMAC\<close>
 
 text \<open>\<^latex>\<open>\label{sec:etm-ctr-cmac}\<close>This subsection instantiates the Encrypt-then-MAC
-  composition of \<^latex>\<open>Section~\ref{sec:etm}\<close> with two modes of this document. The
-  confidentiality mode is \<^latex>\<open>\texttt{CTR}\<close> with a random counter block. The MAC is
-  \<^latex>\<open>\texttt{CMAC}\<close>. The two modes have independent keys.
+  composition of \<^latex>\<open>Section~\ref{sec:etm}\<close> with two modes of this document: \<^latex>\<open>\texttt{CMAC}\<close> and
+  \<^latex>\<open>\texttt{CTR}\<close> with a random counter block. The two modes have independent keys.
 
   The MAC of the composition takes a pair of an initial value and a ciphertext.
   \<^latex>\<open>\texttt{CMAC}\<close> takes a byte string. Therefore the composition applies
@@ -71,12 +70,11 @@ qed
 context block_cipher
 begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
-text \<open>The adversary makes at most @{text q} encryption queries and at most @{text "q\<^sub>v"}
-  decryption queries. The decryption of the composition rejects a ciphertext of more than
-  @{text n} blocks. The first two terms of the bound are the terms of @{text ctr_ind_cpa}. The
-  factor @{text "q\<^sub>v"} multiplies the terms of @{text cmac_upf} for @{text q} messages of at most
-  @{text "n + 1"} blocks. The assumption @{text "n \<le> 2\<^sup>1\<^sup>2\<^sup>8"} is the assumption of
-  @{text ctr_ind_cpa}.\<close>
+text \<open>In the theorem, the adversary makes at most @{text q} encryption queries and at most
+  @{text "q\<^sub>v"} decryption queries. Decryption in the composition rejects a ciphertext of more than
+  @{text n} blocks. The first two terms of the bound are the terms of @{text ctr_ind_cpa}, and the
+  assumption @{text "n \<le> 2\<^sup>1\<^sup>2\<^sup>8"} also comes from that theorem. The factor @{text "q\<^sub>v"} multiplies
+  the terms of @{text cmac_upf} for @{text q} messages of at most @{text "n + 1"} blocks.\<close>
 
 theorem ctr_cmac_ind_cca:
   assumes "interaction_bounded_by isl \<A> q" and "interaction_bounded_by (Not \<circ> isl) \<A> qv"
@@ -140,11 +138,10 @@ proof -
 qed
 
 text \<open>The direct bound needs a reduction from the composition with several forgery attempts to
-  the MAC with several attempts. The reduction @{text etm_upfs_reduction} encrypts with its own
+  the MAC with several attempts. This reduction, @{text etm_upfs_reduction}, encrypts with its own
   key of the mode, as @{text etm_upf_reduction} does. It asks its tag oracle for the tag of each
-  ciphertext. It submits each decryption query of the adversary as a forgery attempt. The
-  function @{text f} encodes the pair of an initial value and a ciphertext as an input of the
-  MAC.\<close>
+  ciphertext, and it submits each decryption query of the adversary as a forgery attempt. The
+  function @{text f} encodes the pair of an initial value and a ciphertext as an input of the MAC.\<close>
 
 definition etm_upfs_callee :: "('iv::finite, block) block_mode \<Rightarrow> nat \<Rightarrow>
     ('iv \<times> block list \<Rightarrow> 'm) \<Rightarrow> 'key \<Rightarrow> unit \<Rightarrow> block list + 'iv \<times> block list \<times> 't \<Rightarrow>
@@ -205,8 +202,8 @@ next
     by (rule gen_lossless_bind_gpvI[OF inl]) simp
 qed
 
-text \<open>The next lemmas compare the game of the composition with the game @{text upfs_game}
-  against the reduction, for fixed keys. The state of the reduction holds the encodings of the
+text \<open>For fixed keys, the following lemmas compare the game of the composition with
+  @{text upfs_game} against the reduction. The state of the reduction holds the encodings of the
   pairs that it asked for. They are the encodings of the pairs of the answers of the encryption
   oracle. Each answer has the correct tag of its pair. For this, the mode must produce only
   ciphertexts whose encodings satisfy @{text V}.
@@ -311,8 +308,8 @@ proof -
 qed
 
 text \<open>The game @{text upfs_game} against the reduction samples the key of the MAC first, and the
-  reduction then samples the key of the mode. The next lemma states the two samplings in the
-  order of the composition.\<close>
+  reduction then samples the key of the mode. Lemma @{text etm_upfs_game_eq} states the two
+  samplings in the order of the composition.\<close>
 
 lemma etm_upfs_game_eq:
   "upfs_game T V (etm_upfs_reduction M len f \<A>) = bind_spmf key_gen (\<lambda>ke. bind_spmf key_gen (\<lambda>km.
@@ -368,10 +365,9 @@ proof -
 qed
 
 text \<open>The direct bound for \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CMAC}\<close> combines
-  @{text etm_ind_cca_ctxts}, @{text etm_int_ctxts} and @{text cmac_upfs_direct}. The first two
-  terms are the terms of @{text ctr_cmac_ind_cca}. The reduction against \<^latex>\<open>\texttt{CMAC}\<close>
-  makes at most @{text "q + q\<^sub>v"} queries of at most @{text "n + 1"} blocks. The number
-  @{text "q\<^sub>v"} multiplies only the term @{text "1 / 2 ^ 128"}.\<close>
+  @{text etm_ind_cca_ctxts}, @{text etm_int_ctxts} and @{text cmac_upfs_direct}. Its first two terms
+  are the terms of @{text ctr_cmac_ind_cca}. The reduction against \<^latex>\<open>\texttt{CMAC}\<close> makes at most
+  @{text "q + q\<^sub>v"} queries of at most @{text "n + 1"} blocks.\<close>
 
 theorem ctr_cmac_ind_cca_direct:
   assumes "interaction_bounded_by isl \<A> q" and "interaction_bounded_by (Not \<circ> isl) \<A> qv"

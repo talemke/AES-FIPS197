@@ -2,15 +2,15 @@ subsection \<open>Composition Step for IND-CCA\<close>
 
 text \<open>\<^latex>\<open>\label{sec:cca-composition}\<close>This subsection proves the step from \<^latex>\<open>\texttt{IND-CPA}\<close> and
   \<^latex>\<open>\texttt{INT-CTXT}\<close> to \<^latex>\<open>\texttt{IND-CCA}\<close> once, for a general encryption oracle. The step is
-  the theorem of \<^citet>\<open>\<open>Theorem 3.1\<close> in BN00\<close>. This document has two instances. The first instance is
-  an AEAD mode with a nonce (\<^latex>\<open>Section~\ref{sec:ind-cca}\<close>). The second instance is the
-  Encrypt-then-MAC composition with a random initial value (\<^latex>\<open>Section~\ref{sec:library-notions}\<close>).
+  the theorem of \<^citet>\<open>\<open>Theorem 3.1\<close> in BN00\<close>. This document has two instances: an AEAD mode with a
+  nonce (\<^latex>\<open>Section~\ref{sec:ind-cca}\<close>) and the Encrypt-then-MAC composition with a random initial
+  value (\<^latex>\<open>Section~\ref{sec:library-notions}\<close>).
 
-  The proof has two steps. Step 1 bounds the \<^latex>\<open>\texttt{IND-CCA}\<close> advantage by the sum of two
-  values. The first value is the \<^latex>\<open>\texttt{IND-CPA}\<close> advantage of a first reduction. The second
-  value is the probability that a second reduction wins a game with several forgery attempts. Step
-  2 reduces several attempts to one with the factor @{text "q\<^sub>v"}, which bounds the number of
-  decryption queries. \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> gives the idea of the proof.\<close>
+  The proof has two steps. Step 1 bounds the \<^latex>\<open>\texttt{IND-CCA}\<close> advantage by a sum of two terms.
+  The terms are the \<^latex>\<open>\texttt{IND-CPA}\<close> advantage of a first reduction and the probability that a
+  second reduction wins a game with several forgery attempts. Step 2 reduces several attempts to one
+  with the factor @{text "q\<^sub>v"}, which bounds the number of decryption queries.
+  \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> gives the idea of the proof.\<close>
 
 theory AES_CCA_Composition
   imports AES_Security Game_Based_Crypto.Guessing_Many_One
@@ -18,11 +18,14 @@ begin \<comment> \<open>begin-theory \<open>AES_CCA_Composition\<close>\<close>
 
 subsubsection \<open>Reductions from Several Forgery Attempts to One\<close>
 
-text \<open>The reduction from several attempts to one is @{text "guessing_many_one.reduction"} of
-  the library \<^citep>\<open>LSB17\<close>. It runs the adversary in a form that can stop.
-  Each answer is optional, and the answer @{text None} stops the adversary. The following
-  interface describes these answers. It admits @{text None} and every answer that the original
-  interface admits.\<close>
+text \<open>The reduction from several attempts to one is @{text "guessing_many_one.reduction"} of the
+  library \<^citep>\<open>LSB17\<close>. The library calls a forgery attempt a guess. The reduction chooses an index
+  below @{text "q\<^sub>v"} uniformly at random. It runs the adversary up to the forgery attempt with this
+  index, stops it there and returns this attempt as its forgery.
+
+  For this purpose, the reduction runs the adversary in a form that can stop. Each answer is
+  optional, and the answer @{text None} stops the adversary. The following interface describes these
+  answers. It admits @{text None} and every answer that the original interface admits.\<close>
 
 context includes \<I>.lifting begin \<comment> \<open>begin-context\<close>
 
@@ -94,10 +97,10 @@ proof (induction rule: lossless_gpv_induct)
     by (rule lossless_gpvI) (use lossless_gpv(1,3) in auto)
 qed
 
-text \<open>The instances need the next lemmas on this reduction. The reduction makes at most as many
-  queries as the adversary makes encryption queries. It terminates for every answer if the
-  adversary terminates for the answers that its interface admits. The reduction chooses an index
-  below @{text "q\<^sub>v"}. Therefore its termination also needs @{text "0 < q\<^sub>v"}.\<close>
+text \<open>The instances need the following facts about this reduction. It makes at most as many queries
+  as the adversary makes encryption queries. It terminates for every answer if the adversary
+  terminates for the answers that its interface admits. Because it chooses an index below
+  @{text "q\<^sub>v"}, its termination also needs @{text "0 < q\<^sub>v"}.\<close>
 
 lemma interaction_bounded_by_reduction_oracle:
   "interaction_bounded_by (\<lambda>_. True) (guessing_many_one.reduction_oracle s x) (if isl x then 1
@@ -187,10 +190,9 @@ next
     by (rule gen_lossless_bind_gpvI[OF inl]) (auto split: prod.split)
 qed
 
-text \<open>The next lemma is a step in the proofs of the theorems with the factor @{text "q\<^sub>v"}. An
-  inequality that holds for a positive number @{text "q\<^sub>v"} stays true after the multiplication
-  with @{text "q\<^sub>v"}. For @{text "q\<^sub>v = 0"}, both sides are 0. Therefore these theorems do not
-  assume @{text "0 < q\<^sub>v"}.\<close>
+text \<open>The theorems with the factor @{text "q\<^sub>v"} use the following step. An inequality that holds
+  for a positive number @{text "q\<^sub>v"} stays true after the multiplication with @{text "q\<^sub>v"}. For
+  @{text "q\<^sub>v = 0"}, both sides are 0. Therefore these theorems do not assume @{text "0 < q\<^sub>v"}.\<close>
 
 lemma mult_qv_le:
   fixes qv :: nat
@@ -208,20 +210,22 @@ qed
 
 subsubsection \<open>Reductions of the Composition\<close>
 
-text \<open>An adversary of the \<^latex>\<open>\texttt{IND-CCA}\<close> game has two oracles. The first oracle takes
-  left-or-right queries. The second oracle takes decryption queries. Three reductions run such an
-  adversary.
+text \<open>An adversary of the \<^latex>\<open>\texttt{IND-CCA}\<close> game has two oracles: one for left-or-right queries
+  and one for decryption queries. Three reductions run such an adversary.
 
-  The reductions have two parameters. The predicate @{text fwd} holds for the left-or-right
-  queries that the first reduction forwards. The function @{text sel} maps the hidden bit and a
-  left-or-right query to an encryption query. It returns @{text None} for a query that is not
-  admissible.
+  The reductions have two parameters:
+    \<^item> The predicate @{text fwd} holds for the left-or-right queries that the first reduction
+      forwards.
+    \<^item> The function @{text sel} maps the hidden bit and a left-or-right query to an encryption query.
+      It returns @{text None} for a query that is not admissible.
 
-  The first reduction plays the \<^latex>\<open>\texttt{IND-CPA}\<close> game. It forwards the left-or-right queries
-  that satisfy @{text fwd} and answers every decryption query with @{text None}. The second
-  reduction chooses the hidden bit itself. It answers the left-or-right queries with its
-  encryption oracle and submits every decryption query as a forgery attempt. The third reduction
-  is the second reduction followed by the reduction from several attempts to one.\<close>
+  The reductions do the following:
+    \<^item> The first reduction plays the \<^latex>\<open>\texttt{IND-CPA}\<close> game. It forwards the left-or-right queries
+      that satisfy @{text fwd} and answers every decryption query with @{text None}.
+    \<^item> The second reduction chooses the hidden bit itself. It answers the left-or-right queries with
+      its encryption oracle and submits every decryption query as a forgery attempt.
+    \<^item> The third reduction is the second reduction followed by the reduction from several attempts to
+      one.\<close>
 
 definition cca_cpa_callee :: "('lr \<Rightarrow> bool) \<Rightarrow> unit \<Rightarrow> 'lr + 'd \<Rightarrow>
     (('c option + 'm option) \<times> unit, 'lr, 'c option) gpv" where
@@ -279,10 +283,10 @@ proof -
     by (simp add: cca_cpa_reduction_def)
 qed
 
-text \<open>The next lemma bounds the interaction of the second reduction. It holds for every
-  predicate @{text Q} on truth values. The predicate @{text "Q \<circ> isl"} selects the encryption
-  queries for @{text "Q = id"} and the decryption queries for @{text "Q = Not"}. Thus a bound on
-  the queries of one kind of the adversary is also a bound for the second reduction.
+text \<open>Lemma @{text bounded_cca_ctxts_reduction} bounds the interaction of the second reduction for
+  every predicate @{text Q} on truth values. The predicate @{text "Q \<circ> isl"} selects the encryption
+  queries for @{text "Q = id"} and the decryption queries for @{text "Q = Not"}. Thus a bound on the
+  queries of one kind of the adversary is also a bound for the second reduction.
 
   The proof uses two facts. A bound on a gpv followed by a computation without queries is a
   bound on the composition. Also, @{const inline} multiplies the bound on the adversary with the
@@ -317,7 +321,7 @@ next
     by (rule gen_lossless_bind_gpvI[OF inl]) simp
 qed
 
-text \<open>The next two lemmas combine these results for the third reduction.\<close>
+text \<open>For the third reduction, two lemmas combine these results.\<close>
 
 lemma bounded_cca_ctxt_reduction:
   assumes "interaction_bounded_by isl \<A> q"
@@ -336,8 +340,8 @@ lemma lossless_cca_ctxt:
 text \<open>A fourth reduction is for a second form of the game with several attempts. In this form, the
   oracle answers each forgery attempt with a verdict, which is a truth value. The reduction runs
   an adversary of this form in the game without answers. It forwards every query and answers every
-  forgery attempt with the verdict @{text False}. The next two lemmas bound its queries and show
-  that it terminates.\<close>
+  forgery attempt with the verdict @{text False}. Two lemmas bound its queries and show that it
+  terminates.\<close>
 
 definition verdict_callee :: "unit \<Rightarrow> 'q + 'd \<Rightarrow>
     (('c option + bool) \<times> unit, 'q + 'd, 'c option + unit) gpv" where
@@ -374,11 +378,11 @@ qed
 
 subsubsection \<open>Games of the Composition\<close>
 
-text \<open>The next definition and the two lemmas after it are tools for the proofs. The oracle
-  @{text inline_oracle} runs the callee of a reduction with an oracle. Its state is the pair of
-  the two states. The first lemma moves a reduction from the adversary into the oracle. The second
-  lemma is for two oracles whose states are related after each step. Then two functions that agree
-  on related states give the same distribution.\<close>
+text \<open>The proofs use one definition and two lemmas as tools. The oracle @{text inline_oracle} runs
+  the callee of a reduction with an oracle, and its state is the pair of the two states. The first
+  lemma moves a reduction from the adversary into the oracle. The second lemma is for two oracles
+  whose states are related after each step. Then two functions that agree on related states give the
+  same distribution.\<close>
 
 definition inline_oracle :: "('s \<Rightarrow> 'x \<Rightarrow> ('y \<times> 's) spmf) \<Rightarrow>
     ('t \<Rightarrow> 'q \<Rightarrow> ('r \<times> 't, 'x, 'y) gpv) \<Rightarrow> 't \<times> 's \<Rightarrow> 'q \<Rightarrow> ('r \<times> 't \<times> 's) spmf" where
@@ -400,14 +404,17 @@ lemma map_exec_gpv_bisim:
   by (rule rel_spmf_mono[OF exec_gpv_oracle_bisim'[where X = X, OF assms(1,2)]])
     (auto simp add: assms(3))
 
-text \<open>The locale @{text forgery_attempts} has four parameters. The distribution @{text keys} gives
-  the key. The encryption oracle @{text enc} has a state, and @{text init} is its initial state.
-  The function @{text dec} decrypts an input in a state. It returns @{text None} if the input is
-  not a valid forgery in this state. The only assumption is that the encryption oracle terminates.
+text \<open>The locale @{text forgery_attempts} has four parameters:
+    \<^item> The distribution @{text keys} gives the key.
+    \<^item> The encryption oracle @{text enc} has a state, and @{text init} is its initial state.
+    \<^item> The function @{text dec} decrypts an input in a state. It returns @{text None} if the input is
+      not a valid forgery in this state.
+
+  The only assumption is that the encryption oracle terminates.
 
   The oracle @{text verify_oracle} is the oracle of the game with several attempts. It answers
-  encryption queries. It takes forgery attempts and gives no answer to them. A flag in its state
-  records whether an attempt was valid. The game @{text ctxts_game} returns this flag. In the game
+  encryption queries, but it gives no answer to a forgery attempt. A flag in its state records
+  whether an attempt was valid, and the game @{text ctxts_game} returns this flag. In the game
   @{text ctxt_game}, the result of the adversary is the only attempt.
 
   \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> instantiates the locale for AEAD modes, and
@@ -442,8 +449,8 @@ definition ctxt_game :: "('d, 'q, 'c option) gpv \<Rightarrow> bool spmf" where
    }"
 
 text \<open>Lemma @{thm [source] guessing_many_one.many_single_reduction} of the library reduces
-  several guesses to one. The next lemma is Step 2. It is the instance of that lemma, with the
-  forgery attempts as the guesses.\<close>
+  several guesses to one. Step 2 is the instance of that lemma, with the forgery attempts as the
+  guesses.\<close>
 
 lemma ctxts_le_ctxt:
   assumes "interaction_bounded_by (Not \<circ> isl) \<A> qv"
@@ -469,9 +476,9 @@ proof -
     by (simp add: advantage_multi_def advantage_single_def multi single mult.commute)
 qed
 
-text \<open>The oracle @{text verdict_oracle} answers each forgery attempt with a verdict. The verdict
-  says whether the attempt is valid in the present state. The flag is that of
-  @{text verify_oracle}. The game @{text verdict_game} returns the flag.
+text \<open>The oracle @{text verdict_oracle} answers each forgery attempt with a verdict, which says
+  whether the attempt is valid in the present state. It sets the flag as @{text verify_oracle} does,
+  and the game @{text verdict_game} returns the flag.
 
   The two forms of the game are equal for an adversary that terminates (lemma
   @{text verdict_game_eq}). The reason is that the reduction gives a wrong verdict only for a
@@ -549,10 +556,11 @@ qed
 
 end \<comment> \<open>end-locale \<open>forgery_attempts\<close>\<close>
 
-text \<open>The locale @{text cca_composition} has four more parameters. Two of them are the
-  parameters @{text sel} and @{text fwd} of the reductions. The oracle @{text lr} is the
-  left-or-right oracle of the \<^latex>\<open>\texttt{IND-CPA}\<close> game. It can have a smaller state than the
-  encryption oracle, and @{text proj} maps the larger state to the smaller one.
+text \<open>The locale @{text cca_composition} has four more parameters:
+    \<^item> The parameters @{text sel} and @{text fwd} are those of the reductions.
+    \<^item> The oracle @{text lr} is the left-or-right oracle of the \<^latex>\<open>\texttt{IND-CPA}\<close> game. It can have
+      a smaller state than the encryption oracle.
+    \<^item> The function @{text proj} maps the larger state to the smaller one.
 
   The assumption @{text lr_proj} relates the two oracles. For a forwarded query, the oracle
   @{text lr} gives the answer of the encryption oracle to the selected query. For every other
@@ -602,11 +610,10 @@ definition cpa_game :: "(bool, 'lr, 'c option) gpv \<Rightarrow> bool spmf" wher
 
 subsubsection \<open>Until a Forgery, Decryption is Useless\<close>
 
-text \<open>The oracle @{text flag_oracle} is the \<^latex>\<open>\texttt{IND-CCA}\<close> oracle with a flag. The flag
-  records whether a decryption query was a valid forgery. The oracle @{text sim_oracle} sets the
-  flag in the same way. It answers every decryption query with @{text None}. The game
-  @{text joint_game} returns two truth values. The first value says whether the guess is correct,
-  and the second value is the flag.\<close>
+text \<open>The oracle @{text flag_oracle} is the \<^latex>\<open>\texttt{IND-CCA}\<close> oracle with a flag, which records
+  whether a decryption query was a valid forgery. The oracle @{text sim_oracle} sets the flag in the
+  same way, but it answers every decryption query with @{text None}. The game @{text joint_game}
+  returns two truth values: whether the guess is correct, and the flag.\<close>
 
 definition flag_oracle :: "'k \<Rightarrow> bool \<Rightarrow> ('lr + 'd, 'c option + 'm option, 's \<times> bool) callee" where
   "flag_oracle k b = (\<lambda>(s, bad) q. map_spmf (\<lambda>(r, s'). (r, s', bad \<or> (case q of
@@ -676,11 +683,12 @@ lemma flag_sim_rel:
   by (intro rel_spmf_bind_reflI)
     (auto simp add: spmf_rel_map intro!: rel_spmf_mono[OF flag_sim_exec[OF assms]])
 
-text \<open>The next three lemmas relate the games with the flag to the games of the locale. The first
-  component of the game with @{text flag_oracle} is the \<^latex>\<open>\texttt{IND-CCA}\<close> game. The first
-  component of the game with @{text sim_oracle} is the \<^latex>\<open>\texttt{IND-CPA}\<close> game of the first
-  reduction. The second component of the game with @{text sim_oracle} is the game with several
-  attempts of the second reduction.\<close>
+text \<open>Three lemmas relate the games with the flag to the games of the locale:
+    \<^item> The first component of the game with @{text flag_oracle} is the \<^latex>\<open>\texttt{IND-CCA}\<close> game.
+    \<^item> The first component of the game with @{text sim_oracle} is the \<^latex>\<open>\texttt{IND-CPA}\<close> game of the
+      first reduction.
+    \<^item> The second component of the game with @{text sim_oracle} is the game with several attempts of
+      the second reduction.\<close>
 
 lemma cca_game_eq_flag: "cca_game \<A> = map_spmf fst (joint_game flag_oracle \<A>)"
 proof -
@@ -752,9 +760,9 @@ qed
 
 subsubsection \<open>Composition Theorem of the Locale\<close>
 
-text \<open>The next lemma is Step 1. The \<^latex>\<open>\texttt{IND-CCA}\<close> game and the
-  \<^latex>\<open>\texttt{IND-CPA}\<close> game of the first reduction are identical until a decryption query is a
-  valid forgery. The fundamental lemma of game playing gives the bound.\<close>
+text \<open>Step 1: the \<^latex>\<open>\texttt{IND-CCA}\<close> game and the \<^latex>\<open>\texttt{IND-CPA}\<close> game of the first reduction
+  are identical until a decryption query is a valid forgery. The fundamental lemma of game playing
+  gives the bound.\<close>
 
 lemma cca_le_cpa_ctxts:
   assumes "lossless_gpv (\<I>_full \<oplus>\<^sub>\<I> \<I>_full) \<A>"

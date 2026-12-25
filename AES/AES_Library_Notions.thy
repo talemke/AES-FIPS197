@@ -1,11 +1,12 @@
 subsection \<open>Results in the Games of the Library\<close>
 
-text \<open>\<^latex>\<open>\label{sec:library-notions}\<close>This subsection relates the games of this document to two
-  games of the library \<^latex>\<open>\texttt{Game\_Based\_Crypto}\<close> of game-based proofs in CryptHOL
-  \<^citep>\<open>LSB17\<close>. The first game is the find-then-guess \<^latex>\<open>\texttt{IND-CPA}\<close> game (theory
-  @{text IND_CPA}). The second game is the left-or-right \<^latex>\<open>\texttt{IND-CCA}\<close> game for
-  symmetric encryption (theory @{text IND_CCA2_sym}). The library defines these games
-  independently of this document.
+text \<open>\<^latex>\<open>\label{sec:library-notions}\<close>This subsection relates the games of this document to two games
+  of the library \<^latex>\<open>\texttt{Game\_Based\_Crypto}\<close> of game-based proofs in CryptHOL \<^citep>\<open>LSB17\<close>:
+    \<^item> the find-then-guess \<^latex>\<open>\texttt{IND-CPA}\<close> game (theory @{text IND_CPA});
+    \<^item> the left-or-right \<^latex>\<open>\texttt{IND-CCA}\<close> game for symmetric encryption (theory
+      @{text IND_CCA2_sym}).
+
+  The library defines these games independently of this document.
 
   The games of the library differ from the games of this document in three respects:
     \<^item> The encryption scheme of the library is probabilistic. It has no explicit initial value.
@@ -76,9 +77,9 @@ definition ftg_lr_reduction :: "nat \<Rightarrow>
      } else lift_spmf coin_spmf
    })"
 
-text \<open>The next lemmas are auxiliary results for the reduction. Let two oracles agree on the
-  queries that an interface admits, and let both give only answers that the interface admits.
-  Then they give related executions for a program that makes only admitted queries (lemma
+text \<open>Auxiliary results for the reduction come first. Let two oracles agree on the queries that an
+  interface admits, and let both give only answers that the interface admits. Then they give related
+  executions for a program that makes only admitted queries (lemma
   @{text exec_gpv_oracle_bisim_WT}). The reduction wraps every query of the adversary into a
   left-or-right query of two equal messages. The resulting oracle is related to the encryption
   oracle of the library for the queries of at most @{text len} blocks.\<close>
@@ -295,9 +296,9 @@ theorem ind_cpa_ftg_eq_lr_WT:
     = ind_cpa_advantage M len (ftg_lr_reduction n (\<A>1, \<A>2))"
   by (simp add: ind_cpa.advantage_def ind_cpa_advantage_def ftg_game_eq[OF assms])
 
-text \<open>The next theorem is the case of the interface that admits the queries of at most
-  @{text len} blocks and every answer. Its assumptions cover every query that the adversary can make
-  for any answer of the oracle. This includes the answers that the oracle never gives. Thus an
+text \<open>Theorem @{text ind_cpa_ftg_eq_lr} is the case of the interface that admits the queries of at
+  most @{text len} blocks and every answer. Its assumptions cover every query that the adversary can
+  make for any answer of the oracle. This includes the answers that the oracle never gives. Thus an
   adversary that submits a received ciphertext as a query must first check its length.
 
   Let the mode keep the number of blocks, as \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CBC}\<close> do. Let
@@ -317,10 +318,10 @@ theorem ind_cpa_ftg_eq_lr:
 
 text \<open>The interface @{text "ftg_\<I> len"} admits the queries of at most @{text len} blocks. For such
   a query @{text m}, it admits every pair of an initial value and a ciphertext with the same
-  number of blocks as @{text m}. Let the mode keep the number of blocks. Then the interface admits
-  every answer that the oracle can give (lemma @{text ftg_answers_ftg_\<I>}).
-  \<^latex>\<open>\texttt{CTR}\<close> and \<^latex>\<open>\texttt{CBC}\<close> keep the number of blocks (lemmas
-  @{text length_ctr_encrypt} and @{text length_cbc_encrypt}).\<close>
+  number of blocks as @{text m}. For a mode that keeps the number of blocks, the interface admits
+  every answer that the oracle can give (lemma @{text ftg_answers_ftg_\<I>}). Lemmas
+  @{text length_ctr_encrypt} and @{text length_cbc_encrypt} show this property of \<^latex>\<open>\texttt{CTR}\<close>
+  and \<^latex>\<open>\texttt{CBC}\<close>.\<close>
 
 definition ftg_\<I> :: "nat \<Rightarrow> (block list, 'iv \<times> block list) \<I>" where
   "ftg_\<I> len = Abs_\<I> (\<lambda>m. if length m \<le> len then {(iv, c). length c = length m} else {})"
@@ -400,13 +401,12 @@ proof -
       (auto split: prod.splits if_splits intro!: lossless_bind_gpvI inl2)
 qed
 
-text \<open>The next lemmas are the common step of the corollaries. Let a bound @{text B} hold for the
-  left-or-right advantage of every adversary that terminates and makes at most
-  @{text "q\<^sub>1 + q\<^sub>2 + 1"} queries. Then the value of @{text B} for the reduction bounds the
-  advantage in the game of the library. Lemma @{text ftg_advantage_le_WT} has the assumptions of
-  theorem @{text ind_cpa_ftg_eq_lr_WT}, and lemma @{text ftg_advantage_le} has those of theorem
-  @{text ind_cpa_ftg_eq_lr}. Lemma @{text ftg_advantage_le_\<I>} uses the interface
-  @{text ftg_\<I>}.\<close>
+text \<open>The corollaries share one step. Let a bound @{text B} hold for the left-or-right advantage of
+  every adversary that terminates and makes at most @{text "q\<^sub>1 + q\<^sub>2 + 1"} queries. Then the value
+  of @{text B} for the reduction bounds the advantage in the game of the library. Lemma
+  @{text ftg_advantage_le_WT} has the assumptions of theorem @{text ind_cpa_ftg_eq_lr_WT}, and lemma
+  @{text ftg_advantage_le} has those of theorem @{text ind_cpa_ftg_eq_lr}. Lemma
+  @{text ftg_advantage_le_\<I>} uses the interface @{text ftg_\<I>}.\<close>
 
 lemma ftg_advantage_le_WT:
   fixes q1 q2 :: nat
@@ -492,11 +492,11 @@ corollary cbc_ind_cpa_ftg:
         + ((q1 + q2 + 1) * len)\<^sup>2 / 2 ^ 129", OF assms(1,2,3,4,5,6,7)])
     (rule order_trans[OF cbc_ind_cpa], assumption, assumption, simp add: algebra_simps)
 
-text \<open>The next two corollaries give the same bounds under the interface @{text "ftg_\<I> len"}. The
-  first part of the adversary must send only queries of at most @{text len} blocks, if it gets
-  only answers that the interface admits. The second part must do so for every challenge of
-  @{text n} blocks. Thus the adversary can submit a received ciphertext as a query without a check
-  of its length.\<close>
+text \<open>Two more corollaries give the same bounds under the interface @{text "ftg_\<I> len"}. The first
+  part of the adversary must send only queries of at most @{text len} blocks, if it gets only
+  answers that the interface admits. The second part must do so for every challenge of @{text n}
+  blocks. Thus the adversary can submit a received ciphertext as a query without a check of its
+  length.\<close>
 
 corollary ctr_ind_cpa_ftg_WT:
   fixes q1 q2 :: nat
@@ -545,11 +545,12 @@ definition etm_checked_decrypt :: "('iv, block) block_mode \<Rightarrow>
   "etm_checked_decrypt M T V ks = (\<lambda>(iv, c, tag).
      if V (iv, c) then etm_decrypt M T ks (iv, c, tag) else None)"
 
-text \<open>The reductions below are generic reductions of
-  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. They have two parameters. The predicate
-  @{text etm_fwd} holds for the pairs of messages that the first reduction forwards. The function
-  @{text etm_sel} selects one message of such a pair by the hidden bit. It returns @{text None}
-  for a pair that the first reduction does not forward.\<close>
+text \<open>The reductions below are instances of the generic reductions of
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>, with these two parameters:
+    \<^item> The predicate @{text etm_fwd} holds for the pairs of messages that the first reduction
+      forwards.
+    \<^item> The function @{text etm_sel} selects one message of such a pair by the hidden bit. It returns
+      @{text None} for a pair that the first reduction does not forward.\<close>
 
 definition etm_fwd :: "nat \<Rightarrow> block list \<times> block list \<Rightarrow> bool" where
   "etm_fwd n = (\<lambda>(m1, m0). length m1 = n \<and> length m0 = n)"
@@ -560,14 +561,11 @@ definition etm_sel :: "nat \<Rightarrow> bool \<Rightarrow> block list \<times> 
 
 text \<open>The first reduction is @{const cca_cpa_reduction} with the predicate @{text "etm_fwd n"}. It
   plays the \<^latex>\<open>\texttt{IND-CPA}\<close> game of the composition. It forwards every pair of messages
-  of @{text n} blocks each. It answers every other left-or-right query and every decryption query
-  with @{text None}.
+  of @{text n} blocks each and answers every other left-or-right query with @{text None}.
 
-  The second reduction is @{const cca_ctxts_reduction} with the function @{text "etm_sel n"}. It
-  chooses the hidden bit, encrypts with its oracle and submits every decryption query as a
-  forgery. The third reduction is @{const cca_ctxt_reduction} with the same function. It is the
-  second reduction followed by the generic reduction from several forgery attempts to one. It is
-  an adversary of the \<^latex>\<open>\texttt{INT-CTXT}\<close> game.\<close>
+  The second and the third reduction are @{const cca_ctxts_reduction} and
+  @{const cca_ctxt_reduction} with the function @{text "etm_sel n"}. The third reduction is an
+  adversary of the \<^latex>\<open>\texttt{INT-CTXT}\<close> game.\<close>
 
 definition etm_cca_cpa_reduction :: "nat \<Rightarrow>
     (bool, block list \<times> block list + 'iv \<times> block list \<times> 't,
@@ -611,9 +609,8 @@ proof
         spmf.map_comp o_def Let_def)
 qed
 
-text \<open>The next two lemmas relate the games of the instance to the games of the theorem. The
-  first lemma is for the \<^latex>\<open>\texttt{IND-CCA}\<close> game of the library. The second lemma is for
-  the \<^latex>\<open>\texttt{INT-CTXT}\<close> game of \<^latex>\<open>Section~\ref{sec:etm}\<close>.\<close>
+text \<open>Two lemmas relate the games of the instance to those of the theorem: the \<^latex>\<open>\texttt{IND-CCA}\<close>
+  game of the library and the \<^latex>\<open>\texttt{INT-CTXT}\<close> game of \<^latex>\<open>Section~\ref{sec:etm}\<close>.\<close>
 
 lemma etm_ind_cca_advantage_eq:
   "ind_cca.advantage (pair_spmf key_gen key_gen) (etm_rand_encrypt M T)
@@ -647,11 +644,10 @@ proof -
 qed
 
 text \<open>Let the adversary terminate and make at most @{text "q\<^sub>v"} decryption queries. Then its
-  advantage in the \<^latex>\<open>\texttt{IND-CCA}\<close> game of the library is at most the sum of two values
-  \<^citep>\<open>\<open>Theorem 3.1\<close> in BN00\<close>. The first value is the \<^latex>\<open>\texttt{IND-CPA}\<close> advantage of the
-  first reduction. The second value is @{text "q\<^sub>v"} times the \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage of
-  the third reduction. \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> compares this form of the bound with
-  the bound of that theorem.\<close>
+  advantage in the \<^latex>\<open>\texttt{IND-CCA}\<close> game of the library is at most the \<^latex>\<open>\texttt{IND-CPA}\<close>
+  advantage of the first reduction plus a second term \<^citep>\<open>\<open>Theorem 3.1\<close> in BN00\<close>. This term is
+  @{text "q\<^sub>v"} times the \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage of the third reduction.
+  \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> compares this form of the bound with the bound of that theorem.\<close>
 
 theorem etm_ind_cca:
   assumes "interaction_bounded_by (Not \<circ> isl) \<A> qv"
@@ -665,11 +661,11 @@ theorem etm_ind_cca:
     etm_cca_ctxt_reduction_def etm_ind_cpa_advantage_def etm.cpa_game_def .
 
 text \<open>The theorem above multiplies the \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage by @{text "q\<^sub>v"}.
-  The next theorem keeps the game with several attempts instead. The advantage
+  Theorem @{text etm_ind_cca_ctxts} keeps the game with several attempts instead. The advantage
   @{text etm_int_ctxts_advantage} is the advantage in the game @{text ctxts_game} of the instance.
   In this game, the adversary asks for encryptions and makes forgery attempts. The game gives no
-  answer to an attempt. \<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close> bounds this advantage directly
-  by the advantage against the MAC with several attempts.\<close>
+  answer to an attempt. \<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close> bounds this advantage directly by the
+  advantage against the MAC with several attempts.\<close>
 
 definition etm_int_ctxts_advantage :: "('iv::finite, block) block_mode \<Rightarrow>
     (block, 'iv \<times> block list, 't) mac_mode \<Rightarrow> ('iv \<times> block list \<Rightarrow> bool) \<Rightarrow> nat \<Rightarrow>
@@ -719,9 +715,9 @@ proof -
 qed
 
 text \<open>The two adversaries in the bound of @{text etm_ind_cca_upf} are compositions of two
-  reductions each. The next lemmas bound the queries of the reductions of this subsection and
-  show that they terminate. Let the adversary make at most @{text q} encryption queries. Then the
-  first and the third reduction make at most @{text q} queries.
+  reductions each. The lemmas below bound the queries of the reductions of this subsection and show
+  that they terminate. Let the adversary make at most @{text q} encryption queries. Then the first
+  and the third reduction make at most @{text q} queries.
 
   The third reduction chooses one of the @{text "q\<^sub>v"} decryption queries at random. Therefore its
   termination needs @{text "0 < q\<^sub>v"}. With the lemmas of \<^latex>\<open>Section~\ref{sec:etm}\<close>, a theorem for

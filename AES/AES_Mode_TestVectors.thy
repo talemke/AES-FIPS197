@@ -33,10 +33,11 @@ unbundle bit_operations_syntax
 
 subsection \<open>ECB, CBC and CTR (SP 800-38A, Appendix F)\<close>
 
-text \<open>The next definitions give the inputs of the examples. All examples use the same four
-  plaintext blocks. The \<^latex>\<open>\texttt{CBC}\<close> examples use the initialization vector
-  @{text sp38a_iv}. The \<^latex>\<open>\texttt{CTR}\<close> examples start from the counter block
-  @{text sp38a_counter}. There is one lemma for each mode and each of the three key lengths.\<close>
+text \<open>The definitions below give the inputs of the examples. All examples use the same four
+  plaintext blocks. The \<^latex>\<open>\texttt{CBC}\<close> examples use the initialization vector @{text sp38a_iv}. The
+  \<^latex>\<open>\texttt{CTR}\<close> examples start from the counter block @{text sp38a_counter}. There is one lemma
+  for each mode and each of the three key lengths. Each lemma checks the encryption of the plaintext
+  and the decryption of the ciphertext.\<close>
 
 definition sp38a_key128 :: "128 word" where
   "sp38a_key128 = 0x2B7E151628AED2A6ABF7158809CF4F3C"
@@ -59,9 +60,8 @@ definition sp38a_iv :: block where
 definition sp38a_counter :: block where
   "sp38a_counter = 0xF0F1F2F3F4F5F6F7F8F9FAFBFCFDFEFF"
 
-text \<open>F.1: \<^latex>\<open>\texttt{ECB}\<close>. The lemma for each key length combines two checks.
-  The first check is the encryption of the plaintext (F.1.1, F.1.3, F.1.5). The second check is the
-  decryption of the ciphertext (F.1.2, F.1.4, F.1.6).\<close>
+text \<open>F.1 is for \<^latex>\<open>\texttt{ECB}\<close>, with encryption in F.1.1, F.1.3 and F.1.5 and decryption in F.1.2,
+  F.1.4 and F.1.6.\<close>
 
 lemma sp38a_F1_1_2_ecb_aes128:
   "aes_ecb_encrypt sp38a_key128 sp38a_plaintext =
@@ -94,9 +94,8 @@ lemma sp38a_F1_5_6_ecb_aes256:
   by eval
 
 
-text \<open>F.2: \<^latex>\<open>\texttt{CBC}\<close>. The lemma for each key length combines two checks.
-  The first check is the encryption of the plaintext (F.2.1, F.2.3, F.2.5). The second check is the
-  decryption of the ciphertext (F.2.2, F.2.4, F.2.6).\<close>
+text \<open>F.2 is for \<^latex>\<open>\texttt{CBC}\<close>, with encryption in F.2.1, F.2.3 and F.2.5 and decryption in F.2.2,
+  F.2.4 and F.2.6.\<close>
 
 lemma sp38a_F2_1_2_cbc_aes128:
   "aes_cbc_encrypt sp38a_key128 sp38a_iv sp38a_plaintext =
@@ -129,9 +128,8 @@ lemma sp38a_F2_5_6_cbc_aes256:
   by eval
 
 
-text \<open>F.5: \<^latex>\<open>\texttt{CTR}\<close>. The lemma for each key length combines two checks.
-  The first check is the encryption of the plaintext (F.5.1, F.5.3, F.5.5). The second check is the
-  decryption of the ciphertext (F.5.2, F.5.4, F.5.6).\<close>
+text \<open>F.5 is for \<^latex>\<open>\texttt{CTR}\<close>, with encryption in F.5.1, F.5.3 and F.5.5 and decryption in F.5.2,
+  F.5.4 and F.5.6.\<close>
 
 lemma sp38a_F5_1_2_ctr_aes128:
   "aes_ctr_encrypt sp38a_key128 sp38a_counter sp38a_plaintext =

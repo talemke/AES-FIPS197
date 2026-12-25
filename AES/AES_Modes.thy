@@ -73,8 +73,8 @@ lemma length_xor_bytes [simp]: "length (xor_bytes a b) = min (length a) (length 
 lemma xor_bytes_cancel [simp]: "length a \<le> length b \<Longrightarrow> xor_bytes (xor_bytes a b) b = a"
   by (induct a arbitrary: b) (auto simp: xor_bytes_def Suc_le_length_iff xor.assoc)
 
-text \<open>The next lemmas relate @{const blocks_of} and @{const bytes_of_block}. For a string whose
-  length is a multiple of 16, the bytes of its blocks are the string.\<close>
+text \<open>The functions @{const blocks_of} and @{const bytes_of_block} are related as follows. For a
+  string whose length is a multiple of 16, the bytes of its blocks are the string.\<close>
 
 lemma bytes_of_block_of_bytes: "length bs = 16 \<Longrightarrow> bytes_of_block (of_bytes bs :: block) = bs"
   by (rule nth_equalityI) (simp_all add: bytes_of_block_def byte_at_of_bytes)

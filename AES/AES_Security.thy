@@ -146,12 +146,10 @@ text \<open>A MAC protects the integrity and the authenticity of a message under
   to guess a uniformly random tag. This probability is @{text "1/2\<^sup>1\<^sup>2\<^sup>8"} for tags of one block
   (theorem @{text prf_imp_upf}).
 
-  \<^latex>\<open>\texttt{CBC-MAC}\<close> is not unforgeable on messages of different lengths. Let @{text t} be the
-  tag of the one-block message @{text M}. Then the two-block message @{text "M, M \<oplus> t"} has the
-  same tag @{text t} \<^citep>\<open>\<open>Section 7.8\<close> in Rog11\<close>. Lemma @{text cbc_mac_splice} in
-  \<^latex>\<open>Section~\ref{sec:mode-cbc-mac}\<close> verifies this forgery. Therefore the security theorems for
-  \<^latex>\<open>\texttt{CBC-MAC}\<close> cover only prefix-free sets of nonempty messages \<^citep>\<open>PR00\<close>. The
-  messages of one fixed positive length are such a set.
+  \<^latex>\<open>\texttt{CBC-MAC}\<close> is not unforgeable on messages of different lengths. Lemma
+  @{text cbc_mac_splice} in \<^latex>\<open>Section~\ref{sec:mode-cbc-mac}\<close> verifies a forgery. Therefore the
+  security theorems for \<^latex>\<open>\texttt{CBC-MAC}\<close> cover only prefix-free sets of nonempty messages
+  \<^citep>\<open>PR00\<close>. The messages of one fixed positive length are such a set.
 
   \<^latex>\<open>\texttt{CMAC}\<close> masks its last block to remove this restriction \<^citep>\<open>IK03\<close>. The formal games for
   MACs are defined in \<^latex>\<open>Section~\ref{sec:mac-notions}\<close>.\<close>
@@ -233,14 +231,16 @@ text \<open>The results of this section relate the notions as follows.
       \<^latex>\<open>\texttt{CCM}\<close> is \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close>. Each of these
       statements has the collision term of its theorem.
     \<^item> A MAC that is a \<^latex>\<open>\texttt{PRF}\<close> is unforgeable (@{text prf_imp_upf}).
-    \<^item> Let an adversary against a MAC make at most @{text "q\<^sub>v"} forgery attempts. Then its
-      advantage is at most @{text "q\<^sub>v"} times the advantage of a reduction with one attempt
-      (@{text upfs_le_upf}). For \<^latex>\<open>\texttt{CBC-MAC}\<close> and \<^latex>\<open>\texttt{CMAC}\<close>, this gives
-      @{text cbc_mac_upfs} and @{text cmac_upfs}. The direct bound @{text prf_imp_upfs} has the
-      factor @{text "q\<^sub>v"} only on the probability to guess a tag, and it gives
-      @{text cbc_mac_upfs_direct} and @{text cmac_upfs_direct}. For an adversary that terminates,
-      the advantage does not change if the oracle answers each attempt with a verdict
-      (@{text upfs_verdict}). Thus the direct bounds also hold in the game with verdicts
+    \<^item> Let an adversary against a MAC or an AEAD mode make at most @{text "q\<^sub>v"} forgery attempts.
+      Then its advantage (\<^latex>\<open>\texttt{INT-CTXT}\<close> for an AEAD mode) is at most @{text "q\<^sub>v"} times the
+      advantage of a reduction with one attempt (@{text upfs_le_upf},
+      @{text aead_int_ctxts_le_ctxt}). This gives @{text cbc_mac_upfs}, @{text cmac_upfs} and
+      @{text ccm_int_ctxts}. For an adversary that terminates, the advantage does not change if the
+      oracle answers each attempt with a verdict (@{text upfs_verdict},
+      @{text aead_int_ctxts_verdict}).
+    \<^item> For a MAC, the direct bound @{text prf_imp_upfs} has the factor @{text "q\<^sub>v"} only on the
+      probability to guess a tag. It gives @{text cbc_mac_upfs_direct} and @{text cmac_upfs_direct}.
+      For an adversary that terminates, the direct bounds also hold in the game with verdicts
       (@{text cbc_mac_upfs_verdict_direct}, @{text cmac_upfs_verdict_direct}).
     \<^item> If a mode is \<^latex>\<open>\texttt{IND-CPA}\<close> and a MAC is unforgeable, then their Encrypt-then-MAC
       composition is \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close> (@{text etm_ind_cpa},
@@ -251,12 +251,6 @@ text \<open>The results of this section relate the notions as follows.
       (\<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close>). The direct bound
       @{text ctr_cmac_ind_cca_direct} uses @{text etm_ind_cca_ctxts} and @{text etm_int_ctxts}
       instead.
-    \<^item> Let an adversary against an AEAD mode make at most @{text "q\<^sub>v"} forgery attempts. Then its
-      \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage is at most @{text "q\<^sub>v"} times the advantage of a
-      reduction with one attempt (@{text aead_int_ctxts_le_ctxt}). For \<^latex>\<open>\texttt{CCM}\<close>,
-      this gives @{text ccm_int_ctxts}. For an adversary that terminates, the advantage does
-      not change if the oracle answers each attempt with a verdict
-      (@{text aead_int_ctxts_verdict}).
     \<^item> If an AEAD mode is \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close>, then it is
       \<^latex>\<open>\texttt{IND-CCA}\<close> (@{text aead_ind_cca}). In particular, \<^latex>\<open>\texttt{CCM}\<close> is
       \<^latex>\<open>\texttt{IND-CCA}\<close> (@{text ccm_ind_cca}).
@@ -628,8 +622,8 @@ definition cmac_reduction ::
     "(byte list \<Rightarrow> bool) \<Rightarrow> (byte list, block) mac_adversary \<Rightarrow> bool bc_gpv" where
   "cmac_reduction V \<A> = do { (b, _) \<leftarrow> inline (cmac_callee V) \<A> None; Done b }"
 
-text \<open>The next reduction turns a forger into an adversary against the MAC as a pseudo-random
-  function. It checks the forgery with one more query.\<close>
+text \<open>The reduction @{text upf_reduction} turns a forger into an adversary against the MAC as a
+  pseudo-random function. It checks the forgery with one more query.\<close>
 
 definition upf_reduction :: "('m \<Rightarrow> bool) \<Rightarrow> ('m, 't) forger \<Rightarrow> ('m, 't) mac_adversary" where
   "upf_reduction V \<A> = do {
@@ -763,10 +757,10 @@ lemma lossless_inline_all:
   shows "lossless_gpv \<I>_full (inline callee \<A> s)"
   by (rule lossless_inline[where \<I> = \<I>_full]) (simp_all add: assms)
 
-text \<open>The next lemma is the coupling of step (B) for an interface that admits every query. It
-  is lemma @{text exec_gpv_oracle_bisim_bad} of CryptHOL with the trivial invariant.
-  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close> uses it for adversaries with two
-  oracles. For these adversaries, the interface is @{text "\<I>_full \<oplus>\<^sub>\<I> \<I>_full"}.\<close>
+text \<open>Lemma @{text exec_gpv_oracle_bisim_bad_trivial} is the coupling of step (B) for an interface
+  that admits every query. It is lemma @{text exec_gpv_oracle_bisim_bad} of CryptHOL with the
+  trivial invariant. \<^latex>\<open>Section~\ref{sec:cca-composition}\<close> uses it for adversaries with two oracles.
+  For these adversaries, the interface is @{text "\<I>_full \<oplus>\<^sub>\<I> \<I>_full"}.\<close>
 
 lemma exec_gpv_oracle_bisim_bad_trivial:
   assumes "X s1 s2" and "bad1 s1 = bad2 s2" and "\<I>_trivial \<I>"
@@ -925,8 +919,8 @@ subsection \<open>Auxiliary Lemmas\<close>
 
 text \<open>The proofs of several modes use the lemmas of this subsection.\<close>
 
-text \<open>The next lemmas are about XOR on blocks. XOR with a fixed block can be canceled. The
-  one-time pad on one block maps the uniform distribution to itself.\<close>
+text \<open>Two facts about XOR on blocks come first. XOR with a fixed block can be canceled. The one-time
+  pad on one block maps the uniform distribution to itself.\<close>
 
 lemma xor_left_cancel_block: "((x :: block) XOR a = x XOR b) \<longleftrightarrow> a = b"
   by (auto simp: bit_eq_iff bit_xor_iff)
@@ -969,11 +963,11 @@ qed
 
 subsection \<open>Block Ciphers\<close>
 
-text \<open>The locale fixes a block cipher on 128-bit blocks together with a key generator. The
-  cipher is injective for every key, and therefore a permutation of the blocks. The key generator
-  always returns a key. The attack on \<^latex>\<open>\texttt{ECB}\<close> uses both assumptions. The termination
-  of the reductions for Encrypt-then-MAC uses the second one. AES with each of its three key
-  lengths is an instance (\<^latex>\<open>Section~\ref{sec:aes-inst}\<close>).\<close>
+text \<open>The locale fixes a block cipher on 128-bit blocks together with a key generator. It has two
+  assumptions. The cipher is injective for every key, and therefore a permutation of the blocks. The
+  key generator always returns a key. The attack on \<^latex>\<open>\texttt{ECB}\<close> uses both assumptions, and the
+  termination of the reductions for Encrypt-then-MAC uses the second one. AES with each of its three
+  key lengths is an instance (\<^latex>\<open>Section~\ref{sec:aes-inst}\<close>).\<close>
 
 locale block_cipher =
   fixes key_gen :: "'key spmf"
@@ -992,8 +986,9 @@ text \<open>\<^latex>\<open>\label{sec:prf}\<close>The advantage of an adversary
   function is @{text cipher_prf.advantage}. It measures how well the adversary distinguishes the
   cipher under a random key from a random function. The advantage against the cipher as a
   pseudo-random permutation (@{text prp_advantage}) has a random permutation in the place of the
-  random function. The second is the usual assumption on a block cipher. The proofs for the modes
-  need the first. The switching lemma \<^citep>\<open>BR06\<close> bounds the first by the second.\<close>
+  random function. A small \<^latex>\<open>\texttt{PRP}\<close> advantage is the usual assumption on a block cipher. The
+  proofs for the modes use the \<^latex>\<open>\texttt{PRF}\<close> advantage. The switching lemma \<^citep>\<open>BR06\<close> bounds the
+  \<^latex>\<open>\texttt{PRF}\<close> advantage by the \<^latex>\<open>\texttt{PRP}\<close> advantage plus a switching term.\<close>
 
 sublocale cipher_prf: "prf" key_gen cipher "spmf_of_set (UNIV :: block set)" .
 
@@ -1001,9 +996,8 @@ sublocale cipher_rp: rp_rf "UNIV :: block set"
   by unfold_locales simp_all
 
 text \<open>The \<^latex>\<open>\texttt{PRF}\<close> game is that of \<^citet>\<open>LSB17\<close>, instantiated with the cipher, the key
-  generator and the uniform distribution on blocks. The next lemmas restate the definitions of
-  the library. They give the keyed oracle, the random function, the two games and the
-  advantage.\<close>
+  generator and the uniform distribution on blocks. The lemmas below restate the definitions of the
+  library: the keyed oracle, the random function, the two games and the advantage.\<close>
 
 lemma prf_oracle_eq: "cipher_prf.prf_oracle k \<sigma> x = return_spmf (cipher k x, ())"
   by (fact cipher_prf.prf_oracle_def)
@@ -1040,8 +1034,8 @@ lemma prf_advantage_eq:
 
 text \<open>The game with a random permutation runs the adversary with a lazily sampled random
   permutation in the place of the random function. In the library, one definition with a flag
-  gives both games (@{text "cipher_rp.game"}). The next lemmas state the two instances. The game
-  with the random permutation is @{text "cipher_rp.prp_game"}, an abbreviation of
+  gives both games (@{text "cipher_rp.game"}). Two lemmas state its two instances. The game with the
+  random permutation is @{text "cipher_rp.prp_game"}, an abbreviation of
   @{text "cipher_rp.game True"}.\<close>
 
 lemma rp_game_eq:
@@ -1760,11 +1754,10 @@ proof -
     unfolding etm_int_ctxt_advantage_def upf_advantage_def etm_upf_game_eq .
 qed
 
-text \<open>The theorems of this document for a mode and for a MAC have two assumptions on the
-  adversary. The first assumption bounds the number of its queries. The second assumption is that
-  it terminates. The next lemmas show that both reductions keep these properties. Each reduction
-  makes at most one query for each query of the adversary. Therefore a theorem for the mode
-  applies to @{text etm_cpa_reduction}, and a theorem for the MAC applies to
+text \<open>The theorems for a mode and for a MAC have two assumptions on the adversary: a bound on the
+  number of its queries, and termination. The lemmas below show that both reductions keep these
+  properties. Each reduction makes at most one query for each query of the adversary. Therefore a
+  theorem for the mode applies to @{text etm_cpa_reduction}, and a theorem for the MAC applies to
   @{text etm_upf_reduction}.\<close>
 
 text \<open>The first lemma is auxiliary. A callee that makes at most one query for each query of the

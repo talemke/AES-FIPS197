@@ -1523,10 +1523,9 @@ lemma run_cmac_reduction:
 context block_cipher
 begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
-text \<open>The next two lemmas are step (R). Let the cipher be the oracle. Then the state of the
-  reduction is empty or holds the value of the cipher at the block 0. Therefore the reduction
-  answers every admissible message with its tag, and it plays the real game of
-  @{text mac_prf_advantage}.\<close>
+text \<open>Step (R): let the cipher be the oracle. Then the state of the reduction is empty or holds the
+  value of the cipher at the block 0. Therefore the reduction answers every admissible message with
+  its tag, and it plays the real game of @{text mac_prf_advantage}.\<close>
 
 lemma exec_prf_cmac_keyed_gpv:
   "exec_gpv (cipher_prf.prf_oracle k) (cmac_keyed_gpv (cipher k 0) x) () =
@@ -1555,11 +1554,10 @@ proof -
     by (simp only: run_cmac_reduction)
 qed
 
-text \<open>The next two lemmas are step (I). Let a random function be the oracle. A random function
-  does not change an entry of its table. Therefore the block in the state of the reduction stays
-  the entry of the table at the block 0. The reduction then answers a message as the oracle
-  version @{text cmac_gpv} does with the same table. Thus the reduction plays the game of
-  @{text mac_rf_oracle} for @{text cmac_gpv}.\<close>
+text \<open>Step (I): let a random function be the oracle. A random function does not change an entry of
+  its table. Therefore the block in the state of the reduction stays the entry of the table at the
+  block 0. The reduction then answers a message as the oracle version @{text cmac_gpv} does with the
+  same table. Thus the reduction plays the game of @{text mac_rf_oracle} for @{text cmac_gpv}.\<close>
 
 lemma random_oracle_keeps:
   assumes "(y, \<sigma>') \<in> set_spmf (exec_gpv cipher_prf.random_oracle g \<sigma>)" and "\<sigma> x = Some l"

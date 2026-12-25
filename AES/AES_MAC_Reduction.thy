@@ -47,10 +47,9 @@ lemma mac_reduction_game_1:
       rel_spmf_mono[OF exec_gpv_oracle_bisim'[where X = "\<lambda>s1 s2. snd s1 = s2"]],
       auto simp: mac_rf_oracle_def map_spmf_conv_bind_spmf split_def intro!: rel_spmf_bind_reflI)
 
-text \<open>By (R) and (I), the advantage against the MAC is at most the sum of two values. The first
-  value is the advantage of the reduction. The second value is the distance between two games. The
-  first game uses a random function under the MAC. The second game uses a random function on the
-  messages.\<close>
+text \<open>By (R) and (I), the advantage against the MAC is at most the advantage of the reduction plus
+  the distance between two games. The first game uses a random function under the MAC. The second
+  game uses a random function on the messages.\<close>
 
 lemma mac_prf_advantage_le_rf:
   assumes "\<And>k x. V x \<Longrightarrow>

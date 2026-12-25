@@ -1,36 +1,22 @@
-# Formalization of the Advanced Encryption Standard (AES, FIPS 197) in Isabelle/HOL
+<h1 align="center"><small>Formalization of the</small><br/>Advanced Encryption Standard (AES, FIPS 197)<br/><small>in Isabelle/HOL</small></h1>
 
-This repository contains a formalization of the Advanced Encryption Standard (AES) and of six
-block cipher modes of operation in Isabelle/HOL. It has three parts:
+This repository contains a formalization of the [Advanced Encryption Standard (AES)](https://en.wikipedia.org/wiki/Advanced_Encryption_Standard) and of six block cipher modes of operation in Isabelle/HOL. It has three parts:
 
-- An executable specification of AES for keys of 128, 192 and 256 bits. The specification follows
-  FIPS 197. Decryption inverts encryption.
-- Specifications of the confidentiality modes ECB, CBC and CTR, the message authentication codes
-  CBC-MAC and CMAC, and the authenticated encryption mode CCM. They follow NIST SP 800-38A,
-  SP 800-38B and SP 800-38C, and ISO/IEC 9797-1 for CBC-MAC.
-- Game-based security proofs for the modes in the CryptHOL framework. The theorems are concrete
-  bounds. For ECB, the session proves an attack.
+- An executable specification of AES for keys of 128, 192 and 256 bits, following [FIPS 197](https://csrc.nist.gov/pubs/fips/197/final).
+- Specifications of the confidentiality modes ECB, CBC and CTR, the message authentication codes CBC-MAC and CMAC, and the authenticated encryption mode CCM. They follow NIST SP 800-38A, SP 800-38B and SP 800-38C, and ISO/IEC 9797-1 for CBC-MAC.
+- Game-based security proofs for the modes in the [CryptHOL](https://isa-afp.org/entries/CryptHOL.html) framework. The theorems are concrete bounds. For ECB, the session proves an attack.
 
 ## Assumptions and Limitations
 
-- The security theorems are relative to the block cipher. Each bound contains the advantage of an
-  adversary against the cipher as a pseudo-random function or as a pseudo-random permutation.
-  This is the only cryptographic assumption. The session does not prove it for AES.
+- The security theorems are relative to the block cipher. Each bound contains the advantage of an adversary against the cipher as a pseudo-random function or as a pseudo-random permutation This is the only cryptographic assumption, and it is not proven for AES.
 - The theorems hold in the single-user setting and for adversaries that terminate.
-- The checks against the examples of the standards are proofs by evaluation. They trust the code
-  generator of Isabelle. No theorem outside the two appendices depends on them.
-- The security theorems use lemmas of CryptHOL whose proofs apply the local typedef rule of
-  Types-To-Sets. This rule is an extension of the logic of Isabelle/HOL.
-- The model covers the mathematical specification of AES and of the modes. It does not cover
-  implementations or side channels.
-
-Section 1.3 of the [document](AES/document/root.tex) gives the complete list of limitations.
+- The checks against the examples of the standards are proofs by evaluation. They trust the code generator of Isabelle.
+- The security theorems use lemmas of CryptHOL whose proofs apply the local typedef rule of Types-To-Sets. This rule is an extension of the logic of Isabelle/HOL.
+- The model covers the mathematical specification of AES and of the modes. It does not cover implementations or side channels.
 
 ## Session Overview
 
-The Isabelle session `AES` is in the folder [`AES`](AES). The list gives the sections of the
-document of the session in their order. The numbers are the section numbers of the document.
-Each title is a link to the source file of its section.
+The Isabelle session `AES` is in the folder [`AES`](AES). The list gives the sections of the document of the session in their order. The numbers are the section numbers of the document. Each title is a link to the source file of its section.
 
 - **1** [Introduction](AES/document/root.tex): Contributions, concrete security, limitations and
   related work.
@@ -80,29 +66,27 @@ Each title is a link to the source file of its section.
   - **5.28** [Bounds Relative to a Pseudo-Random Permutation](AES/AES_PRP_Bounds.thy): The main
     theorems with the cipher as a PRP.
 - **6** [Conclusion](AES/document/root.tex): Summary and future work.
-- **A** [Test Vectors](AES/AES_TestVectors.thy): Checks of the cipher against the examples of
+- **Appendix A** [Test Vectors](AES/AES_TestVectors.thy): Checks of the cipher against the examples of
   FIPS 197.
-- **B** [Test Vectors for the Modes](AES/AES_Mode_TestVectors.thy): Checks of the modes against
+- **Appendix B** [Test Vectors for the Modes](AES/AES_Mode_TestVectors.thy): Checks of the modes against
   the examples of SP 800-38A, SP 800-38B and SP 800-38C.
-
-IND-CPA and IND-CCA are indistinguishability under chosen-plaintext attack and under
-chosen-ciphertext attack. INT-CTXT is integrity of ciphertexts. A PRF is a pseudo-random
-function, and a PRP is a pseudo-random permutation. A MAC is a message authentication code, and
-an IV is an initialization vector.
 
 ## Requirements
 
-- Isabelle2026 or Isabelle2025-2.
-- The release of the Archive of Formal Proofs (AFP) for that Isabelle version, registered as a
-  component (`isabelle components -u <afp>/thys`). The session uses the AFP sessions `CryptHOL`
-  and `Game_Based_Crypto`.
-- A LaTeX installation, for the PDF documents.
+- [Isabelle2026](https://isabelle.in.tum.de/website-Isabelle2026/index.html) or [Isabelle2025-2](https://isabelle.in.tum.de/website-Isabelle2025-2/index.html)
+- Corresponding release of the [Archive of Formal Proofs (AFP)](https://isa-afp.org/) for that Isabelle version. We use the following AFP sessions:
+  - [CryptHOL](https://isa-afp.org/entries/CryptHOL.html)
+  - [Game_Based_Crypto](https://isa-afp.org/entries/Game_Based_Crypto.html)
 
 ## Build
 
 The [Makefile](Makefile) has the targets. `make pdf` checks the session and writes
 `output/document.pdf` and `output/outline.pdf`, which is the document without the proofs.
 `make jedit` opens the theories in Isabelle/jEdit.
+
+## AI Usage
+
+Research, proof development, and supplementary text where heavily assisted by *Claude Opus 5.5*, *Claude Sonnet 5.5* and *Claude Fable 5.2*.
 
 ## License
 

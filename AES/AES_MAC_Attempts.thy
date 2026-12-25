@@ -1,17 +1,15 @@
 subsection \<open>Several Forgery Attempts against a MAC\<close>
 
 text \<open>\<^latex>\<open>\label{sec:mac-attempts}\<close>The game @{text upf_game} of
-  \<^latex>\<open>Section~\ref{sec:mac-notions}\<close> admits one forgery attempt. This subsection defines a game
-  with several attempts. The number @{text "q\<^sub>v"} bounds the number of attempts. The first bound
-  reduces the attempts to one attempt and multiplies the bound for one attempt by
-  @{text "q\<^sub>v"}. The game is the game @{text ctxts_game} of an instance of the locale
-  @{text forgery_attempts} of \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. The reduction of
-  the first bound is the reduction of this locale.
+  \<^latex>\<open>Section~\ref{sec:mac-notions}\<close> admits one forgery attempt. This subsection defines a game with
+  at most @{text "q\<^sub>v"} attempts and proves two bounds for it. This game is @{text ctxts_game} of an
+  instance of the locale @{text forgery_attempts} of \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. The first
+  bound reduces the attempts to one attempt with the reduction of this locale. It multiplies the
+  bound for one attempt by @{text "q\<^sub>v"}.
 
-  The second bound is a direct bound. In this bound, @{text "q\<^sub>v"} multiplies only the
-  probability to guess one tag. The reduction for the direct bound checks all attempts after the
-  adversary stops. Both bounds hold for \<^latex>\<open>\texttt{CBC-MAC}\<close> and
-  \<^latex>\<open>\texttt{CMAC}\<close>.\<close>
+  The second bound is direct: @{text "q\<^sub>v"} multiplies only the probability to guess one tag. Its
+  reduction checks all attempts after the adversary stops. Both bounds hold for \<^latex>\<open>\texttt{CBC-MAC}\<close>
+  and \<^latex>\<open>\texttt{CMAC}\<close>.\<close>
 
 theory AES_MAC_Attempts
   imports AES_CMAC_PRF AES_CCA_Composition AES_CPA_Reduction
@@ -52,9 +50,9 @@ definition upfs_advantage ::
     "(block, 'm, 't) mac_mode \<Rightarrow> ('m \<Rightarrow> bool) \<Rightarrow> ('m, 't) mac_multi_forger \<Rightarrow> real" where
   "upfs_advantage M V \<A> = spmf (upfs_game M V \<A>) True"
 
-text \<open>The reduction from several attempts to one chooses an index below @{text "q\<^sub>v"} uniformly at
-  random. It forwards the queries for tags. It stops the adversary at the forgery attempt with
-  this index. This attempt is the forgery of the reduction in @{text upf_game}.\<close>
+text \<open>The reduction from several attempts to one is the reduction of
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. It forwards the queries for tags. The attempt at which it
+  stops the adversary is its forgery in @{text upf_game}.\<close>
 
 definition upfs_reduction :: "nat \<Rightarrow> ('m, 't) mac_multi_forger \<Rightarrow> ('m, 't) forger" where
   "upfs_reduction qv \<A> = guessing_many_one.reduction qv (\<lambda>_ :: unit. \<A>) ()"
@@ -63,9 +61,8 @@ text \<open>In the instance of the locale, the tag oracle @{const tag_oracle} ta
   encryption oracle @{text enc}. Its state is the set of the messages whose tags the adversary
   asked for. The function @{text mac_check} takes the place of the function @{text dec} of the
   locale. It gives @{text "Some ()"} if the attempt is valid in this state, and @{text None}
-  otherwise. Lemma @{text upfs_game_eq} shows that
-  @{text upfs_game} is @{text ctxts_game}. Lemma @{text upf_game_eq} shows that @{text upf_game}
-  is @{text ctxt_game}.\<close>
+  otherwise. Lemmas @{text upfs_game_eq} and @{text upf_game_eq} show that @{text upfs_game} is
+  @{text ctxts_game} and that @{text upf_game} is @{text ctxt_game}.\<close>
 
 definition mac_check :: "(block, 'm, 't) mac_mode \<Rightarrow> ('m \<Rightarrow> bool) \<Rightarrow> 'key \<Rightarrow> 'm set \<Rightarrow>
     'm \<times> 't \<Rightarrow> unit option" where
@@ -155,11 +152,11 @@ proof (rule order_trans[OF upfs_le_upf[OF assms(3)]])
           upfs_reduction_lossless[OF assms(4)]])
 qed
 
-text \<open>The bounds above multiply the whole bound for one attempt by @{text "q\<^sub>v"}. In particular,
-  @{text "q\<^sub>v"} multiplies the advantage against the block cipher. The direct bound of this
-  subsection avoids this. In the direct bound, @{text "q\<^sub>v"} multiplies only the term
-  @{text "1 / card (UNIV :: 't set)"}. This term is the probability to guess one tag. The other
-  terms depend on @{text "q + q\<^sub>v"}, the number of queries of the reduction.
+text \<open>The bounds above multiply the whole bound for one attempt by @{text "q\<^sub>v"}. Therefore
+  @{text "q\<^sub>v"} also multiplies the advantage against the block cipher. In the direct bound,
+  @{text "q\<^sub>v"} multiplies only the term @{text "1 / card (UNIV :: 't set)"}, the probability to
+  guess one tag. The other terms depend on @{text "q + q\<^sub>v"}, the number of queries of the
+  reduction.
 
   The reduction @{text upfs_prf_reduction} is an adversary against the MAC as a pseudo-random
   function. It runs the adversary @{text "\<A>"} and forwards each query for a tag to its own
@@ -258,12 +255,12 @@ lemma upfs_ideal_eq:
   by (simp add: upfs_prf_reduction_def exec_gpv_bind exec_gpv_inline split_def o_def
       map_spmf_conv_bind_spmf upfs_ideal_final_def upfs_rf_oracle_eq)
 
-text \<open>The next lemmas give the three cases of the oracle @{const rf_oracle}. The message is not
-  admissible, or the random function has a value at the message, or it has no value. Lemma
-  @{text rf_oracle_new_bound} bounds the probability of @{text True} after the sampling of a new
-  value. Let @{text G} be the set of values that are bad. Then the value is in @{text G} with
-  probability @{text "card G / card (UNIV :: 't set)"}. For the other values, the bound of the
-  continuation applies.\<close>
+text \<open>The oracle @{const rf_oracle} has three cases. The message is not admissible, or the random
+  function has a value at the message, or it has no value. Lemma @{text rf_oracle_new_bound} bounds
+  the probability of @{text True} after the sampling of a new value. Let @{text G} be the set of
+  values that are bad. Then the value is in @{text G} with probability
+  @{text "card G / card (UNIV :: 't set)"}. For the other values, the bound of the continuation
+  applies.\<close>
 
 lemma rf_oracle_invalid: "\<not> V m \<Longrightarrow> rf_oracle V \<sigma> m = return_spmf (None, \<sigma>)"
   by (simp add: rf_oracle_def)
@@ -927,9 +924,7 @@ qed
 
 text \<open>Theorems @{text cbc_mac_prf} and @{text cmac_prf} bound the advantage of the reduction with
   @{text "q + q\<^sub>v"} queries. The corollaries below combine these bounds with theorem
-  @{text prf_imp_upfs}. In contrast to the corollaries @{text cbc_mac_upfs} and @{text cmac_upfs},
-  the number @{text "q\<^sub>v"} multiplies only the term @{text "1 / 2 ^ 128"}. The corollaries do not
-  assume @{text "0 < q\<^sub>v"}.\<close>
+  @{text prf_imp_upfs}. They do not assume @{text "0 < q\<^sub>v"}.\<close>
 
 corollary cbc_mac_upfs_direct:
   assumes "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> len"
@@ -977,13 +972,11 @@ proof -
   ultimately show ?thesis by simp
 qed
 
-text \<open>In a second form of the game, the second oracle answers each forgery attempt with a verdict.
-  The verdict says whether the attempt is valid at the time of the query. This game is the game
-  @{text verdict_game} of the locale (lemma @{text upfs_verdict_game_eq}). For an adversary that
-  terminates, the advantage in this game is equal to the advantage of a reduction in the first
-  game (theorem @{text upfs_verdict}). The reduction is @{text verdict_reduction} of
-  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. It answers every attempt with the verdict
-  @{text False}.\<close>
+text \<open>A second form of the game answers each forgery attempt with a verdict, as in
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. It is the game @{text verdict_game} of the locale (lemma
+  @{text upfs_verdict_game_eq}). For an adversary that terminates, the advantage in this game equals
+  the advantage of the reduction @{text verdict_reduction} in the first game (theorem
+  @{text upfs_verdict}).\<close>
 
 definition upfs_verdict_oracle :: "(block, 'm, 't) mac_mode \<Rightarrow> ('m \<Rightarrow> bool) \<Rightarrow> 'key \<Rightarrow>
     ('m + 'm \<times> 't, 't option + bool, bool \<times> 'm set) callee" where
@@ -1051,9 +1044,7 @@ corollary cmac_upfs_verdict:
   by (rule cmac_upfs[OF assms(1) bounded_verdict_reduction[where Q = id, simplified, OF assms(2)]
         bounded_verdict_reduction[OF assms(3)] lossless_verdict[OF assms(4)]])
 
-text \<open>The direct bounds also hold in the game with verdicts. In these bounds, @{text "q\<^sub>v"}
-  multiplies only the term @{text "1 / 2 ^ 128"}, as in @{text cbc_mac_upfs_direct} and
-  @{text cmac_upfs_direct}.\<close>
+text \<open>The direct bounds also hold in the game with verdicts.\<close>
 
 corollary cbc_mac_upfs_verdict_direct:
   assumes "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> len"

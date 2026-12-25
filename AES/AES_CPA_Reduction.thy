@@ -49,8 +49,8 @@ definition cpa_rf_game :: "('iv::finite \<Rightarrow> block list \<Rightarrow> b
      return_spmf (b' = b)
    }"
 
-text \<open>The next lemma is step (R). If the oracle version of the mode computes the mode when the
-  cipher is the oracle, the reduction plays the left-or-right game.\<close>
+text \<open>Step (R): if the oracle version of the mode computes the mode when the cipher is the oracle,
+  the reduction plays the left-or-right game.\<close>
 
 lemma cpa_reduction_game_0:
   assumes "\<And>k iv m. exec_gpv (cipher_prf.prf_oracle k) (enc iv m) () =
@@ -64,8 +64,8 @@ lemma cpa_reduction_game_0:
       rel_spmf_mono[OF exec_gpv_oracle_bisim'[where X = "\<lambda>_ _. True"]],
       auto simp: lr_oracle_def map_spmf_conv_bind_spmf intro!: rel_spmf_bind_reflI)
 
-text \<open>The next lemma is step (I). If a random function is the oracle, the reduction plays the
-  game @{text cpa_rf_game}.\<close>
+text \<open>Step (I): if a random function is the oracle, the reduction plays the game
+  @{text cpa_rf_game}.\<close>
 
 lemma cpa_reduction_game_1:
   "cipher_prf.game_1 (cpa_reduction enc len \<A>) = cpa_rf_game enc len \<A>"
@@ -77,8 +77,8 @@ lemma cpa_reduction_game_1:
       rel_spmf_mono[OF exec_gpv_oracle_bisim'[where X = "\<lambda>s1 s2. snd s1 = s2"]],
       auto simp: cpa_rf_oracle_def map_spmf_conv_bind_spmf split_def intro!: rel_spmf_bind_reflI)
 
-text \<open>The next lemma is step (H). A terminating adversary wins a game with probability one half
-  if the oracle of the game does not depend on the hidden bit.\<close>
+text \<open>Step (H): a terminating adversary wins a game with probability one half if the oracle of the
+  game does not depend on the hidden bit.\<close>
 
 lemma coin_game_half:
   fixes p :: "bool spmf"
@@ -109,9 +109,8 @@ primrec uniform_blocks :: "nat \<Rightarrow> block list spmf" where
 lemma lossless_uniform_blocks: "lossless_spmf (uniform_blocks n)"
   by (induct n) simp_all
 
-text \<open>By (R) and (I), the advantage against the mode is at most the sum of two values. The
-  first value is the advantage of the reduction. The second value is the distance of the game
-  with a random function from one half.\<close>
+text \<open>By (R) and (I), the advantage against the mode is at most the advantage of the reduction plus
+  a second term. This term is the distance of the game with a random function from one half.\<close>
 
 lemma ind_cpa_advantage_le_rf:
   assumes "\<And>k iv m. exec_gpv (cipher_prf.prf_oracle k) (enc iv m) () =
@@ -173,10 +172,9 @@ proof -
 qed
 
 text \<open>The library has no version of the union bound for a bound that changes with the count.
-  The next lemma is the union bound for one query. Let the flag be set with probability at most
-  @{text R} after every outcome of the oracle that does not set it. Then the flag is set after
-  the query with probability at most the sum of @{text R} and the probability to set it in
-  this query.\<close>
+  The lemmas below provide this version. For one query, let the flag be set with probability at most
+  @{text R} after every outcome of the oracle that does not set it. Then the flag is set after the
+  query with probability at most the sum of @{text R} and the probability to set it in this query.\<close>
 
 lemma spmf_bind_le_bad_add:
   fixes p :: "'a spmf" and f :: "'a \<Rightarrow> bool spmf" and b :: "'a \<Rightarrow> bool" and R :: real

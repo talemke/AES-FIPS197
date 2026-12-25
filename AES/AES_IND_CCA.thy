@@ -6,11 +6,12 @@ text \<open>\<^latex>\<open>\label{sec:ind-cca}\<close>This subsection states th
   \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close> is \<^latex>\<open>\texttt{IND-CCA}\<close>.
 
   In the \<^latex>\<open>\texttt{IND-CCA}\<close> game, the adversary has the left-or-right oracle of the
-  \<^latex>\<open>\texttt{IND-CPA}\<close> game and, in addition, a decryption oracle. The decryption oracle
-  refuses two kinds of query. The first kind is a ciphertext that the left-or-right oracle
-  returned for the same nonce and associated data. The second kind is a query that the predicate
-  @{text W} does not admit. The predicate @{text W} also restricts the forgery in the
-  \<^latex>\<open>\texttt{INT-CTXT}\<close> game.
+  \<^latex>\<open>\texttt{IND-CPA}\<close> game and, in addition, a decryption oracle. The decryption oracle refuses two
+  kinds of query:
+    \<^item> a ciphertext that the left-or-right oracle returned for the same nonce and associated data;
+    \<^item> a query that the predicate @{text W} does not admit.
+
+  The predicate @{text W} also restricts the forgery in the \<^latex>\<open>\texttt{INT-CTXT}\<close> game.
 
   The proof idea is that \<^latex>\<open>\texttt{INT-CTXT}\<close> makes the decryption oracle useless. As long as
   no decryption query is a valid forgery, the oracle answers @{text None}. An oracle that always
@@ -73,10 +74,9 @@ definition aead_ind_cca_advantage :: "(block, 'n, 'x list) aead_mode \<Rightarro
 
 subsubsection \<open>INT-CTXT with Several Forgery Attempts\<close>
 
-text \<open>The adversary has the encryption oracle of the \<^latex>\<open>\texttt{INT-CTXT}\<close> game and a second
-  oracle. The adversary submits forgery attempts to the second oracle. The adversary receives no
-  answer from the second oracle. The adversary wins if at least one attempt is a valid forgery at
-  the time of the query.
+text \<open>The adversary has the encryption oracle of the \<^latex>\<open>\texttt{INT-CTXT}\<close> game and a second oracle
+  for forgery attempts. This oracle gives no answer. The adversary wins if at least one attempt is a
+  valid forgery at the time of the query.
 
   The missing answers are no restriction. In a second form of the game, the second oracle answers
   each attempt with a verdict. Theorem @{text aead_int_ctxts_verdict} below shows that the two
@@ -109,9 +109,8 @@ definition aead_int_ctxts_advantage :: "(block, 'n, 'm) aead_mode \<Rightarrow> 
     ('n \<Rightarrow> 'm \<Rightarrow> 'm \<Rightarrow> bool) \<Rightarrow> ('n, 'm) aead_multi_forger \<Rightarrow> real" where
   "aead_int_ctxts_advantage M V W \<A> = spmf (aead_int_ctxts_game M V W \<A>) True"
 
-text \<open>In the second form of the game, the oracle answers each forgery attempt with a verdict.
-  The verdict says whether the attempt is a valid forgery at the time of the query. The
-  adversary wins as before.\<close>
+text \<open>In the second form, the oracle answers each forgery attempt with a verdict: whether it is a
+  valid forgery at the time of the query. The adversary wins as before.\<close>
 
 definition aead_verdict_oracle :: "(block, 'n, 'm) aead_mode \<Rightarrow> ('n \<Rightarrow> 'm \<Rightarrow> 'm \<Rightarrow> bool) \<Rightarrow>
     ('n \<Rightarrow> 'm \<Rightarrow> 'm \<Rightarrow> bool) \<Rightarrow> 'key \<Rightarrow> ('n \<times> 'm \<times> 'm + 'n \<times> 'm \<times> 'm, 'm option + bool,
@@ -149,22 +148,11 @@ definition aead_sel :: "('n \<Rightarrow> 'x list \<Rightarrow> 'x list \<Righta
      if length m0 = length m1 \<and> V n a m0 \<and> V n a m1 then Some (n, a, if b then m0 else m1)
      else None)"
 
-text \<open>The three reductions below are the generic reductions of
-  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. The first reduction is @{const cca_cpa_reduction} for the
-  predicate that holds for every query. The second and the third reduction are
-  @{const cca_ctxts_reduction} and @{const cca_ctxt_reduction} with the parameter
-  @{text aead_sel}.
-
-  The first reduction plays the \<^latex>\<open>\texttt{IND-CPA}\<close> game. It forwards the left-or-right
-  queries and answers every decryption query with @{text None}. The second reduction chooses the
-  hidden bit itself. It answers the left-or-right queries with its encryption oracle and submits
-  every decryption query as a forgery.
-
-  The third reduction is the second reduction followed by the generic reduction of
-  \<^citet>\<open>LSB17\<close> from several forgery attempts to one. The library calls a forgery attempt a
-  guess. The generic reduction chooses an index below @{text "q\<^sub>v"} uniformly at random. It runs
-  the adversary up to the forgery attempt with this index. Then it stops the adversary and
-  returns this attempt as its forgery.\<close>
+text \<open>The three reductions below are instances of the generic reductions that
+  \<^latex>\<open>Section~\ref{sec:cca-composition}\<close> describes. The first reduction is
+  @{const cca_cpa_reduction} for the predicate that holds for every query. The second and the
+  third reduction are @{const cca_ctxts_reduction} and @{const cca_ctxt_reduction} with the
+  parameter @{text aead_sel}.\<close>
 
 definition aead_cca_cpa_reduction ::
     "('n, 'm) aead_cca_adversary \<Rightarrow> ('n, 'm) aead_cpa_adversary" where
@@ -180,21 +168,18 @@ definition aead_cca_ctxt_reduction :: "('n \<Rightarrow> 'x list \<Rightarrow> '
 
 subsubsection \<open>Composition Theorem\<close>
 
-text \<open>The proof has two steps. Step 1 bounds the \<^latex>\<open>\texttt{IND-CCA}\<close> advantage by the sum of
-  two values (lemma @{text cca_le_cpa_ctxts} of the locale). The first value is the
-  \<^latex>\<open>\texttt{IND-CPA}\<close> advantage of the first reduction. The second value is the
-  \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage of the second reduction with several attempts. Step 2 reduces
-  several attempts to one with the factor @{text "q\<^sub>v"} (lemma @{text aead_int_ctxts_le_ctxt}).
-  The theorem @{text aead_ind_cca} combines the two steps.\<close>
+text \<open>The proof has the two steps of \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. Step 1 is lemma
+  @{text cca_le_cpa_ctxts} of the locale. Step 2 is lemma @{text aead_int_ctxts_le_ctxt}. The
+  theorem @{text aead_ind_cca} combines the two steps.\<close>
 
 context block_cipher
 begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
 text \<open>The function @{text aead_open} is the decryption function of the instance. It returns
   @{text None} for an input that @{text W} does not admit. It also returns @{text None} for a
-  ciphertext that the encryption oracle gave for the same nonce and associated data. The first
-  interpretation below is for the games with forgery attempts. The second interpretation is for
-  the composition. Its first reduction forwards every query.\<close>
+  ciphertext that the encryption oracle gave for the same nonce and associated data. Two
+  interpretations follow: one for the games with forgery attempts and one for the composition. The
+  first reduction of the composition forwards every query.\<close>
 
 definition aead_open :: "(block, 'n, 'm) aead_mode \<Rightarrow> ('n \<Rightarrow> 'm \<Rightarrow> 'm \<Rightarrow> bool) \<Rightarrow> 'key \<Rightarrow>
     'n set \<times> ('n \<times> 'm \<times> 'm) set \<Rightarrow> 'n \<times> 'm \<times> 'm \<Rightarrow> 'm option" where
@@ -223,9 +208,8 @@ text \<open>The games of this subsection are not defined through the locale. The
   notions, and a reader can check them without the locale. The lemmas below show that they equal
   the games of the instance.
 
-  The next three lemmas give this equality for the \<^latex>\<open>\texttt{IND-CCA}\<close> game, for
-  \<^latex>\<open>\texttt{INT-CTXT}\<close> with several attempts and for \<^latex>\<open>\texttt{INT-CTXT}\<close> with one attempt.
-  The lemma after them is Step 2.\<close>
+  Three lemmas give this equality: for the \<^latex>\<open>\texttt{IND-CCA}\<close> game, for \<^latex>\<open>\texttt{INT-CTXT}\<close> with
+  several attempts and for \<^latex>\<open>\texttt{INT-CTXT}\<close> with one attempt. The lemma after them is Step 2.\<close>
 
 lemma aead_ind_cca_advantage_eq:
   "aead_ind_cca_advantage M V W \<A> = \<bar>spmf (aead.cca_game M V W \<A>) True - 1 / 2\<bar>"
@@ -266,18 +250,17 @@ lemma aead_int_ctxts_le_ctxt:
 
 text \<open>The two forms of the game with several attempts give the same advantage. The reduction
   below runs an adversary of the second form in the first form. It is the generic reduction
-  @{const verdict_reduction} of \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>. It forwards every
-  query and answers every forgery attempt with the verdict @{text False}. Until the first valid
-  forgery, the verdict @{text False} is the verdict of the oracle. After the first valid forgery,
-  the adversary has won in both games.\<close>
+  @{const verdict_reduction} of \<^latex>\<open>Section~\ref{sec:cca-composition}\<close>, which answers every forgery
+  attempt with the verdict @{text False}. Until the first valid forgery, this is the verdict of the
+  oracle. After that forgery, the adversary has won in both games.\<close>
 
 definition aead_verdict_reduction ::
     "('n, 'm) aead_verdict_forger \<Rightarrow> ('n, 'm) aead_multi_forger" where
   "aead_verdict_reduction = verdict_reduction"
 
-text \<open>The next two lemmas bound the queries of this reduction and show that it terminates. The
-  lemma after them states that the advantage in the game with verdicts is the advantage in the
-  game @{text verdict_game} of the locale.\<close>
+text \<open>Two lemmas bound the queries of this reduction and show that it terminates. A third lemma
+  states that the advantage in the game with verdicts is the advantage in the game
+  @{text verdict_game} of the locale.\<close>
 
 lemma interaction_bounded_by_verdict_reduction:
   assumes "interaction_bounded_by (Q \<circ> isl) \<A> q"
@@ -308,9 +291,8 @@ theorem aead_int_ctxts_verdict:
     aead_verdict_reduction_def aead_ctxt.verdict_game_eq[OF assms] ..
 
 text \<open>Let the adversary make at most @{text "q\<^sub>v"} decryption queries. Then its
-  \<^latex>\<open>\texttt{IND-CCA}\<close> advantage is at most the sum of two values. The first value is the
-  \<^latex>\<open>\texttt{IND-CPA}\<close> advantage of the first reduction. The second value is @{text "q\<^sub>v"} times
-  the \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage of the third reduction.
+  \<^latex>\<open>\texttt{IND-CCA}\<close> advantage is at most the \<^latex>\<open>\texttt{IND-CPA}\<close> advantage of the first reduction
+  plus @{text "q\<^sub>v"} times the \<^latex>\<open>\texttt{INT-CTXT}\<close> advantage of the third reduction.
 
   The \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{IND-CCA}\<close> advantages are distances from one
   half. They are one half of the advantages of \<^citet>\<open>BN00\<close>. Therefore the factor 2 of that
@@ -329,8 +311,8 @@ theorem aead_ind_cca:
     aead_cca_ctxt_reduction_def aead_ind_cpa_advantage_def aead_ind_cpa_game_def aead.cpa_game_def
   by simp
 
-text \<open>The next four lemmas bound the queries of the first and the third reduction and show that
-  these reductions terminate.\<close>
+text \<open>Four lemmas bound the queries of the first and the third reduction and show that these
+  reductions terminate.\<close>
 
 lemma interaction_bounded_by_cca_cpa_reduction:
   assumes "interaction_bounded_by isl \<A> q"
@@ -357,16 +339,16 @@ subsubsection \<open>Instance for CCM\<close>
 text \<open>For \<^latex>\<open>\texttt{CCM}\<close>, the theorems of \<^latex>\<open>Section~\ref{sec:ccm}\<close> bound the advantages of the
   reductions. Let an adversary terminate and make at most @{text q} encryption queries and at most
   @{text "q\<^sub>v"} forgery attempts or decryption queries. Then the reductions make at most @{text q}
-  queries to the encryption oracle. The first theorem below is for \<^latex>\<open>\texttt{INT-CTXT}\<close> with several
-  forgery attempts. The second theorem states the same bound in the game with verdicts. The third
-  theorem is for \<^latex>\<open>\texttt{IND-CCA}\<close>.
+  queries to the encryption oracle. Three theorems follow:
+    \<^item> @{text ccm_int_ctxts} is for \<^latex>\<open>\texttt{INT-CTXT}\<close> with several forgery attempts;
+    \<^item> @{text ccm_int_ctxts_verdict} states the same bound in the game with verdicts;
+    \<^item> @{text ccm_ind_cca} is for \<^latex>\<open>\texttt{IND-CCA}\<close>.
 
-  The bound of the third theorem has two parts. The first part is the bound of theorem
-  @{text ccm_ind_cpa} for the first reduction. The second part is @{text "q\<^sub>v"} times the bound of
-  theorem @{text ccm_int_ctxt} for the third reduction. Each part contains the advantage of a
-  reduction against the cipher as a pseudo-random function. The collision terms come from the
-  tree of \<^latex>\<open>Section~\ref{sec:ccm}\<close>. The term @{text "1/2\<^sup>8\<^sup>t"} is the probability of a guessed
-  tag.
+  The bound of @{text ccm_ind_cca} is the bound of @{text ccm_ind_cpa} for the first reduction plus
+  @{text "q\<^sub>v"} times the bound of @{text ccm_int_ctxt} for the third reduction. Each of the two
+  bounds contains the advantage of a reduction against the cipher as a pseudo-random function. The
+  collision terms come from the tree of \<^latex>\<open>Section~\ref{sec:ccm}\<close>. The term @{text "1/2\<^sup>8\<^sup>t"} is the
+  probability of a guessed tag.
 
   The factor @{text "q\<^sub>v"} multiplies the complete bound of @{text ccm_int_ctxt}. Thus it also
   multiplies the collision term and the advantage of the reduction. The bound of

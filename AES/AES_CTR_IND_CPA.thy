@@ -61,8 +61,7 @@ definition ctr_ot_oracle :: "nat \<Rightarrow> (block list \<times> block list, 
          bad \<or> (\<exists>r \<in> R. ctr_overlap iv (length m0) r))
      } else return_spmf (None, R, bad))"
 
-text \<open>The next lemma is for step (R). If the cipher is the oracle, @{const ctr_gpv} computes
-  \<^latex>\<open>\texttt{CTR}\<close>.\<close>
+text \<open>For step (R): if the cipher is the oracle, @{const ctr_gpv} computes \<^latex>\<open>\texttt{CTR}\<close>.\<close>
 
 lemma exec_prf_ctr_gpv:
   "exec_gpv (cipher_prf.prf_oracle k) (ctr_gpv c0 xs) () =
@@ -174,8 +173,8 @@ proof -
     by (simp add: mult.commute)
 qed
 
-text \<open>The next lemma rewrites the game of step (I). The new form uses the oracle
-  @{text ctr_rf_oracle}, which has the set of the runs and the flag as additional state.\<close>
+text \<open>The oracle @{text ctr_rf_oracle} gives a new form of the game of step (I). This oracle has the
+  set of the runs and the flag as additional state.\<close>
 
 lemma ctr_rf_game_eq:
   "cpa_rf_game ctr_gpv len \<A> = coin_spmf \<bind> (\<lambda>b.
@@ -195,8 +194,8 @@ lemma lossless_ctr_rf_oracle: "lossless_spmf (ctr_rf_oracle len b s x)"
 lemma lossless_ctr_ot_oracle: "lossless_spmf (ctr_ot_oracle len s x)"
   by (cases s; cases x) (auto simp: ctr_ot_oracle_def lossless_uniform_blocks)
 
-text \<open>The next lemma is step (B). The two oracles agree until the flag is set. The table of the
-  random function is defined on exactly the counter blocks of the runs.\<close>
+text \<open>Step (B): the two oracles agree until the flag is set. The table of the random function is
+  defined on exactly the counter blocks of the runs.\<close>
 
 definition ctr_rel ::
     "(block \<rightharpoonup> block) \<times> (block \<times> nat) set \<times> bool \<Rightarrow> (block \<times> nat) set \<times> bool \<Rightarrow> bool" where
@@ -270,10 +269,10 @@ proof -
   qed
 qed
 
-text \<open>The next lemma is step (C). After @{text k} queries, the set of runs has at most @{text k}
-  elements. Then the next query sets the flag with probability at most
-  @{text "2 \<cdot> len \<cdot> k / 2\<^sup>1\<^sup>2\<^sup>8"}. Lemma @{text flag_count_bound_dep} adds this bound over
-  the @{text q} queries. The sum of the counts is at most @{text "q\<^sup>2/2"}.\<close>
+text \<open>Step (C): after @{text k} queries, the set of runs has at most @{text k} elements. Then the
+  next query sets the flag with probability at most @{text "2 \<cdot> len \<cdot> k / 2\<^sup>1\<^sup>2\<^sup>8"}. Lemma
+  @{text flag_count_bound_dep} adds this bound over the @{text q} queries. The sum of the counts is
+  at most @{text "q\<^sup>2/2"}.\<close>
 
 lemma ctr_ot_bad:
   assumes "interaction_any_bounded_by \<A> q"

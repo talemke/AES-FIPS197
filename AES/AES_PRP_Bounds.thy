@@ -1,12 +1,14 @@
 subsection \<open>Bounds Relative to a Pseudo-Random Permutation\<close>
 
 text \<open>\<^latex>\<open>\label{sec:prp-bounds}\<close>The standard assumption on a block cipher is that it is a
-  pseudo-random permutation. The theorems of the preceding subsections bound the advantage
-  against a mode by a sum of terms of three kinds. The first kind is the advantage of a
-  reduction against the cipher as a pseudo-random function. The second kind is a collision term.
-  The third kind is the probability of a guessed tag, which occurs in the theorems on
-  unforgeability, \<^latex>\<open>\texttt{INT-CTXT}\<close> and \<^latex>\<open>\texttt{IND-CCA}\<close>. This subsection
-  states these theorems relative to the cipher as a pseudo-random permutation.
+  pseudo-random permutation. The theorems of the preceding subsections bound the advantage against a
+  mode by a sum of terms of three kinds:
+    \<^item> the advantage of a reduction against the cipher as a pseudo-random function;
+    \<^item> a collision term;
+    \<^item> the probability of a guessed tag, which occurs in the theorems on unforgeability,
+      \<^latex>\<open>\texttt{INT-CTXT}\<close> and \<^latex>\<open>\texttt{IND-CCA}\<close>.
+
+  This subsection states these theorems relative to the cipher as a pseudo-random permutation.
 
   Let a reduction terminate and make at most @{text r} queries. Then the switching lemma bounds
   the difference of two advantages of this reduction (theorem @{text prf_le_prp} in
@@ -37,9 +39,8 @@ begin \<comment> \<open>begin-theory \<open>AES_PRP_Bounds\<close>\<close>
 context block_cipher
 begin \<comment> \<open>begin-context \<open>block_cipher\<close>\<close>
 
-text \<open>Let a reduction make at most @{text r} queries and terminate. Then the switching lemma
-  replaces its advantage against the cipher as a pseudo-random function by its advantage
-  as a pseudo-random permutation. The price is @{text "r\<^sup>2/2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
+text \<open>Lemma @{text prp_step} applies the switching lemma to a bound. It replaces the \<^latex>\<open>\texttt{PRF}\<close>
+  advantage of a reduction in the bound by the \<^latex>\<open>\texttt{PRP}\<close> advantage plus the switching term.\<close>
 
 lemma prp_step:
   assumes "interaction_any_bounded_by R (enat r)" and "lossless_gpv \<I>_full R"
@@ -246,9 +247,8 @@ proof -
     by (simp add: field_simps)
 qed
 
-text \<open>For unforgeability, the reduction of the forger asks one query more than the forger.
-  Therefore the reduction for \<^latex>\<open>\texttt{CMAC}\<close> makes at most
-  @{text "(q + 1) \<cdot> len + 1"} queries in that theorem.\<close>
+text \<open>As for \<^latex>\<open>\texttt{CBC-MAC}\<close>, unforgeability adds the queries of one more message. Therefore the
+  reduction for \<^latex>\<open>\texttt{CMAC}\<close> makes at most @{text "(q + 1) \<cdot> len + 1"} queries in that theorem.\<close>
 
 theorem cmac_upf_prp:
   assumes "0 < len" and "interaction_any_bounded_by \<A> q" and "lossless_gpv \<I>_full \<A>"
@@ -317,13 +317,12 @@ proof (rule order_trans[OF upfs_le_upf[OF assms(3)]])
           upfs_reduction_lossless[OF assms(4)]])
 qed
 
-text \<open>Lemma @{text prp_step} replaces the advantage of the reduction against the block cipher as a
-  pseudo-random function by its advantage as a pseudo-random permutation. In the direct bounds, the
-  reduction makes at most @{text "(q + q\<^sub>v) \<cdot> len"} queries for \<^latex>\<open>\texttt{CBC-MAC}\<close>. For
-  \<^latex>\<open>\texttt{CMAC}\<close>, it makes one more query. The additional term is twice the collision term of
-  theorems @{text cbc_mac_upfs_direct} and @{text cmac_upfs_direct}. Therefore the collision term
-  gets the factor three, as in theorems @{text cbc_mac_upf_prp} and @{text cmac_upf_prp}. The term
-  @{text "q\<^sub>v / 2 ^ 128"} stays unchanged.\<close>
+text \<open>In the direct bounds, the reduction makes at most @{text "(q + q\<^sub>v) \<cdot> len"} queries for
+  \<^latex>\<open>\texttt{CBC-MAC}\<close>. For \<^latex>\<open>\texttt{CMAC}\<close>, it makes one more query. The switching term of lemma
+  @{text prp_step} is twice the collision term of theorems @{text cbc_mac_upfs_direct} and
+  @{text cmac_upfs_direct}. Therefore the collision term gets the factor three, as in theorems
+  @{text cbc_mac_upf_prp} and @{text cmac_upf_prp}. The term @{text "q\<^sub>v / 2 ^ 128"} stays
+  unchanged.\<close>
 
 theorem cbc_mac_upfs_direct_prp:
   assumes "\<And>x. V x \<Longrightarrow> x \<noteq> [] \<and> length x \<le> len"
@@ -500,11 +499,10 @@ theorem ccm_int_ctxts_verdict_prp:
         lossless_verdict_reduction[OF assms(3)]])
 
 text \<open>The \<^latex>\<open>\texttt{IND-CCA}\<close> bound for \<^latex>\<open>\texttt{CCM}\<close> of
-  \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> contains the advantages of two reductions against the cipher as a
-  pseudo-random function. The first is the advantage of the \<^latex>\<open>\texttt{IND-CPA}\<close> reduction. The
-  second is the advantage of the \<^latex>\<open>\texttt{INT-CTXT}\<close> reduction, multiplied by the number
-  @{text "q\<^sub>v"} of decryption queries. The switching lemma applies to each of them as in
-  @{text ccm_ind_cpa_prp} and @{text ccm_int_ctxt_prp}.\<close>
+  \<^latex>\<open>Section~\ref{sec:ind-cca}\<close> contains the \<^latex>\<open>\texttt{PRF}\<close> advantages of two reductions: the
+  \<^latex>\<open>\texttt{IND-CPA}\<close> reduction and the \<^latex>\<open>\texttt{INT-CTXT}\<close> reduction. The number @{text "q\<^sub>v"} of
+  decryption queries multiplies the advantage of the \<^latex>\<open>\texttt{INT-CTXT}\<close> reduction. The switching
+  lemma applies to each reduction as in @{text ccm_ind_cpa_prp} and @{text ccm_int_ctxt_prp}.\<close>
 
 theorem ccm_ind_cca_prp:
   assumes "interaction_bounded_by isl \<A> q" and "interaction_bounded_by (Not \<circ> isl) \<A> qv"
@@ -537,9 +535,9 @@ proof -
   with cca cpa show ?thesis by linarith
 qed
 
-text \<open>The next theorem is for the composition of \<^latex>\<open>\texttt{CTR}\<close> and
-  \<^latex>\<open>\texttt{CMAC}\<close> of \<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close>. Its two reductions are the
-  reductions of @{text ctr_ind_cpa_prp} and of @{text cmac_upf_prp}.\<close>
+text \<open>Theorem @{text ctr_cmac_ind_cca_prp} is for the composition of \<^latex>\<open>\texttt{CTR}\<close> and
+  \<^latex>\<open>\texttt{CMAC}\<close> of \<^latex>\<open>Section~\ref{sec:etm-ctr-cmac}\<close>. Its two reductions are those of
+  @{text ctr_ind_cpa_prp} and of @{text cmac_upf_prp}.\<close>
 
 theorem ctr_cmac_ind_cca_prp:
   assumes "interaction_bounded_by isl \<A> q" and "interaction_bounded_by (Not \<circ> isl) \<A> qv"
@@ -603,8 +601,7 @@ proof -
 qed
 
 text \<open>The direct form has the reductions of @{text ctr_ind_cpa_prp} and of
-  @{text cmac_upfs_direct_prp}. As in @{text ctr_cmac_ind_cca_direct}, the number @{text "q\<^sub>v"}
-  multiplies only the term @{text "1 / 2 ^ 128"}.\<close>
+  @{text cmac_upfs_direct_prp}.\<close>
 
 theorem ctr_cmac_ind_cca_direct_prp:
   assumes "interaction_bounded_by isl \<A> q" and "interaction_bounded_by (Not \<circ> isl) \<A> qv"

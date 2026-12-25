@@ -148,9 +148,9 @@ lemma fips197_A1_key_expansion:
       0xE13F0CC8, 0xB6630CA6]"
   by eval
 
-text \<open>The next lemma checks the rows with @{text "i mod Nk = 0"}. A row holds @{text i},
-  @{text temp}, the results of @{text RotWord} and @{text SubWord}, and @{text Rcon}. It also
-  holds the XOR with @{text Rcon}, @{text "w[i - Nk]"} and @{text "w[i]"}.\<close>
+text \<open>A row with @{text "i mod Nk = 0"} holds @{text i}, @{text temp}, the results of
+  @{text RotWord} and @{text SubWord}, and @{text Rcon}. It also holds the XOR with @{text Rcon},
+  @{text "w[i - Nk]"} and @{text "w[i]"}.\<close>
 
 lemma fips197_A1_rcon_rows:
   "list_all (\<lambda>(i, t, r, s, c, x, v, w). rot_word t = r \<and> sub_word r = s \<and>
@@ -190,8 +190,7 @@ lemma fips197_A2_key_expansion:
       0x448C773C, 0x8ECC7204, 0x01002202]"
   by eval
 
-text \<open>The next lemma checks the rows with @{text "i mod Nk = 0"}. The rows have the same form as
-  for the 128-bit key.\<close>
+text \<open>The rows with @{text "i mod Nk = 0"} have the same form as for the 128-bit key.\<close>
 
 lemma fips197_A2_rcon_rows:
   "list_all (\<lambda>(i, t, r, s, c, x, v, w). rot_word t = r \<and> sub_word r = s \<and>
@@ -227,8 +226,7 @@ lemma fips197_A3_key_expansion:
       0xFE4890D1, 0xE6188D0B, 0x046DF344, 0x706C631E]"
   by eval
 
-text \<open>The next lemma checks the rows with @{text "i mod Nk = 0"}. The rows have the same form as
-  for the 128-bit key.\<close>
+text \<open>The rows with @{text "i mod Nk = 0"} have the same form as for the 128-bit key.\<close>
 
 lemma fips197_A3_rcon_rows:
   "list_all (\<lambda>(i, t, r, s, c, x, v, w). rot_word t = r \<and> sub_word r = s \<and>
@@ -358,8 +356,8 @@ lemma fips197_C1_encrypt: "aes_encrypt fips197_C1_key fips197_C1_plaintext = fip
 lemma fips197_C1_decrypt: "aes_decrypt fips197_C1_key fips197_C1_ciphertext = fips197_C1_plaintext"
   by eval
 
-text \<open>The next lemmas check the cipher round by round. The rows have the same form as in the
-  cipher example above.\<close>
+text \<open>The lemmas below check the cipher round by round. The rows have the same form as in the cipher
+  example above.\<close>
 
 lemma fips197_C1_cipher_initial:
   "let inp = 0x00112233445566778899AABBCCDDEEFF;
@@ -415,11 +413,11 @@ lemma fips197_C1_cipher_final_round:
       block_of (add_round_key (state_of k) (state_of sr)) = out"
   by eval
 
-text \<open>The next lemmas check the inverse cipher round by round. Round @{text i} of the inverse
-  cipher uses round key @{text "Nr - i"}. Each row holds the number of that key and the state at
-  the start of the round. It also holds the state after @{text InvShiftRows} and after
-  @{text InvSubBytes}, the round key and the state after @{text AddRoundKey}. The last item is
-  the state at the start of the next round.\<close>
+text \<open>The lemmas below check the inverse cipher round by round. Round @{text i} of the inverse
+  cipher uses round key @{text "Nr - i"}. Each row holds the number of that key and the state at the
+  start of the round. It also holds the state after @{text InvShiftRows} and after
+  @{text InvSubBytes}, the round key and the state after @{text AddRoundKey}. The last item is the
+  state at the start of the next round.\<close>
 
 lemma fips197_C1_inverse_initial:
   "let inp = 0x69C4E0D86A7B0430D8CDB78070B4C55A;
@@ -495,8 +493,8 @@ lemma fips197_C2_encrypt: "aes_encrypt fips197_C2_key fips197_C2_plaintext = fip
 lemma fips197_C2_decrypt: "aes_decrypt fips197_C2_key fips197_C2_ciphertext = fips197_C2_plaintext"
   by eval
 
-text \<open>The next lemmas check the cipher round by round. The rows have the same form as in the
-  cipher example above.\<close>
+text \<open>The lemmas below check the cipher round by round. The rows have the same form as in the cipher
+  example above.\<close>
 
 lemma fips197_C2_cipher_initial:
   "let inp = 0x00112233445566778899AABBCCDDEEFF;
@@ -558,8 +556,8 @@ lemma fips197_C2_cipher_final_round:
       block_of (add_round_key (state_of k) (state_of sr)) = out"
   by eval
 
-text \<open>The next lemmas check the inverse cipher round by round. The rows have the same form as
-  for AES-128.\<close>
+text \<open>The lemmas below check the inverse cipher round by round. The rows have the same form as for
+  AES-128.\<close>
 
 lemma fips197_C2_inverse_initial:
   "let inp = 0xDDA97CA4864CDFE06EAF70A0EC0D7191;
@@ -641,8 +639,8 @@ lemma fips197_C3_encrypt: "aes_encrypt fips197_C3_key fips197_C3_plaintext = fip
 lemma fips197_C3_decrypt: "aes_decrypt fips197_C3_key fips197_C3_ciphertext = fips197_C3_plaintext"
   by eval
 
-text \<open>The next lemmas check the cipher round by round. The rows have the same form as in the
-  cipher example above.\<close>
+text \<open>The lemmas below check the cipher round by round. The rows have the same form as in the cipher
+  example above.\<close>
 
 lemma fips197_C3_cipher_initial:
   "let inp = 0x00112233445566778899AABBCCDDEEFF;
@@ -710,8 +708,8 @@ lemma fips197_C3_cipher_final_round:
       block_of (add_round_key (state_of k) (state_of sr)) = out"
   by eval
 
-text \<open>The next lemmas check the inverse cipher round by round. The rows have the same form as
-  for AES-128.\<close>
+text \<open>The lemmas below check the inverse cipher round by round. The rows have the same form as for
+  AES-128.\<close>
 
 lemma fips197_C3_inverse_initial:
   "let inp = 0x8EA2B7CA516745BFEAFC49904B496089;

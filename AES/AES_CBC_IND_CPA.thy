@@ -67,16 +67,15 @@ definition cbc_free_oracle :: "nat \<Rightarrow> (block list \<times> block list
          return_spmf (Some (iv, c), s)))
      else return_spmf (None, s))"
 
-text \<open>The next lemma is for step (R). If the cipher is the oracle, @{const cbc_gpv} computes
-  \<^latex>\<open>\texttt{CBC}\<close>.\<close>
+text \<open>For step (R): if the cipher is the oracle, @{const cbc_gpv} computes \<^latex>\<open>\texttt{CBC}\<close>.\<close>
 
 lemma exec_prf_cbc_gpv:
   "exec_gpv (cipher_prf.prf_oracle k) (cbc_gpv y ps) () =
       return_spmf (cbc_encrypt (cipher k) y ps, ())"
   by (induct ps arbitrary: y) (simp_all add: exec_gpv_bind cipher_prf.prf_oracle_def Let_def)
 
-text \<open>The next lemma rewrites the game of step (I). The new form uses the oracle
-  @{text cbc_rf_oracle}, which has the flag as additional state.\<close>
+text \<open>The oracle @{text cbc_rf_oracle} gives a new form of the game of step (I). This oracle has the
+  flag as additional state.\<close>
 
 lemma cbc_rf_game_eq:
   "cpa_rf_game cbc_gpv len \<A> = coin_spmf \<bind> (\<lambda>b.
@@ -103,9 +102,9 @@ lemma cbc_bad_Cons:
 lemma length_cbc_ins [simp]: "length (cbc_ins y ps cs) = length ps"
   by (induct ps arbitrary: y cs) simp_all
 
-text \<open>The next lemma is for one query. The flag is the same on both sides. If the flag is not
-  set, then no cipher input repeats or is in the table. In this case, the random function answers
-  with fresh uniform blocks. These blocks are both the ciphertext and the next chaining values.\<close>
+text \<open>For one query, the flag is the same on both sides. If the flag is not set, then no cipher
+  input repeats or is in the table. In this case, the random function answers with fresh uniform
+  blocks. These blocks are both the ciphertext and the next chaining values.\<close>
 
 lemma exec_rf_cbc_gpv:
   "rel_spmf (\<lambda>(c, \<sigma>') c'. cbc_bad y ps c (dom \<sigma>) = cbc_bad y ps c' (dom \<sigma>) \<and>
@@ -137,8 +136,8 @@ next
   qed
 qed
 
-text \<open>The next lemma is step (B). The two oracles agree until the flag is set. The set
-  @{text S} of the third game is the domain of the table.\<close>
+text \<open>Step (B): the two oracles agree until the flag is set. The set @{text S} of the third game is
+  the domain of the table.\<close>
 
 definition cbc_rel :: "(block \<rightharpoonup> block) \<times> bool \<Rightarrow> block set \<times> nat \<times> bool \<Rightarrow> bool" where
   "cbc_rel s1 s2 \<longleftrightarrow> fst s2 = dom (fst s1) \<and> snd (snd s2) = snd s1"
@@ -182,8 +181,8 @@ proof -
   qed
 qed
 
-text \<open>The next lemma is for step (H). The answers of the third game are those of the fourth
-  game. Only the state of the third game depends on the hidden bit.\<close>
+text \<open>For step (H): the answers of the third game are those of the fourth game. Only the state of
+  the third game depends on the hidden bit.\<close>
 
 lemma cbc_ot_free:
   "map_spmf fst (exec_gpv (cbc_ot_oracle len b) \<A> s) =
@@ -192,11 +191,10 @@ lemma cbc_ot_free:
     (auto simp: cbc_ot_oracle_def cbc_free_oracle_def split_def map_spmf_conv_bind_spmf
       intro!: rel_spmf_bind_reflI)
 
-text \<open>The next lemma is step (C) for one query of @{text n} blocks. The first cipher input is
-  uniform because the IV is uniform. Each later cipher input is uniform because the previous
-  ciphertext block is uniform. Therefore the union bound applies. Each input must avoid the set
-  @{text S} and the earlier inputs of the query. This gives the bound
-  @{text "(n \<cdot> |S| + n(n - 1)/2) / 2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
+text \<open>Step (C) for one query of @{text n} blocks: the first cipher input is uniform because the IV
+  is uniform. Each later cipher input is uniform because the previous ciphertext block is uniform.
+  Therefore the union bound applies. Each input must avoid the set @{text S} and the earlier inputs
+  of the query. This gives the bound @{text "(n \<cdot> |S| + n(n - 1)/2) / 2\<^sup>1\<^sup>2\<^sup>8"}.\<close>
 
 lemma cbc_bad_prob:
   assumes "finite S"
@@ -273,11 +271,10 @@ proof -
     using r1 r2 unfolding of_nat_mult by linarith
 qed
 
-text \<open>The next lemma is step (C). The set @{text S} has at most @{text "len \<cdot> k"} elements after
-  @{text k} queries. Therefore the next query sets the flag with probability at most
-  @{text "(len\<^sup>2 \<cdot> k + len \<cdot> (len - 1) / 2) / 2\<^sup>1\<^sup>2\<^sup>8"}. Lemma
-  @{text flag_count_bound_dep} adds this bound over the @{text q} queries. The sum is at most
-  @{text "(len \<cdot> q)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>9"}.\<close>
+text \<open>Step (C): the set @{text S} has at most @{text "len \<cdot> k"} elements after @{text k} queries.
+  Therefore the next query sets the flag with probability at most
+  @{text "(len\<^sup>2 \<cdot> k + len \<cdot> (len - 1) / 2) / 2\<^sup>1\<^sup>2\<^sup>8"}. Lemma @{text flag_count_bound_dep} adds
+  this bound over the @{text q} queries. The sum is at most @{text "(len \<cdot> q)\<^sup>2 / 2\<^sup>1\<^sup>2\<^sup>9"}.\<close>
 
 lemma cbc_ot_bad:
   assumes "interaction_any_bounded_by \<A> q"

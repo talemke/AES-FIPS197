@@ -190,9 +190,8 @@ definition round_key :: "32 word list \<Rightarrow> nat \<Rightarrow> state" whe
 
 subsection \<open>Cipher\<close>
 
-text \<open>The next definitions give one round, the final round without @{text MixColumns}, and the
-  encryption of a single block (FIPS 197 Section 5.1). They use no padding and no mode of
-  operation.
+text \<open>The definitions below give one round, the final round without @{text MixColumns}, and the
+  encryption of a single block (FIPS 197 Section 5.1). They use no padding and no mode of operation.
 
   The definitions store the state as a block after the first @{text AddRoundKey} and after every
   round. A state is a function. Without this step, each round evaluates the previous state
@@ -366,11 +365,10 @@ text \<open>The inverse @{const gf_inv} is defined as a power. That it is an inv
       of @{text 2}. Therefore the eighth iterated square fixes every byte if it fixes @{text 2}.
       A chain of eight squarings shows that it fixes @{text 2}. Therefore
       @{text "b\<^sup>2\<^sup>5\<^sup>6 = b"} holds for every byte @{text b}.
-    \<^item> Therefore the square of @{text "b\<^sup>2\<^sup>5\<^sup>5"} is
-      @{text "b\<^sup>2\<^sup>5\<^sup>6 \<cdot> b\<^sup>2\<^sup>5\<^sup>4 = b\<^sup>2\<^sup>5\<^sup>5"}, so this power is idempotent. Squaring is
-      linear. Therefore an idempotent byte solves a linear system in its bits. The only solutions
-      of this system are @{text 0} and @{text 1}. For @{text "b \<noteq> 0"}, the product
-      @{text "b \<cdot> b\<^sup>2\<^sup>5\<^sup>5 = b"} is not 0. Therefore @{text "b\<^sup>2\<^sup>5\<^sup>5 = 1"}.
+    \<^item> The square of @{text "b\<^sup>2\<^sup>5\<^sup>5"} is @{text "b\<^sup>2\<^sup>5\<^sup>6 \<cdot> b\<^sup>2\<^sup>5\<^sup>4 = b\<^sup>2\<^sup>5\<^sup>5"}, so this power is
+      idempotent. Because squaring is linear, an idempotent byte solves a linear system in its bits.
+      The only solutions of this system are @{text 0} and @{text 1}. For @{text "b \<noteq> 0"}, the
+      product @{text "b \<cdot> b\<^sup>2\<^sup>5\<^sup>5 = b"} is not 0. Therefore @{text "b\<^sup>2\<^sup>5\<^sup>5 = 1"}.
 
   The lemmas up to @{text gf_mul_xor_left} prove the first item.\<close>
 
@@ -505,8 +503,8 @@ lemma gf_frobenius_0 [simp]: "((\<lambda>x. gf_mul x x) ^^ k) 0 = 0"
 lemma gf_frobenius_1 [simp]: "((\<lambda>x. gf_mul x x) ^^ k) 1 = 1"
   by (induct k) simp_all
 
-text \<open>The next lemma is the chain of eight squarings of the byte @{text 2}. Each squaring in
-  the chain is one multiplication of two constant bytes.\<close>
+text \<open>Lemma @{text gf_frobenius_2} is the chain of eight squarings of the byte @{text 2}. Each
+  squaring in the chain is one multiplication of two constant bytes.\<close>
 
 lemma gf_frobenius_2: "((\<lambda>x. gf_mul x x) ^^ 8) 2 = 2"
 proof -
@@ -647,9 +645,9 @@ lemma sub_bytes_inv_sub_bytes [simp]: "sub_bytes (inv_sub_bytes s) = s"
 subsection \<open>Tables for the Evaluation of the S-Box\<close>
 
 text \<open>By its definition, @{const gf_inv} takes 254 multiplications in @{text "GF(2\<^sup>8)"}. One
-  encryption of a block evaluates the S-box several hundred times. The next two definitions are
-  tables of the S-box and of its inverse for all 256 bytes. The definitions of the standard give
-  the entries of the tables.
+  encryption of a block evaluates the S-box several hundred times. Therefore the two definitions
+  below are tables of the S-box and of its inverse for all 256 bytes. The definitions of the
+  standard give the entries of the tables.
 
   The lemmas @{text sub_byte_code} and @{text inv_sub_byte_code} are equations for the code
   generator. With these equations, an evaluation computes each table once and then reads the values
@@ -673,10 +671,12 @@ lemma inv_sub_byte_code [code]: "inv_sub_byte b = inv_sbox_table ! unat b"
 
 subsection \<open>Blocks and States\<close>
 
-text \<open>The first two lemmas give the bits of @{const of_bytes} and of @{const byte_at}. The next
-  two lemmas show that a word and the list of its bytes determine each other. The last two
-  lemmas show that @{const block_of} and @{const state_of} are inverse to each other. The next
-  subsections use this fact, because the definitions store the state as a block between
+text \<open>This subsection has three pairs of lemmas:
+    \<^item> The first pair gives the bits of @{const of_bytes} and of @{const byte_at}.
+    \<^item> The second pair shows that a word and the list of its bytes determine each other.
+    \<^item> The third pair shows that @{const block_of} and @{const state_of} are inverse to each other.
+
+  The next subsections use the last fact, because the definitions store the state as a block between
   rounds.\<close>
 
 lemma bit_of_bytes:
