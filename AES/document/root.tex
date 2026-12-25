@@ -136,6 +136,16 @@ to refine these functions. Then the security theorems apply to its input-output 
 the conditions of Section~\ref{sec:limitations}. Such a refinement proof is not part of this
 document.
 
+The functions do not check all of these conditions. The oracles of the games enforce the
+following ones. Therefore a system that uses the functions must enforce them itself:
+\begin{itemize}
+\item \texttt{CBC} and \texttt{CTR} get a uniformly random IV for each message.
+\item \texttt{CCM} gets valid input, and it encrypts with each nonce at most once under one key.
+\item \texttt{CBC-MAC} gets only the messages of one prefix-free set.
+\item Each input is in the set that the theorem admits, for example within its length limit. A
+  receiver rejects all other inputs.
+\end{itemize}
+
 \subsection{Contributions}
 
 \begin{itemize}
@@ -164,9 +174,11 @@ document.
 \item Definitions of the following security notions as games (Section~\ref{sec:security}):
   \texttt{IND-CPA} (indistinguishability under chosen-plaintext attack), unforgeability
   (\texttt{UPF}, unpredictable function), \texttt{INT-CTXT} (integrity of ciphertexts) and
-  \texttt{IND-CCA} (indistinguishability under chosen-ciphertext attack). The game for
-  \texttt{PRF} (pseudo-random function) is that of \citet{LSB17}. The advantage for \texttt{PRP}
-  (pseudo-random permutation) compares the cipher with the random permutation of that library.
+  \texttt{IND-CCA} (indistinguishability under chosen-ciphertext attack). The game for the cipher
+  as a \texttt{PRF} (pseudo-random function) is that of \citet{LSB17}. The advantage for
+  \texttt{PRP} (pseudo-random permutation) compares the cipher with the random permutation of that
+  library. The \texttt{PRF} game for a MAC is a definition of this document. It admits only the
+  messages of a given set.
 \item Security theorems for the modes with concrete bounds (Section~\ref{sec:ecb} and
   Sections~\ref{sec:cpa-red} to~\ref{sec:ccm}). Table~\ref{tab:results} lists the main theorems.
   The results are as follows:
@@ -286,13 +298,20 @@ Therefore no bound of the form~\eqref{eq:bound} is useful after about $2^{64}$ b
 key. For \texttt{CBC}, an attack matches this number of blocks \citep[Section~4.5]{Rog11}.
 
 A key therefore has to be replaced well before this point. The \citet[Remark~3.2]{BSI26} recommends
-that at most $2^{59}$ blocks are encrypted under one key. For this limit, a collision term of
-$(q \cdot \ell)^2/2^{129}$ equals $2^{-11}$.
+that at most $2^{59}$ blocks are encrypted under one key. Let all messages have $\ell$ blocks.
+Then $q \cdot \ell$ is the number of encrypted blocks, and at this limit a collision term of
+$(q \cdot \ell)^2/2^{129}$ equals $2^{-11}$. If the lengths differ, $q \cdot \ell$ exceeds the
+number of blocks (Section~\ref{sec:limitations}).
 
 As a second example, consider $q = 2^{32}$ messages of $\ell = 2^{16}$ blocks. Each message has
 one mebibyte. The collision term of \texttt{CBC} is
 $(q \cdot \ell)^2 / 2^{129} = 2^{-33}$. The collision term of \texttt{CTR} is
 $\ell \cdot q^2 / 2^{128} = 2^{-48}$.
+
+These two terms are relative to the cipher as a pseudo-random function. Relative to the cipher as
+a pseudo-random permutation, both bounds also contain the switching term
+$(q \cdot \ell)^2/2^{128} = 2^{-32}$. This term exceeds both collision terms. Therefore the two
+bounds of the form~\eqref{eq:prp-bound} are of the same order.
 
 The term $\varepsilon$ does not depend on the length of the key. The length of the key enters only
 through the advantage of the reduction. Adversaries in CryptHOL have no bound on their running
@@ -393,7 +412,8 @@ The corollaries \texttt{ctr\_ind\_cpa\_ftg} and \texttt{cbc\_ind\_cpa\_ftg} give
 \texttt{CTR} and \texttt{CBC} in the find-then-guess game of the library
 (Section~\ref{sec:library-notions}). The corollaries with the suffix \texttt{\_WT} assume that
 the adversary is well-typed for an interface. An interface states the admitted queries and
-answers. These corollaries give the same bounds under weaker assumptions on the queries.
+answers. These corollaries give the same bounds under a weaker assumption on the length of the
+queries. The assumptions on termination and on the number of queries are the same.
 Section~\ref{sec:notions} introduces the notions.
 
 \begin{table}[t]
@@ -402,7 +422,7 @@ Section~\ref{sec:notions} introduces the notions.
 \toprule
 Result & Scheme & Notion & Term $\varepsilon$ & Sect. \\
 \midrule
-\texttt{ecb\_not\_ind\_cpa} & \texttt{ECB} & \texttt{IND-CPA}
+\texttt{ecb\_not\_ind\_cpa} & \texttt{ECB}, $\ell \ge 2$ & \texttt{IND-CPA}
   & not secure: one query gives advantage $1/2$ & \ref{sec:ecb} \\
 \texttt{ctr\_ind\_cpa} & \texttt{CTR}, random IV, $\ell \le 2^{128}$ & \texttt{IND-CPA}
   & $\ell \cdot q^2 / 2^{128}$ & \ref{sec:ctr} \\
