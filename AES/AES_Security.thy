@@ -254,8 +254,9 @@ text \<open>The results of this section relate the notions as follows.
     \<^item> If an AEAD mode is \<^latex>\<open>\texttt{IND-CPA}\<close> and \<^latex>\<open>\texttt{INT-CTXT}\<close>, then it is
       \<^latex>\<open>\texttt{IND-CCA}\<close> (@{text aead_ind_cca}). In particular, \<^latex>\<open>\texttt{CCM}\<close> is
       \<^latex>\<open>\texttt{IND-CCA}\<close> (@{text ccm_ind_cca}).
-    \<^item> In the find-then-guess \<^latex>\<open>\texttt{IND-CPA}\<close> game of the library, the adversary chooses
-      two messages. It gets the encryption of one of them as its only challenge
+    \<^item> In the find-then-guess \<^latex>\<open>\texttt{IND-CPA}\<close> game of the library, the adversary has an
+      encryption oracle for single messages. It also chooses two messages and gets the encryption
+      of one of them as its only challenge
       (\<^latex>\<open>Section~\ref{sec:library-notions}\<close>). The advantage in this game is equal to a
       left-or-right advantage (@{text ind_cpa_ftg_eq_lr_WT}, and the special case
       @{text ind_cpa_ftg_eq_lr}). Therefore the bounds for \<^latex>\<open>\texttt{CTR}\<close> and
@@ -566,7 +567,7 @@ text \<open>\<^latex>\<open>\label{sec:adversaries}\<close>The games of the mode
   In all cases, an inadmissible query is answered with @{const None}. Later subsections define
   seven more types. Two are for the adversaries against the Encrypt-then-MAC composition
   (\<^latex>\<open>Section~\ref{sec:etm}\<close>). Five are for the adversaries with two oracles
-  (\<^latex>\<open>Sections~\ref{sec:mac-attempts} and~\ref{sec:ind-cca}\<close>).
+  (\<^latex>\<open>Sections~\ref{sec:ind-cca} and~\ref{sec:mac-attempts}\<close>).
 
   This subsection has three parts. The first part gives the types of the adversaries and the
   definitions of the reductions. The reductions do not depend on the games, so they come before
@@ -964,10 +965,11 @@ qed
 subsection \<open>Block Ciphers\<close>
 
 text \<open>The locale fixes a block cipher on 128-bit blocks together with a key generator. It has two
-  assumptions. The cipher is injective for every key, and therefore a permutation of the blocks. The
-  key generator always returns a key. The attack on \<^latex>\<open>\texttt{ECB}\<close> uses both assumptions, and the
-  termination of the reductions for Encrypt-then-MAC uses the second one. AES with each of its three
-  key lengths is an instance (\<^latex>\<open>Section~\ref{sec:aes-inst}\<close>).\<close>
+  assumptions. The key generator always returns a key (@{text lossless_key_gen}). The cipher is
+  injective for every key (@{text inj_cipher}), and therefore a permutation of the blocks. The
+  attack on \<^latex>\<open>\texttt{ECB}\<close> uses both assumptions, and the termination of the reductions for
+  Encrypt-then-MAC uses the first one. AES with each of its three key lengths is an instance
+  (\<^latex>\<open>Section~\ref{sec:aes-inst}\<close>).\<close>
 
 locale block_cipher =
   fixes key_gen :: "'key spmf"

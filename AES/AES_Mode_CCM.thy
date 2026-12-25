@@ -119,8 +119,9 @@ text \<open>Decryption recovers the payload and the tag. It returns the payload 
   The definition differs from the recommendation in one step. Step 1 of the recommendation also
   rejects a ciphertext that has the length of the tag. The definition does not reject such a
   ciphertext at this step. If the parameters are valid and the tag matches, decryption returns
-  the empty payload. Section 5.3 of the recommendation permits the empty payload, and theorem
-  @{text ccm_decrypt_encrypt} holds for it.
+  the empty payload. A footnote in Section 5.3 of the recommendation permits the empty payload,
+  and theorem @{text ccm_decrypt_encrypt} holds for it. Thus step 1 of the recommendation rejects
+  a ciphertext that its own encryption process gives.
 
   The definition of encryption makes no check. Section 6.1 of the recommendation requires a
   valid nonce, valid associated data and a valid payload as inputs. The games of

@@ -41,7 +41,8 @@ text \<open>\<^latex>\<open>\label{sec:cbc-mac}\<close>This subsection proves th
       message is a proper prefix of another. Therefore the value of an admissible message is never a
       chaining value, and the tree world is a random function on the admissible messages.
     \<^item> The adversary never sees the values of the inner nodes. A shift @{text d} maps every node to
-      a block, and it adds the block @{text "d(u)"} to the value of each inner node @{text u}.
+      a block. It replaces the value of each inner node @{text u} by its XOR with the block
+      @{text "d(u)"}.
       Therefore the tree world is unchanged under every shift. The probability that two cipher
       inputs collide is an average over the shifts of a finite set. For a fixed table, two
       different nodes collide for at most a fraction @{text "1/2\<^sup>1\<^sup>2\<^sup>8"} of these shifts.

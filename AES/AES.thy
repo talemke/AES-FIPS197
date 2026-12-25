@@ -55,8 +55,9 @@ text \<open>The S-box (FIPS 197 Section 5.1.1) is the inverse in @{text "GF(2\<^
   affine map @{text "b'\<^sub>i = b\<^sub>i \<oplus> b\<^sub>i\<^sub>+\<^sub>4 \<oplus> b\<^sub>i\<^sub>+\<^sub>5 \<oplus> b\<^sub>i\<^sub>+\<^sub>6 \<oplus> b\<^sub>i\<^sub>+\<^sub>7 \<oplus> c\<^sub>i"}
   (indices modulo 8) with @{text "c = 0x63"}. Bit @{text i} of @{text "word_rotr k b"} is
   @{text "b\<^sub>i\<^sub>+\<^sub>k"}. Therefore the linear part is a sum of rotations. With the constant
-  @{text c}, the S-box has no fixed point and no opposite fixed point.
-  \<^latex>\<open>Section~\ref{sec:sbox-fixed}\<close> checks both properties by evaluation.\<close>
+  @{text c}, the S-box has no fixed point and no opposite fixed point. That is, it maps no byte to
+  itself and no byte to its bitwise complement. \<^latex>\<open>Section~\ref{sec:sbox-fixed}\<close> checks both
+  properties by evaluation.\<close>
 
 definition sbox_linear :: "byte \<Rightarrow> byte" where
   "sbox_linear b = b XOR word_rotr 4 b XOR word_rotr 5 b XOR word_rotr 6 b XOR word_rotr 7 b"
