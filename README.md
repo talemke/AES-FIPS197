@@ -13,6 +13,7 @@ This repository contains a formalization of the [Advanced Encryption Standard (A
 - The checks against the examples of the standards are proofs by evaluation. They trust the code generator of Isabelle.
 - The security theorems use lemmas of CryptHOL whose proofs apply the local typedef rule of Types-To-Sets. This rule is an extension of the logic of Isabelle/HOL.
 - The model covers the mathematical specification of AES and of the modes. It does not cover implementations or side channels.
+- The formalization is not yet peer-reviewed, and the author is not an experienced cryptographer.
 
 ## Session Overview
 
@@ -86,7 +87,14 @@ The [Makefile](Makefile) has the targets. `make pdf` checks the session and writ
 
 ## AI Usage
 
-Research, proof development, and supplementary text where heavily assisted by *Claude Opus 5.5*, *Claude Sonnet 5.5* and *Claude Fable 5.2*.
+This project was developed with heavy assistance from the AI models *Claude Opus 5.5*,
+*Claude Sonnet 5.5* and *Claude Fable 5.2*. The models were used for:
+
+- literature search and evaluation
+- development of definitions, theorem statements and the proofs
+- drafting, proof-reading and refining the supplementary text
+
+The author directed the work, made the design decisions and reviewed generated content.
 
 ## License
 
