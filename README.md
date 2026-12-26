@@ -1,5 +1,15 @@
 <h1 align="center"><small>Formalization of the</small><br/>Advanced Encryption Standard (AES, FIPS 197)<br/><small>in Isabelle/HOL</small></h1>
 
+<div align="center">
+
+  [![Isabelle2025-2](https://img.shields.io/github/check-runs/talemke/AES-FIPS197/main?nameFilter=Isabelle2025-2&label=Isabelle2025-2)](https://github.com/talemke/AES-FIPS197/actions/workflows/build.yml?query=branch%3Amain)
+  [![Isabelle2026](https://img.shields.io/github/check-runs/talemke/AES-FIPS197/main?nameFilter=Isabelle2026&label=Isabelle2026)](https://github.com/talemke/AES-FIPS197/actions/workflows/build.yml?query=branch%3Amain)
+  [![License](https://img.shields.io/github/license/talemke/AES-FIPS197?label=License)](LICENSE)
+  [![View Outline](https://img.shields.io/badge/View-Outline-blue)](https://github.com/talemke/AES-FIPS197/releases/latest/download/outline.pdf)
+  [![View Document](https://img.shields.io/badge/View-Document-blue)](https://github.com/talemke/AES-FIPS197/releases/latest/download/document.pdf)
+
+</div>
+
 This repository contains a formalization of the [Advanced Encryption Standard (AES)](https://en.wikipedia.org/wiki/Advanced_Encryption_Standard) and of six block cipher modes of operation in Isabelle/HOL. It has three parts:
 
 - An executable specification of AES for keys of 128, 192 and 256 bits, following [FIPS 197](https://csrc.nist.gov/pubs/fips/197/final).
